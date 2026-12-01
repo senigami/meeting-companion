@@ -201,3 +201,43 @@ export function trimBucket(chunks = [], { maxChars = BUCKET_MAX_CHARS } = {}) {
   }
   return start ? list.slice(start) : list;
 }
+
+// Operator edits to the waiting bucket. Pure and array-in, array-out; none of them touches
+// partitionBucket, takeOldestModeRun or removeConsumed. A chunk handed to the summarizer is locked
+// with the same `at` + text-prefix rule removeConsumed uses, because rewriting or deleting it would
+// make that match fail and the text would be sent again next tick (INV-11). Each helper returns the
+// SAME array when it changed nothing, so a caller can detect a refused edit by identity.
+export function isChunkInFlight(chunk, inFlight = []) {
+  return (Array.isArray(inFlight) ? inFlight : []).some(
+    (item) => item.at === chunk.at && chunk.text.startsWith(item.text)
+  );
+}
+
+// `at` + exact text, first match: two chunks can share `at` (#157), and the text tells them apart
+// unless they are identical, in which case removing either is the same outcome.
+function findChunkIndex(chunks, target) {
+  return chunks.findIndex((chunk) => chunk.at === target?.at && chunk.text === target?.text);
+}
+
+export function removeChunk(chunks = [], target, inFlight = []) {
+  const list = Array.isArray(chunks) ? chunks : [];
+  const index = findChunkIndex(list, target);
+  if (index === -1 || isChunkInFlight(list[index], inFlight)) return list;
+  return list.filter((_chunk, position) => position !== index);
+}
+
+export function editChunk(chunks = [], target, text, inFlight = []) {
+  const list = Array.isArray(chunks) ? chunks : [];
+  const clean = normalizeText(text);
+  const index = findChunkIndex(list, target);
+  // An empty edit is a removal; the operator has a Remove button for that and it is recorded as one.
+  if (!clean || index === -1 || isChunkInFlight(list[index], inFlight) || clean === list[index].text) return list;
+  return list.map((chunk, position) => (position === index ? { ...chunk, text: clean } : chunk));
+}
+
+export function discardWaiting(chunks = [], inFlight = []) {
+  const list = Array.isArray(chunks) ? chunks : [];
+  const kept = list.filter((chunk) => isChunkInFlight(chunk, inFlight));
+  const discarded = list.filter((chunk) => !isChunkInFlight(chunk, inFlight));
+  return { chunks: discarded.length ? kept : list, discarded };
+}

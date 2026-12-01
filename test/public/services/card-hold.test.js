@@ -1,0 +1,140 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createCardHold } from '../../../public/services/card-hold.js';
+
+// Hand-driven clock: the point of the gate is WHEN a card goes out, so time is something the test moves.
+function fakeClock() {
+  let now = 0;
+  let seq = 0;
+  const scheduled = new Map();
+  return {
+    nowFn: () => now,
+    setTimeoutFn(fn, ms) {
+      const id = ++seq;
+      scheduled.set(id, { at: now + ms, fn });
+      return id;
+    },
+    clearTimeoutFn(id) {
+      scheduled.delete(id);
+    },
+    advance(ms) {
+      const target = now + ms;
+      for (;;) {
+        const due = [...scheduled.entries()].filter(([, t]) => t.at <= target).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!due) break;
+        scheduled.delete(due[0]);
+        now = due[1].at;
+        due[1].fn();
+      }
+      now = target;
+    }
+  };
+}
+
+function harness(holdMs = 3000) {
+  const clock = fakeClock();
+  const released = [];
+  const hold = createCardHold({ ...clock, holdMs, onRelease: (entry) => released.push(entry) });
+  return { clock, released, hold };
+}
+
+test('a held card goes out after the hold time, not before', () => {
+  const { clock, released, hold } = harness(3000);
+  hold.hold('a');
+  clock.advance(2999);
+  assert.deepEqual(released, []);
+  clock.advance(1);
+  assert.deepEqual(released, ['a']);
+});
+
+test('only the head counts down: the next card gets its own full hold time', () => {
+  const { clock, released, hold } = harness(3000);
+  hold.hold('a');
+  hold.hold('b');
+  clock.advance(3000);
+  assert.deepEqual(released, ['a']);
+  clock.advance(2999);
+  assert.deepEqual(released, ['a']);
+  clock.advance(1);
+  assert.deepEqual(released, ['a', 'b']);
+});
+
+test('send now releases the head at once and starts the next one counting', () => {
+  const { clock, released, hold } = harness(3000);
+  hold.hold('a');
+  hold.hold('b');
+  clock.advance(1000);
+  hold.releaseHead();
+  assert.deepEqual(released, ['a']);
+  assert.equal(hold.headRemainingMs(), 3000);
+  clock.advance(3000);
+  assert.deepEqual(released, ['a', 'b']);
+});
+
+test('reject drops the head without releasing it', () => {
+  const { clock, released, hold } = harness(3000);
+  hold.hold('a');
+  hold.hold('b');
+  assert.equal(hold.rejectHead(), 'a');
+  clock.advance(3000);
+  assert.deepEqual(released, ['b']);
+});
+
+test('editing pauses the countdown, and cancelling resumes with the time that was left', () => {
+  const { clock, released, hold } = harness(3000);
+  hold.hold('a');
+  clock.advance(1000);
+  hold.beginEdit();
+  assert.equal(hold.headRemainingMs(), null);
+  clock.advance(60000);
+  assert.deepEqual(released, []);
+  hold.cancelEdit();
+  assert.equal(hold.headRemainingMs(), 2000);
+  clock.advance(2000);
+  assert.deepEqual(released, ['a']);
+});
+
+test('Hold TV stops auto-release and keeps queueing in order until it is turned off', () => {
+  const { clock, released, hold } = harness(3000);
+  hold.setHeld(true);
+  hold.hold('a');
+  hold.hold('b');
+  clock.advance(60000);
+  assert.deepEqual(released, []);
+  assert.equal(hold.count(), 2);
+  hold.setHeld(false);
+  clock.advance(3000);
+  assert.deepEqual(released, ['a']);
+  clock.advance(3000);
+  assert.deepEqual(released, ['a', 'b']);
+});
+
+test('a hold time of zero with Hold TV off flushes everything queued, in order', () => {
+  const { released, hold } = harness(3000);
+  hold.hold('a');
+  hold.hold('b');
+  hold.setHoldMs(0);
+  assert.deepEqual(released, ['a', 'b']);
+  assert.equal(hold.isActive(), false);
+});
+
+test('while anything is held, new cards must queue behind it', () => {
+  const { hold } = harness(0);
+  assert.equal(hold.isActive(), false);
+  hold.setHeld(true);
+  assert.equal(hold.isActive(), true);
+  hold.hold('a');
+  hold.setHeld(false);
+  assert.equal(hold.isActive(), false, 'zero hold time and nothing queued is the ungated path');
+});
+
+test('clear drops every held card and stops the timer', () => {
+  const { clock, released, hold } = harness(3000);
+  hold.hold('a');
+  hold.hold('b');
+  hold.clear();
+  clock.advance(60000);
+  assert.deepEqual(released, []);
+  assert.equal(hold.count(), 0);
+});

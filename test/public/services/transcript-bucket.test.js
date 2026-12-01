@@ -2,9 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   bucketText,
+  discardWaiting,
+  editChunk,
+  isChunkInFlight,
   isPassthroughEligible,
   isSingleSentence,
   partitionBucket,
+  removeChunk,
   removeConsumed,
   splitAtLastTerminator,
   takeOldestModeRun,
@@ -300,4 +304,76 @@ test('hasNonLatinLetter flags any letter outside Latin script and ignores punctu
   assert.equal(hasNonLatinLetter('Руси.'), true);
   assert.equal(hasNonLatinLetter('Proszę bardzo.'), false);
   assert.equal(hasNonLatinLetter('Hymn 19, amen.'), false);
+});
+
+// Operator edits to the waiting bucket.
+const waiting = () => [
+  { text: 'First sentence.', at: 100, mode: 'speaker' },
+  { text: 'Second sentence.', at: 200, mode: 'speaker' },
+  { text: 'Third sentence.', at: 300, mode: 'speaker' }
+];
+
+test('removeChunk deletes exactly the chunk that was asked for', () => {
+  const chunks = waiting();
+  const next = removeChunk(chunks, { at: 200, text: 'Second sentence.' });
+  assert.deepEqual(next.map((chunk) => chunk.at), [100, 300]);
+  assert.equal(chunks.length, 3, 'the input array is not mutated');
+});
+
+test('removeChunk tells apart two chunks that share a capture time', () => {
+  const chunks = [{ text: 'One.', at: 5 }, { text: 'Two.', at: 5 }];
+  assert.deepEqual(removeChunk(chunks, { at: 5, text: 'Two.' }).map((chunk) => chunk.text), ['One.']);
+});
+
+test('an in-flight chunk is locked: remove and edit hand back the same array', () => {
+  const chunks = waiting();
+  const inFlight = [{ at: 200, text: 'Second sentence.' }];
+  assert.equal(removeChunk(chunks, chunks[1], inFlight), chunks);
+  assert.equal(editChunk(chunks, chunks[1], 'Changed.', inFlight), chunks);
+});
+
+test('a chunk with an in-flight prefix is still locked as a whole', () => {
+  const chunk = { at: 7, text: 'Sent part. Newer tail.' };
+  assert.equal(isChunkInFlight(chunk, [{ at: 7, text: 'Sent part.' }]), true);
+  assert.equal(isChunkInFlight(chunk, [{ at: 8, text: 'Sent part.' }]), false);
+});
+
+test('removeChunk of something no longer in the bucket changes nothing', () => {
+  const chunks = waiting();
+  assert.equal(removeChunk(chunks, { at: 999, text: 'Gone.' }), chunks);
+});
+
+test('editChunk replaces the text and keeps the capture time, mode and position', () => {
+  const next = editChunk(waiting(), { at: 200, text: 'Second sentence.' }, '  Second   sentence, fixed. ');
+  assert.equal(next[1].text, 'Second sentence, fixed.');
+  assert.equal(next[1].at, 200);
+  assert.equal(next[1].mode, 'speaker');
+  assert.equal(next.length, 3);
+});
+
+test('editChunk refuses an empty or unchanged edit', () => {
+  const chunks = waiting();
+  assert.equal(editChunk(chunks, chunks[0], '   '), chunks);
+  assert.equal(editChunk(chunks, chunks[0], 'First sentence.'), chunks);
+});
+
+test('discardWaiting removes everything except what is in flight', () => {
+  const chunks = waiting();
+  const result = discardWaiting(chunks, [{ at: 200, text: 'Second sentence.' }]);
+  assert.deepEqual(result.chunks.map((chunk) => chunk.at), [200]);
+  assert.deepEqual(result.discarded.map((chunk) => chunk.at), [100, 300]);
+});
+
+test('discardWaiting with nothing to discard returns the same array', () => {
+  const chunks = waiting();
+  const result = discardWaiting(chunks, chunks.map((chunk) => ({ at: chunk.at, text: chunk.text })));
+  assert.equal(result.chunks, chunks);
+  assert.deepEqual(result.discarded, []);
+});
+
+test('the edit helpers leave partitionBucket and removeConsumed semantics alone', () => {
+  const chunks = editChunk(waiting(), { at: 100, text: 'First sentence.' }, 'First, edited.');
+  const { consumable } = partitionBucket(chunks, { now: 100000 });
+  assert.equal(consumable[0].text, 'First, edited.');
+  assert.deepEqual(removeConsumed(chunks, [consumable[0]]).map((chunk) => chunk.at), [200, 300]);
 });

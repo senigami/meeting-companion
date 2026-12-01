@@ -27,6 +27,7 @@ import {
 } from './rail-collapse.js';
 import { bindQuickPanelSheet, loadQuickPanelSnap } from './quick-panel-sheet.js';
 import { createWallPublisher } from '../services/wall-channel.js';
+import { bindControllerBoard } from './controller-board.js';
 import { applyPersistedTranscriptHeight, bindTranscriptResize } from './transcript-resize.js';
 import {
   renderDisplay,
@@ -344,8 +345,12 @@ export function startApp() {
 
   // One-way: the output window only reads this page's state through whitelisted snapshots. Every
   // path that changes the wall already calls ctx.onWallChange (renderDisplay and the runtime).
+  const board = bindControllerBoard(ctx, runtime);
   const wallPublisher = createWallPublisher(ctx, {
-    onConnectionChange: (connected) => renderOutputStatus(ctx, connected)
+    onConnectionChange: (connected) => {
+      renderOutputStatus(ctx, connected);
+      board.setTvConnected(connected);
+    }
   });
   ctx.onWallChange = wallPublisher.publish;
 
@@ -415,11 +420,16 @@ function bindManualEntry(ctx, runtime) {
     // attached itself to an unrelated manual line pushed through this one.
     if (!runtime.addLine(ctx.dom.manualInput.value, { speaker: '' })) return;
     ctx.dom.manualInput.value = '';
-    ctx.dom.manualInput.focus();
+    // Leaves the field so U, P and the number keys work straight after a line is shown.
+    ctx.dom.manualInput.blur?.();
   };
 
   $('addManual').addEventListener('click', submitManualLine);
   ctx.dom.manualInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      ctx.dom.manualInput.blur?.();
+      return;
+    }
     if (e.key !== 'Enter') return;
     e.preventDefault();
     submitManualLine();

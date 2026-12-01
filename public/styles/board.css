@@ -1,0 +1,262 @@
+/*
+ * Controller board: #root.is-board turns the operator page into a board when the TV is in its own
+ * window. Everything is scoped under that class, so single-window mode is untouched. Existing rail
+ * controls are restyled in place, never duplicated.
+ */
+.boardOnly {
+  display: none;
+}
+
+#root.is-board {
+  grid-template-columns: minmax(180px, 0.8fr) minmax(0, 1.5fr) minmax(220px, 0.9fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "status status status"
+    "tvhead stage rail"
+    "display stage rail"
+    "manual manual manual";
+}
+
+#root.is-board .boardOnly {
+  display: flex;
+}
+
+/* Status bar */
+.boardStatusBar {
+  grid-area: status;
+  align-items: center;
+  gap: var(--chrome-space-4);
+  padding: var(--chrome-space-2) var(--chrome-space-3);
+  border-radius: var(--chrome-radius-lg);
+  background: var(--chrome-bg);
+  border: 1px solid var(--chrome-separator);
+  color: var(--chrome-text);
+  font-size: 0.95rem;
+}
+
+.boardStatusSlot {
+  display: flex;
+  align-items: center;
+}
+
+.boardTvStatus[data-connected="false"] {
+  color: var(--chrome-text-secondary);
+}
+
+.boardNextSend {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.boardSendNow {
+  min-height: 44px;
+  padding-inline: var(--chrome-space-4);
+}
+
+/* Left column: a small copy of the wall, sized by board-only variables so the TV keeps its own. */
+.boardTvHead {
+  grid-area: tvhead;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--chrome-space-2);
+  color: var(--chrome-text);
+}
+
+.boardTitle {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--chrome-text);
+}
+
+.boardCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chrome-space-2);
+  font-size: 0.9rem;
+  color: var(--chrome-text);
+}
+
+.boardCheck input,
+.boardHoldRow input {
+  width: auto;
+  padding: 0;
+}
+
+#root.is-board #display {
+  --font-size: 18px;
+  --display-margin: 4%;
+  --display-countdown-size: 6px;
+  border-radius: var(--chrome-radius-lg);
+}
+
+#root.is-board #display .transcript-viewport {
+  padding-block: var(--chrome-space-3);
+}
+
+#root.is-board #display .transcript-item {
+  border-radius: var(--chrome-radius-md);
+  padding: var(--chrome-space-2) var(--chrome-space-3);
+}
+
+/* Middle column */
+.boardStage {
+  grid-area: stage;
+  flex-direction: column;
+  gap: var(--chrome-space-3);
+  min-width: 0;
+  min-height: 0;
+}
+
+.boardPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chrome-space-2);
+  min-height: 0;
+  padding: var(--chrome-space-3);
+  border-radius: var(--chrome-radius-lg);
+  background: var(--chrome-bg);
+  border: 1px solid var(--chrome-separator);
+  color: var(--chrome-text);
+}
+
+#boardWaiting {
+  flex: 1 1 auto;
+}
+
+.boardEmpty,
+.boardNextQueue,
+.boardNextCountdown {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--chrome-text-secondary);
+}
+
+.boardNextCard[hidden],
+.boardEmpty[hidden],
+.boardNextText[hidden],
+.boardNextEdit[hidden] {
+  display: none;
+}
+
+.boardNextText {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.boardNextEdit {
+  font: inherit;
+  font-size: 1.1rem;
+  resize: vertical;
+}
+
+.boardNextCountdown {
+  font-variant-numeric: tabular-nums;
+  color: var(--chrome-accent);
+}
+
+.boardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--chrome-space-2);
+  margin-top: var(--chrome-space-2);
+}
+
+.boardHoldRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chrome-space-1);
+  font-size: 0.85rem;
+  color: var(--chrome-text-secondary);
+}
+
+.boardWaitingList {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--chrome-space-2);
+}
+
+.boardChunk {
+  display: flex;
+  align-items: center;
+  gap: var(--chrome-space-2);
+  padding: var(--chrome-space-2);
+  border-radius: var(--chrome-radius-sm);
+  background: var(--chrome-bg-elevated);
+  border: 1px solid var(--chrome-separator);
+  font-size: 0.9rem;
+}
+
+.boardChunkText {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.boardChunk[data-state="sending"] {
+  opacity: 0.55;
+}
+
+.boardChunk--interim {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--chrome-text-secondary);
+  color: var(--chrome-text-secondary);
+}
+
+.boardChunkTag {
+  flex: 0 0 auto;
+  font-size: 0.75rem;
+  color: var(--chrome-text-secondary);
+}
+
+.boardChunkInput {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.boardRowButton {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0.2rem 0.6rem;
+}
+
+.boardDiscard {
+  align-self: flex-start;
+}
+
+/* Right column: the real rail, expanded, minus what the board replaces. */
+#root.is-board .railTranscriptSection,
+#root.is-board #railCollapseToggle,
+#root.is-board .railResizeHandle {
+  display: none;
+}
+
+#root.is-board #outputStatus {
+  display: none;
+}
+
+html.is-rail-collapsed #root.is-board .buttonLabel,
+html.is-rail-collapsed #root.is-board .section-label,
+html.is-rail-collapsed #root.is-board .railBrand,
+html.is-rail-collapsed #root.is-board .mode-label,
+html.is-rail-collapsed #root.is-board .railStatusWord,
+html.is-rail-collapsed #root.is-board .railNote {
+  display: revert;
+  opacity: 1;
+}
+
+html.is-rail-collapsed #root.is-board .quickControlsGrid {
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+}
+
+html.is-rail-collapsed #root.is-board .modeGrid {
+  grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr));
+}

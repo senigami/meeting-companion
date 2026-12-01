@@ -8,6 +8,21 @@
 </head>
 <body>
   <div id="root" class="app-shell meetingShell">
+    <header id="boardStatusBar" class="boardStatusBar boardOnly" aria-label="Controller status">
+      <div id="boardStatusSlot" class="boardStatusSlot"></div>
+      <span id="boardTvStatus" class="boardTvStatus" data-connected="false">TV window: not connected</span>
+      <span id="boardNextSend" class="boardNextSend" role="timer" aria-live="off">Not running</span>
+      <button id="boardSendNow" type="button" class="boardSendNow primary" aria-keyshortcuts="s" title="Send now: summarize everything waiting (S)" disabled>Send now (S)</button>
+    </header>
+
+    <div id="boardTvHead" class="boardTvHead boardOnly">
+      <h2 class="boardTitle">On the TV now</h2>
+      <label class="boardCheck" for="holdTv">
+        <input id="holdTv" type="checkbox" />
+        Hold TV
+      </label>
+    </div>
+
     <main id="display" class="display-panel displayPanel" tabindex="-1" aria-label="Large print meeting summary">
       <div
         id="transcriptViewport"
@@ -23,6 +38,35 @@
         <div id="displayCountdownFill" class="displayCountdownFill"></div>
       </div>
     </main>
+
+    <div id="boardStage" class="boardStage boardOnly">
+      <section id="boardNext" class="boardPanel" aria-labelledby="boardNextTitle">
+        <h2 id="boardNextTitle" class="boardTitle">Next card</h2>
+        <p id="boardNextEmpty" class="boardEmpty">No card is being held.</p>
+        <div id="boardNextCard" class="boardNextCard" hidden>
+          <p id="boardNextText" class="boardNextText"></p>
+          <textarea id="boardNextEdit" class="boardNextEdit" rows="3" aria-label="Edit the next card. Enter sends it, Escape cancels." hidden></textarea>
+          <p id="boardNextCountdown" class="boardNextCountdown" aria-live="off"></p>
+          <p id="boardNextQueue" class="boardNextQueue"></p>
+          <div class="boardActions">
+            <button id="boardNextSendButton" type="button" class="primary" aria-keyshortcuts="Enter">Send now (Enter)</button>
+            <button id="boardNextEditButton" type="button" aria-keyshortcuts="e">Edit (E)</button>
+            <button id="boardNextRejectButton" type="button" aria-keyshortcuts="x Backspace">Reject (X)</button>
+          </div>
+        </div>
+        <div class="boardHoldRow">
+          <label for="holdSecondsInput">Hold each card for <output id="holdSecondsValue" for="holdSecondsInput">3s</output></label>
+          <input id="holdSecondsInput" type="range" min="0" max="10" step="1" value="3" />
+        </div>
+      </section>
+
+      <section id="boardWaiting" class="boardPanel" aria-labelledby="boardWaitingTitle">
+        <h2 id="boardWaitingTitle" class="boardTitle">Waiting to be sent</h2>
+        <p id="boardWaitingEmpty" class="boardEmpty">Nothing is waiting.</p>
+        <ul id="boardWaitingList" class="boardWaitingList"></ul>
+        <button id="boardDiscardWaiting" type="button" class="boardDiscard" disabled>Discard all waiting</button>
+      </section>
+    </div>
 
     <aside id="panel" class="panel operatorRail controlPanel" aria-label="Helper controls">
       <div
@@ -175,6 +219,10 @@
                   <span class="buttonLabel">Open TV window</span>
                 </button>
               </div>
+              <button id="boardToggle" type="button" class="railButton boardToggle" aria-pressed="false" title="Controller board: show the operator layout when the TV is in its own window">
+                <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-panel-right"></use></svg>
+                <span class="buttonLabel">Controller board</span>
+              </button>
               <p id="outputStatus" class="outputStatus" data-connected="false">TV window: not connected</p>
             </section>
 
