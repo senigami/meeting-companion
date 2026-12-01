@@ -459,6 +459,7 @@ export function createRuntime(ctx, deps = {}) {
     // A focusout fires whether or not anything was typed, so an unchanged commit is the common case,
     // not the edge one. Recording it would fill the file with edits that changed nothing.
     if (before === text) return;
+    ctx.onWallChange?.(ctx);
     queueRecord(() => buildCardEditRecord({ at: nowFn(), cardId: id, before, after: text }));
   }
 
@@ -1251,6 +1252,10 @@ export function createRuntime(ctx, deps = {}) {
   function setDisplayCountdownState(state, { width = '100%', durationSeconds = 0 } = {}) {
     const track = ctx.dom.displayCountdown;
     const fill = ctx.dom.displayCountdownFill;
+    // Recorded before the DOM guard so the output window gets the countdown even when this page's
+    // own bar is absent.
+    ctx.state.wallCountdown = { state, durationSeconds, startedAt: nowFn() };
+    ctx.onWallChange?.(ctx);
     if (!track || !fill) return;
     track.dataset.state = state;
     fill.style.transitionDuration = '0s';
@@ -2252,6 +2257,7 @@ export function createRuntime(ctx, deps = {}) {
     ctx.state.showDisplayCountdown = Boolean(show);
     localStorage.setItem(STORAGE.showDisplayCountdown, String(ctx.state.showDisplayCountdown));
     syncViewerControls(ctx);
+    ctx.onWallChange?.(ctx);
   }
 
   function setFontWeight(nextWeight) {

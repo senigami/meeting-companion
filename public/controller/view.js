@@ -385,6 +385,7 @@ export function renderDisplay(ctx) {
 
   if (shouldStick) {
     scrollTranscriptToBottom(ctx, { reducedMotion });
+    ctx.onWallChange?.(ctx);
     return;
   }
 
@@ -393,6 +394,7 @@ export function renderDisplay(ctx) {
   // the overflow. Trimmed here instead, with the removed height compensated inside the trim so their
   // place is held.
   trimTranscriptOverflow(ctx);
+  ctx.onWallChange?.(ctx);
 }
 
 // Every exit from this function trims, including the two that do no animation at all. Trimming only

@@ -6,4 +6,5 @@ export function saveViewerSettings(ctx) {
   localStorage.setItem('displayMargin', String(ctx.state.displayMargin));
   localStorage.setItem('fontFamily', ctx.state.fontFamily);
   localStorage.setItem('fontWeight', String(ctx.state.fontWeight));
+  ctx.onWallChange?.(ctx);
 }

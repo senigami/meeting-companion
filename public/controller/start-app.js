@@ -26,6 +26,7 @@ import {
   loadRailCollapsed
 } from './rail-collapse.js';
 import { bindQuickPanelSheet, loadQuickPanelSnap } from './quick-panel-sheet.js';
+import { createWallPublisher } from '../services/wall-channel.js';
 import { applyPersistedTranscriptHeight, bindTranscriptResize } from './transcript-resize.js';
 import {
   renderDisplay,
@@ -311,6 +312,8 @@ export function startApp() {
       startListening: $('startListening'),
       stopListening: $('stopListening'),
       fullscreen: $('fullscreen'),
+      openOutput: $('openOutput'),
+      outputStatus: $('outputStatus'),
       audioDeviceSelect: $('audioDeviceSelect'),
       audioConditioningEnabledInput: $('audioConditioningEnabledInput'),
       audioProcessingPresetSelect: $('audioProcessingPresetSelect'),
@@ -338,6 +341,13 @@ export function startApp() {
   applyPersistedTranscriptHeight(ctx);
 
   const runtime = createRuntime(ctx);
+
+  // One-way: the output window only reads this page's state through whitelisted snapshots. Every
+  // path that changes the wall already calls ctx.onWallChange (renderDisplay and the runtime).
+  const wallPublisher = createWallPublisher(ctx, {
+    onConnectionChange: (connected) => renderOutputStatus(ctx, connected)
+  });
+  ctx.onWallChange = wallPublisher.publish;
 
   function bindEvents() {
     bindTranscriptViewport(ctx);
@@ -594,6 +604,7 @@ function bindControlButtons(ctx, runtime) {
   });
   document.addEventListener?.('fullscreenchange', syncFullscreenButton);
   syncFullscreenButton();
+  ctx.dom.openOutput?.addEventListener('click', openOutputWindow);
   ctx.dom.viewButton.addEventListener('click', () => setViewPanelOpen(ctx, !ctx.state.viewPanelOpen, { focusReturn: false }));
   ctx.dom.closeViewPanel.addEventListener('click', () => setViewPanelOpen(ctx, false, { focusReturn: true }));
   ctx.dom.quickPanelToggle?.addEventListener('click', () => setQuickPanelOpen(ctx, !ctx.state.quickPanelOpen, { focusReturn: false }));
@@ -920,6 +931,12 @@ function bindKeyboardShortcuts(ctx, runtime) {
       return;
     }
 
+    if (key === 'o' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      openOutputWindow();
+      return;
+    }
+
     if (key === 'p' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       ctx.dom.pauseAi.click();
@@ -938,6 +955,19 @@ function bindKeyboardShortcuts(ctx, runtime) {
     if (e.key === '3') runtime.setMode('song');
     if (e.key === '4') runtime.setMode('prayer');
   });
+}
+
+// Relative URL so the popup is same-origin with this page by construction; BroadcastChannel never
+// connects across localhost vs 127.0.0.1.
+function openOutputWindow() {
+  window.open('output.html', 'meeting-companion-output', 'popup');
+}
+
+function renderOutputStatus(ctx, connected) {
+  const line = ctx.dom.outputStatus;
+  if (!line) return;
+  line.textContent = connected ? 'TV window: connected' : 'TV window: not connected';
+  line.dataset.connected = String(connected);
 }
 
 function $(id) {

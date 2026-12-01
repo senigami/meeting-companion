@@ -170,7 +170,12 @@
                   <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-fullscreen"></use></svg>
                   <span class="buttonLabel">Full</span>
                 </button>
+                <button id="openOutput" type="button" class="railButton" aria-label="Open TV window" title="Open TV window (O)" aria-keyshortcuts="o">
+                  <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-tv"></use></svg>
+                  <span class="buttonLabel">Open TV window</span>
+                </button>
               </div>
+              <p id="outputStatus" class="outputStatus" data-connected="false">TV window: not connected</p>
             </section>
 
             <section class="railSection railTranscriptSection" id="railTranscriptSection">
@@ -571,6 +576,10 @@
       <path d="m21 3-7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="m3 21 7-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M9 21H3v-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-tv" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M8 20h8M12 16v4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
     <symbol id="icon-gear" viewBox="0 0 24 24">
       <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
