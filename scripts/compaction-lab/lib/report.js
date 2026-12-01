@@ -1,4 +1,4 @@
-import { aggregate, variantKey, wordCount } from './metrics.js';
+import { aggregate, aggregateByLength, LENGTH_BANDS, variantKey, wordCount } from './metrics.js';
 import { redactSecrets } from './provider.js';
 
 const cell = (text) => String(text ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ');
@@ -42,7 +42,7 @@ function disagreements(rows, limit) {
 }
 
 export function renderMetricsJson(run) {
-  return { config: run.config, aggregate: aggregate(run.rows), rows: run.rows };
+  return { config: run.config, aggregate: aggregate(run.rows), aggregateByLength: aggregateByLength(run.rows), rows: run.rows };
 }
 
 export function rowsToNdjson(rows) {
@@ -80,12 +80,25 @@ export function renderMarkdown(run) {
   out.push(`- Prompt hash: ${config.promptHash}`, '');
 
   out.push('## Summary', '');
-  out.push('| Variant | Model | Rows | Mean ratio | Median ratio | Must-keep micro | Must-keep macro | Ungrounded entity rate | Ungrounded words (relative) | Empty rate | Error rate | Parse-fail rate | p50 ms | p90 ms | In tokens | Out tokens | Est. cost | Calls/case |');
-  out.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+  out.push('| Variant | Model | Rows | Mean ratio | Median ratio | Must-keep micro | Must-keep macro | Ungrounded entity rate | Ungrounded words (relative) | Empty rate | Error rate | Parse-fail rate | Homophones carried | Homophones repaired | p50 ms | p90 ms | In tokens | Out tokens | Est. cost | Calls/case |');
+  out.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const a of Object.values(agg)) {
-    out.push(`| ${a.variantId} | ${a.model} | ${a.rows} | ${num(a.meanRatio)} | ${num(a.medianRatio)} | ${pct(a.mustKeepMicro)} | ${pct(a.mustKeepMacro)} | ${pct(a.ungroundedEntityRate)} | ${pct(a.ungroundedWordsRate)} | ${pct(a.emptyRate)} | ${pct(a.errorRate)} | ${pct(a.parseFailRate)} | ${ms(a.latencyP50)} | ${ms(a.latencyP90)} | ${a.inputTokens} | ${a.outputTokens} | ${usd(a.costUsd)} | ${num(a.callsPerCase, 1)} |`);
+    out.push(`| ${a.variantId} | ${a.model} | ${a.rows} | ${num(a.meanRatio)} | ${num(a.medianRatio)} | ${pct(a.mustKeepMicro)} | ${pct(a.mustKeepMacro)} | ${pct(a.ungroundedEntityRate)} | ${pct(a.ungroundedWordsRate)} | ${pct(a.emptyRate)} | ${pct(a.errorRate)} | ${pct(a.parseFailRate)} | ${a.homophoneCarried} | ${a.homophoneRepaired} | ${ms(a.latencyP50)} | ${ms(a.latencyP90)} | ${a.inputTokens} | ${a.outputTokens} | ${usd(a.costUsd)} | ${num(a.callsPerCase, 1)} |`);
   }
   out.push('', 'Ungrounded words is a relative metric: a fair paraphrase scores above zero. Cost uses a hand-written price table and is rough.', '');
+
+  out.push('## By input length', '');
+  const columns = ['Cases', 'Must-keep micro', 'Ungrounded entity rate', 'Empty rate', 'Median card words'];
+  out.push(`| Variant | Model | ${LENGTH_BANDS.flatMap((band) => columns.map((column) => `${band.label}: ${column}`)).join(' | ')} |`);
+  out.push(`|---|---|${LENGTH_BANDS.flatMap(() => columns.map(() => '---')).join('|')}|`);
+  for (const a of Object.values(aggregateByLength(rows))) {
+    const cells = LENGTH_BANDS.flatMap((band) => {
+      const b = a.bands[band.key];
+      return [b.cases, pct(b.mustKeepMicro), pct(b.ungroundedEntityRate), pct(b.emptyRate), num(b.medianCardWords, 1)];
+    });
+    out.push(`| ${a.variantId} | ${a.model} | ${cells.join(' | ')} |`);
+  }
+  out.push('');
 
   out.push('## Per case', '');
   const caseIds = [...new Set(rows.map((row) => row.caseId))];

@@ -4,7 +4,7 @@
 //
 // Named run.js, not *-test.js or test-*.js, so a bare `node --test` never collects it (#111).
 //
-// Usage: node scripts/compaction-lab/run.js --corpus /abs/path/corpus.json [--variants live,keep-structured|all]
+// Usage: node scripts/compaction-lab/run.js --corpus /abs/path/corpus.json [--variants live,keep-structured|all|plain]
 //   [--models openai:gpt-4o-mini,claude:claude-haiku-4-5-20251001] [--reps 1] [--concurrency 2]
 //   [--max-calls 300] [--only-tags dense,fragment] [--out test-reports/compaction-lab] [--env .env] [--dry-run]
 

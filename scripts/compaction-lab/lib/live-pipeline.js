@@ -24,6 +24,8 @@ function liveArgs(c) {
   };
 }
 
+export const liveMaxWords = (c) => liveArgs(c).maxWords;
+
 const wordCount = (text) => text.trim().split(/\s+/).filter(Boolean).length;
 
 export function liveMessages(c, { restoreTwoStage = false } = {}) {
@@ -51,9 +53,10 @@ export function liveMaxTokens(c) {
 
 // server/summarization.js finishLines is not exported; this repeats its three steps over the same
 // public helpers.
-export function postProcessLikeServer(rawText, visibleLines = []) {
+// maxChars is a parameter so a variant can drop the display cap (Infinity) without a second copy.
+export function postProcessLikeServer(rawText, visibleLines = [], { maxChars = DISPLAY_LINE_MAX_CHARS } = {}) {
   const { accepted, discardedByCap, unanswered } = cleanModelLinesWithLoss(rawText, visibleLines, { maxLines: RUNAWAY_LINE_GUARD });
   const joined = accepted.join(' ');
-  const line = shortenToLimit(joined, DISPLAY_LINE_MAX_CHARS);
+  const line = shortenToLimit(joined, maxChars);
   return { line, wasShortened: line !== joined, discardedByCap, unanswered };
 }

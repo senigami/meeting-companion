@@ -1,4 +1,4 @@
-import { compressionRatio, mustKeepRetention, ungroundedContentWords, ungroundedEntities, wordCount } from './metrics.js';
+import { compressionRatio, homophoneCarried, homophoneRepaired, mustKeepRetention, ungroundedContentWords, ungroundedEntities, wordCount } from './metrics.js';
 import { estimateCostUsd } from './provider.js';
 
 const sum = (calls, pick) => {
@@ -26,10 +26,13 @@ export function buildRow(c, variantId, { provider, model }, rep, result) {
     notes: result.notes,
     metrics: {
       words: wordCount(card),
+      inputWords: wordCount(c.input),
       ratio: compressionRatio(c.input, card),
       mustKeep: (({ total, kept, rate, missing }) => ({ total, kept, rate, missing }))(mustKeepRetention(c.input, card, { extra: c.glossary })),
       ungroundedWordsRate: ungroundedContentWords(c.input, card).rate,
       ungroundedEntities: ungroundedEntities(c.input, card).entities,
+      homophoneCarried: homophoneCarried(c.input, card),
+      homophoneRepaired: homophoneRepaired(c.input, card),
       latencyMsTotal: calls.reduce((s, call) => s + (call.latencyMs || 0), 0),
       inputTokens,
       outputTokens,

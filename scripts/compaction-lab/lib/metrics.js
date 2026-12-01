@@ -66,6 +66,29 @@ export function ungroundedEntities(input, card) {
   return { entities };
 }
 
+// Known mishearings of this meeting's vocabulary. "war", "board" and "state" are left out: they are
+// too often the real word. "Mr." only counts before a capitalised word, where it is a mangled "Brother".
+const HOMOPHONE_PATTERNS = [
+  ['steak', /\bsteak\b/i],
+  ['profit', /\bprofit\b/i],
+  ['profits', /\bprofits\b/i],
+  ['Lehigh', /\bLehigh\b/i],
+  ['Mr.', /\b[Mm][Rr]\.\s+[A-Z]/]
+];
+
+const homophonesIn = (text) => HOMOPHONE_PATTERNS.filter(([, pattern]) => pattern.test(String(text))).map(([term]) => term);
+
+export function homophoneCarried(input, card) {
+  const inCard = new Set(homophonesIn(card));
+  return homophonesIn(input).filter((term) => inCard.has(term));
+}
+
+export function homophoneRepaired(input, card) {
+  if (!String(card).trim()) return [];
+  const inCard = new Set(homophonesIn(card));
+  return homophonesIn(input).filter((term) => !inCard.has(term));
+}
+
 export function percentile(values, p) {
   const sorted = values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
   if (sorted.length === 0) return null;
@@ -112,12 +135,53 @@ export function aggregate(rows) {
       parseFailRate: group.some((row) => row.notes && 'parseFailed' in row.notes)
         ? group.filter((row) => row.notes?.parseFailed).length / group.length
         : null,
+      homophoneCarried: answered.reduce((s, row) => s + (row.metrics.homophoneCarried?.length || 0), 0),
+      homophoneRepaired: answered.reduce((s, row) => s + (row.metrics.homophoneRepaired?.length || 0), 0),
       latencyP50: percentile(group.map((row) => row.metrics.latencyMsTotal), 50),
       latencyP90: percentile(group.map((row) => row.metrics.latencyMsTotal), 90),
       inputTokens: group.reduce((s, row) => s + (row.metrics.inputTokens || 0), 0),
       outputTokens: group.reduce((s, row) => s + (row.metrics.outputTokens || 0), 0),
       costUsd: costs.every((c) => c === null) ? null : costs.reduce((s, c) => s + (c || 0), 0),
       callsPerCase: mean(group.map((row) => row.calls.length))
+    };
+  }
+  return result;
+}
+
+export const LENGTH_BANDS = [
+  { key: 'under30', label: 'Under 30 words', test: (words) => words < 30 },
+  { key: 'from30to60', label: '30 to 60 words', test: (words) => words >= 30 && words <= 60 },
+  { key: 'over60', label: 'Over 60 words', test: (words) => words > 60 }
+];
+
+function bandStats(group) {
+  const answered = group.filter((row) => !row.failed);
+  const withCard = answered.filter((row) => row.card);
+  const mk = answered.map((row) => row.metrics.mustKeep);
+  const total = mk.reduce((s, m) => s + m.total, 0);
+  return {
+    cases: new Set(group.map((row) => row.caseId)).size,
+    mustKeepMicro: total === 0 ? null : mk.reduce((s, m) => s + m.kept, 0) / total,
+    ungroundedEntityRate: withCard.length ? withCard.filter((row) => row.metrics.ungroundedEntities.length > 0).length / withCard.length : null,
+    emptyRate: answered.length ? answered.filter((row) => !row.card).length / answered.length : null,
+    medianCardWords: percentile(withCard.map((row) => row.metrics.words), 50)
+  };
+}
+
+// Same per-variant-and-model grouping as aggregate(), split by how long the input was.
+export function aggregateByLength(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const key = variantKey(row);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  const result = {};
+  for (const [key, group] of groups) {
+    result[key] = {
+      variantId: group[0].variantId,
+      model: `${group[0].provider}:${group[0].model}`,
+      bands: Object.fromEntries(LENGTH_BANDS.map((band) => [band.key, bandStats(group.filter((row) => band.test(row.metrics.inputWords)))]))
     };
   }
   return result;

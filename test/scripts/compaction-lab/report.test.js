@@ -42,6 +42,6 @@ test('rowsToNdjson writes one line per call and metrics json holds config, aggre
   assert.equal(lines.length, 3);
   assert.equal(lines[1].role, 'seed-0');
   const metrics = renderMetricsJson(run(rows));
-  assert.deepEqual(Object.keys(metrics), ['config', 'aggregate', 'rows']);
+  assert.deepEqual(Object.keys(metrics), ['config', 'aggregate', 'aggregateByLength', 'rows']);
   assert.equal(metrics.rows.length, 2);
 });

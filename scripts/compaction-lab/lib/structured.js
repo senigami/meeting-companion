@@ -5,7 +5,7 @@ import { liveMessages, liveMaxTokens, postProcessLikeServer } from './live-pipel
 import { normalizeNumberWords } from './mustkeep.js';
 import { runCall } from './variant-util.js';
 
-const CONTRACT = (withTopic) => `Output format. This replaces any earlier instruction about returning plain text. Return ONLY one JSON object, no code fence and no other text:
+export const CONTRACT = (withTopic) => `Output format. This replaces any earlier instruction about returning plain text. Return ONLY one JSON object, no code fence and no other text:
 {"keep": [...], "card": "...", "skip": false, "skip_reason": null, "confidence": 0.0${withTopic ? ', "topic": "..."' : ''}}
 - keep: the exact words from the Text that must survive on the card (numbers, times, hymn numbers, scripture references, dates, names of people, assignments). Copy each one exactly as written in the Text. Empty array if there are none.
 - card: the summary card, following all the rules above. It must contain every keep item.
@@ -39,28 +39,30 @@ export function verifyKeep(keep, input, card) {
 }
 
 // One structured call. `context` is extra system text (operator topic, model topic).
-export async function structuredCall(c, env, { role = 'structured', context = '', withTopic = false } = {}) {
-  const [system, ...rest] = liveMessages(c);
+// `baseMessages` swaps in a different system/user pair for variants that do not start from the
+// production prompt; `maxTokens` then replaces the live budget.
+export async function structuredCall(c, env, { role = 'structured', context = '', withTopic = false, baseMessages = null, maxTokens = null } = {}) {
+  const [system, ...rest] = baseMessages || liveMessages(c);
   const messages = [{ ...system, content: `${system.content}${context ? `\n\n${context}` : ''}\n\n${CONTRACT(withTopic)}` }, ...rest];
   // The JSON wrapper and keep list ride on top of the card, so the live reply budget is topped up.
-  const call = await runCall(env, role, messages, liveMaxTokens(c) + 160);
+  const call = await runCall(env, role, messages, (maxTokens ?? liveMaxTokens(c)) + 160);
   const parsed = call.error ? null : parseStructured(call.rawText);
   return { call, parsed };
 }
 
-export function structuredResult(c, { call, parsed }, extraNotes = {}, extraCalls = []) {
+export function structuredResult(c, { call, parsed }, extraNotes = {}, extraCalls = [], { maxChars } = {}) {
   const calls = [...extraCalls, call];
   if (call.error) return { card: '', skipped: false, calls, notes: { ...extraNotes, parseFailed: false } };
 
   // A reply that is not the JSON we asked for is still the model's answer: it becomes the card and the
   // failure is recorded, never dropped.
   if (!parsed || typeof parsed.card !== 'string') {
-    const fallback = postProcessLikeServer(call.rawText, c.priorCards);
+    const fallback = postProcessLikeServer(call.rawText, c.priorCards, { maxChars });
     return { card: fallback.line, skipped: false, calls, notes: { ...extraNotes, parseFailed: true } };
   }
 
   const skipped = parsed.skip === true;
-  const card = skipped ? '' : postProcessLikeServer(parsed.card, c.priorCards).line;
+  const card = skipped ? '' : postProcessLikeServer(parsed.card, c.priorCards, { maxChars }).line;
   const check = verifyKeep(parsed.keep, c.input, parsed.card);
   const confidence = Number(parsed.confidence);
   return {
