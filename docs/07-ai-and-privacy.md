@@ -37,6 +37,13 @@ Generic UI icons are not part of the AI pipeline. They can come from Lucide or t
 - Limit provider calls to the current task context rather than sending a long history.
 - Do not display full API keys in plain text by default.
 
+## The TV window and the controller board
+
+- Card text reaches the TV window only through `BroadcastChannel` between two pages of this app in the same browser. It is not sent to the server or to a provider, and the TV window makes no network calls. The snapshot carries a fixed list of fields (cards, mode, viewer settings, countdown); provider keys, waiting transcript chunks and status text are not in it.
+- Nothing new is persisted. Held cards and edited waiting text live in memory. The four operator edit records (`card-reject`, `card-hold-edit`, `chunk-remove`, `chunk-edit`) go into the existing session recording under the same rules as the other records, including the "Record session" switch, and are described in [docs/03-data-model.md](03-data-model.md).
+- Two `localStorage` keys were added, both settings and neither holding text: `controllerBoard` (`on` or `off`, the operator's manual choice for the board; absent means follow the TV window) and `holdSeconds` (a whole number from 0 to 10, the hold time used while the board is on).
+- Rejecting or editing a held card changes what the next summary request is told was already shown, so the prompt context matches the wall.
+
 ## Debugging/tuning session recording (ADR-0004)
 
 An explicit, owner-authorized exception to "do not save transcript history by default": both sides of

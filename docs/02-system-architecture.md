@@ -16,6 +16,10 @@ The UI uses Lucide-backed SVG symbols for generic controls like settings, alerts
 
 The client's CSS is split into two token tiers so the TV display and the operator chrome can change independently: TV canvas tokens (`--bg`, `--text`, `--panel`, `--accent`, `--muted`, `--font-size`, and related transcript-card values) stay frozen and untouched by chrome work, while a separate `--chrome-*` tier (dark macOS-style surfaces, `#0A84FF` accent, 6/10/12px radii) is the only source colors/radii/spacing come from in the rail, Settings modal, view drawer, and manual bar. Chrome surfaces are intentionally flat, with no blur or glass effects.
 
+The TV can run in a second window. `public/output.html` (script `public/output/output.js`) reuses the controller's own renderer (`renderDisplay`, `applyViewerSettings` in `public/controller/view.js`) and draws whatever snapshot it last received. The controller builds the snapshot in `buildWallSnapshot` (`public/services/wall-channel.js`) from a whitelist of fields: the cards (id, mode, text, createdAt, source, speaker, isHeader), the mode, the viewer settings (text size, margin, font, weight, countdown toggle) and the next-card countdown. Nothing else in `ctx.state` is copied. Every message is a full snapshot over `BroadcastChannel`, so a missed one is recovered by the next. The TV window says hello when it loads and the controller answers with a snapshot; the controller also sends one every 2 seconds. If the TV window hears nothing for 6 seconds it shows a small corner dot. The controller shows "TV window: connected" or "not connected" from the replies it gets. No server route is involved and the TV window makes no network calls.
+
+When a TV window is connected (or the "Controller board" toggle is on) and the page is 901px wide or more, `public/controller/controller-board.js` turns on board mode. AI cards then pass through a hold queue (`public/services/card-hold.js`, called from `addLine` in `runtime.js`) before they reach the wall, and unsent transcript chunks can be edited or removed.
+
 ## Big picture flow
 
 ```mermaid
@@ -35,6 +39,10 @@ graph TD
   Transcribe --> OpenAI[(OpenAI API)]
   Summarize --> OpenAI
   Summarize --> Claude[(Anthropic API)]
+  Runtime --> Board[public/controller/controller-board.js]
+  Board --> Hold[public/services/card-hold.js]
+  Runtime --> WallChannel[public/services/wall-channel.js]
+  WallChannel -- BroadcastChannel --> OutputPage[public/output.html + output/output.js]
   Runtime --> View[public/controller/view.js]
   View -- updateStatus --> RailStatus[rail status indicator]
   View -- updateStatus --> DiagnosticsStatus[Settings > Tools status]
@@ -55,6 +63,8 @@ graph TD
 | P7 - Docs and tests | Keeps specs, ADRs, plan files, and mirrored tests aligned with code | `docs/`, `test/` | new/updated |
 | P8 - Rail collapse | Toggles the operator rail between its full width and a 64px icon-only strip, persists the choice, and interoperates with rail resizing | `public/controller/rail-collapse.js` | new |
 | P9 - Fetch timeout wrapper | Wraps the three network call sites with an `AbortController`-based timeout so a stalled provider request cannot hang the UI | `public/services/fetch-timeout.js` | new |
+| P11 - TV window | Display-only page that renders full-state snapshots from the controller and sends back an ack; no network calls | `public/output.html`, `public/output/output.js`, `public/services/wall-channel.js` | new |
+| P12 - Controller board and card hold | Board layout switch, hold-and-review for AI cards, editable waiting blocks | `public/controller/controller-board.js`, `public/services/card-hold.js`, `public/services/transcript-bucket.js`, `public/styles/board.css` | new |
 | P10 - Status pipeline | Single `updateStatus(ctx, text, { level })` write point that renders the diagnostics status line in Settings > Tools and the always-visible rail status indicator (dot + word) together | `public/controller/view.js` | changed |
 
 ## Connections
@@ -77,16 +87,23 @@ graph TD
 
 ## Invariants & things to keep in mind
 
+Below, an indented "Kept by" note under an invariant says how the TV window and board work leave it true.
+
 - **INV-1** - The TV display always shows a bounded stack of transcript cards and only the newest items remain in view.
+  Kept by: the TV window draws the same capped `transcriptItems` list through the same renderer, so it has the same bound.
 - **INV-2** - Manual lines must appear immediately and must not wait on AI.
+  Kept by: the hold gate in `addLine` only applies to `source === 'ai'` and not to headers, so manual lines and headers never wait.
 - **INV-3** - Source ids are public contract values; adding a source means adding it to the catalog and registry together, and adding a service key should promote that source into the available selector.
 - **INV-4** - Browser transcription is optional and must fail gracefully when the browser lacks the API.
 - **INV-5** - OpenAI features must stay off when `OPENAI_API_KEY` is missing.
 - **INV-6** - Claude summaries must stay off when `ANTHROPIC_API_KEY` is missing.
 - **INV-7** - On startup, the runtime must switch summarization to a configured provider when the selected source is unavailable or stale.
 - **INV-8** - The app does not persist audio or transcript history by default.
+  Kept by: snapshots travel over `BroadcastChannel` inside the browser and are not stored, held cards live only in memory, and the TV window writes nothing. The only new `localStorage` keys hold board settings, not text (see docs/07).
 - **INV-9** - The TV canvas tokens (`--bg`, `--text`, `--panel`, `--accent`, `--muted`, `--font-size`) stay separate from the `--chrome-*` tier; operator chrome restyling must never require changing TV canvas rules.
 - **INV-10** - Transient non-fatal browser transcription blips (phrased "Speech recognition error: ..." while listening keeps running) must not raise the rail status to Problem; only fatal phrasing raises it.
+  Kept by: the "TV window: connected / not connected" line is its own element and does not go through `updateStatus`, so it cannot raise or clear the rail status. It reports what the TV window has answered, and goes back to "not connected" about 6.5 seconds after the last reply.
+- **INV-11** (cited by code and tests for the forced final drain on Stop; this file does not define it, which is a gap in these specs) - Kept by: chunk edits and removals in `transcript-bucket.js` refuse a chunk already handed to the summarizer (same `at` plus text-prefix match that `removeConsumed` uses), so an edit cannot make that text go out a second time.
 - **INV-13** - The demo sources are rehearsal-only and must never be offered, suggested, or automatically selected as a remedy for a failing live provider. The demo summarizer replays a scripted meeting, so on a live display it would show text nobody in the room said - and the person relying on the display cannot hear the room to know it is wrong. Fabricated content is a worse failure than no summaries or a visible error. The sanctioned live fallback is the operator typing lines manually. Enforced in `public/services/response.js` (provider error explanations), `public/controller/view.js#buildAlerts`, and `runtime.js#resolveAvailableSummarizationSource`, where demo is reachable ONLY via an explicit operator choice (`summarizationSourceChosen`) or the keyless first run where no live provider exists at all; the last-resort fallback is a real provider. Note the precision this needs: the keyless first run deliberately selects demo but must NOT persist it, because a stored `'demo'` that meant "the app picked this" is indistinguishable from one that meant "the operator chose this" — and once a key is added, the second reading puts rehearsal text on a live wall with no alert.
   **Amended 2026-07-31: the enforcement points above are complete for the demo sources and insufficient for
   the invariant.** Steve saw text nobody had said; a full trace confirmed every demo route was unreachable
@@ -95,6 +112,8 @@ graph TD
   ("nothing reaches the display that nobody said") rather than as a rule about the demo sources, and treat
   the transcription path as a second, currently unguarded, way to violate it. Tracked as
   [#23](https://github.com/senigami/meeting-companion/issues/23).
+
+- **INV-13** (further note) - Held cards are never shown on the wall or in the TV snapshot, and an edit can only change a held AI card the operator has read. Rejecting or editing a held card also updates `summaryHistory`, so the next prompt is not told something was shown that was not.
 
 ## Risks & open questions
 

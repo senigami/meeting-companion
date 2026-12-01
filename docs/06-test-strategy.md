@@ -28,6 +28,12 @@ The browser UI still needs manual verification because the TV display, helper pa
 - Rail collapse/expand behavior, its localStorage persistence, and its interplay with rail resizing.
 - `fetch-timeout.js` wrapping behavior, including that a timed-out request rejects instead of hanging.
 - The status pipeline (`updateStatus`) writing to both the diagnostics status line and the rail status indicator.
+- The TV window link (`wall-channel.js`): the snapshot whitelist (planted extra fields never leave), hello answered from live state, rev ordering across sessions, connection dropping when acks stop, and the silence timer.
+- The hold queue (`card-hold.js`) and its use in `runtime.js` (`runtime-hold.test.js`): hold time, first in first out, only the head counting down, Send, Reject, edit pausing the countdown, Hold TV, flushing at zero, Clear, manual lines and headers never held, and a held card appearing neither on the wall nor in the snapshot.
+- Rejecting or editing a held card updating `summaryHistory`, and held cards counting in the duplicate window.
+- Waiting-block edits in `transcript-bucket.js` and `runtime.js`: remove, edit, discard all, in-flight chunks refused, and the four new recording records.
+- Board mode rules (`controller-board.js`): when the board is on, the stored manual choice, hold seconds clamping, and the status and countdown text; plus markup tests that the board adds no duplicate ids, sits outside the display and rail, and is built with DOM methods and not HTML strings.
+- The TV window page (`output-page.test.js`): it has the display parts, no controls, no inline script, no API calls and no chrome tokens.
 - The pinned CSS contract in `test/public/style.test.js`, including the `--chrome-*` token tier values and the settings master-detail selectors, alongside the existing rail-width, grid, and slider pins.
 
 ## What to verify manually
@@ -46,6 +52,9 @@ The browser UI still needs manual verification because the TV display, helper pa
 - Browser transcription fallback and OpenAI disabled state when `OPENAI_API_KEY` is missing.
 - Summarization fallback to Claude when OpenAI is unavailable but Anthropic is configured.
 - The warning banner when OpenAI is unavailable.
+- Two real windows: opening the TV window with the button and the `O` key, the connected and not-connected lines, the corner dot after the controller goes quiet, and a reloaded controller or TV window recovering. Unit tests fake the channel; they do not open two windows.
+- The TV window on an extended display, and fullscreen (`F` or a double click in the TV window). Fullscreen needs a gesture inside that window and is not tested.
+- The board at 901px and wider: the three columns, that the wall looks right when small, and that the board keys (S, Enter, E, X or Backspace) work without clicking first.
 - Claude source availability when `ANTHROPIC_API_KEY` is missing.
 
 ## Test placement rules

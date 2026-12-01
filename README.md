@@ -18,6 +18,8 @@ It runs on a laptop connected to a TV and shows a large-print stack of digestibl
 - Controls that would silently change what the pipeline is doing (source, provider keys, mic device, the recording checkbox) lock while a real microphone is live, with a reason shown on hover. They unlock on Pause, since nothing is capturing at that point, and always on Stop. Text size, margins, and pace controls stay live throughout, since adjusting for the room is the point of having them.
 - Helper can build a per-meeting program (name and mode for each part), which powers speaker-name suggestions and lets a program entry be sent as a header card.
 - A reading-pace calibration ([`reading-pace.html`](public/reading-pace.html)) measures a specific viewer's actual reading speed and saves it as a named profile, so pacing is measured, not assumed.
+- The TV can run in its own window: press `O` or use "Open TV window" in the rail, then drag that window onto the TV and press `F` (or double-click it) for fullscreen. It only shows what the controller sends it and makes no network calls. A small dot appears in its corner if the controller goes quiet for a few seconds.
+- While a TV window is connected, the controller page becomes a board (at 901px wide or more, or turn it on with the "Controller board" toggle): the wall shown small, a "Next card" panel and a "Waiting to be sent" list, and the controls. AI cards are held for a few seconds (set on the board, 0 to 10, default 3) so you can Send, Edit or Reject them first; "Hold TV" stops them going out at all. Waiting transcript blocks can be edited, removed or all discarded before they are sent.
 - Helper can adjust text size, margins, and update interval.
 - Helper can undo, clear, and pause AI from the operator rail, and collapse the rail to icons-only to save space.
 - Quick controls stay visible.
@@ -99,9 +101,11 @@ anything leaves your machine. Each gate runs separately, so a failure in one can
 - `3` Song mode
 - `4` Prayer mode
 - `U` Undo
+- `O` open the TV window
+- On the board only: `S` send now, `Enter` send the held card, `E` edit it, `X` or `Backspace` reject it
 - `P` Pause or resume AI
 - `/` focus the manual-entry field
-- `Escape` close whichever panel is open (view, quick controls, or Settings), or cancel an armed Clear
+- `Escape` leave the manual-entry field, or close whichever panel is open (view, quick controls, or Settings), or cancel an armed Clear
 - `Ctrl+Enter` (or `Cmd+Enter`) summarize pasted transcript, from inside the paste box
 
 Clear has its own click-to-arm, click-to-confirm button (no keyboard shortcut). The rail can collapse to icons-only from its own button; no keypress hides the whole panel any more.

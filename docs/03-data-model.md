@@ -128,6 +128,43 @@ recordings written before it mean the old one-slot rolling window, and ones afte
 failure (full disk, bad path, missing directory) degrades to `{ ok: false, error }` and never
 throws into the live transcription/summarize path.
 
+## Operator edit records (hold and review, waiting blocks)
+
+Four more record types go into the same file when the operator acts on a card or a waiting block. Each is written with the ordinary `at` timestamp.
+
+```json
+{ "t": "card-reject", "at": "...", "text": "a held AI card the operator rejected" }
+{ "t": "card-hold-edit", "at": "...", "before": "held text", "after": "edited text" }
+{ "t": "chunk-remove", "at": "...", "id": "1710000000000", "text": "removed chunk", "via": "remove" }
+{ "t": "chunk-edit", "at": "...", "id": "1710000000000", "before": "old", "after": "new" }
+```
+
+- `card-reject`: a held card thrown away before the reader saw it. The normal `card` record is only written when a card is delivered, so a rejected card would otherwise leave no trace.
+- `card-hold-edit`: the card was edited while still held, so it has no card id yet. Written only when the text actually changed.
+- `chunk-remove`: `id` is the chunk's own capture time, the same id its `chunk` record carries. `via` is `remove` for one chunk or `discard-all` for the Discard button.
+- `chunk-edit`: same `id`. An edit to empty text is not recorded as an edit; it is refused (the Remove button is the way to delete).
+
+## TV window snapshot and held-card state
+
+The controller sends the TV window one message type, `snapshot`, over the `meeting-companion-wall` `BroadcastChannel` (the TV window sends back `hello` and `ack`). The fields are a whitelist built in `buildWallSnapshot`:
+
+```ts
+type WallSnapshot = {
+  type: 'snapshot';
+  sessionId: string;   // new on each controller load; rev restarts at 1 with it
+  rev: number;         // increases by 1 per message; older rev in the same session is dropped
+  sentAt: number;
+  items: { id; mode; text; createdAt; source; speaker; isHeader }[];
+  mode: 'speaker' | 'information' | 'song' | 'prayer';
+  viewerSettings: { fontSize; displayMargin; fontFamily; fontWeight; showDisplayCountdown };
+  countdown: { state: 'idle' | 'running' | 'overrun'; durationSeconds: number; startedAt: number | null };
+};
+```
+
+Provider keys, transcript chunks, the undo buffer and status text are not in it.
+
+Held cards are not in `transcriptItems`. They live in the hold queue in `card-hold.js` as entries `{ items, paced, mode, speaker, historyTurn }`, first in first out, and only the first counts down. `runtime.holdState()` reports `{ cards, remainingMs, editing, held, holdMs }`. Related state: `ctx.state.wallCountdown` (the countdown above) and `ctx.state.boardMode` (whether the board is on). Hold time is 0 whenever the board is off.
+
 ## API payload shapes
 
 The server accepts and returns these JSON shapes:
