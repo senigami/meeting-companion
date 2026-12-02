@@ -64,8 +64,9 @@ export function createCardHold({
     arm(ms);
   }
 
-  // `flush` tells the receiver this is one of several cards let go together, so it can pace them.
-  function releaseHead({ flush = false } = {}) {
+  // `flush` is true for several cards let go together by the hold time ending (the receiver paces
+  // them), false for an immediate flush (the receiver lands them at once), and absent for one card.
+  function releaseHead({ flush } = {}) {
     const entry = entries.shift();
     if (entry === undefined) return null;
     endEditState();
@@ -104,7 +105,7 @@ export function createCardHold({
     // later line must not overtake them (a header, a speaker or mode change, Stop).
     flushAll() {
       endEditState();
-      while (entries.length) releaseHead({ flush: true });
+      while (entries.length) releaseHead({ flush: false });
       arm();
       onChange();
     },

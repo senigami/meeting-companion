@@ -383,8 +383,7 @@ test('a header while cards are held delivers every held card first, in order, on
   await withRuntimeHarness({ ...c }, async ({ ctx, runtime }) => {
     await threeHeld(runtime);
     runtime.addLine('Next: the choir', { source: 'manual', isHeader: true, speaker: '' });
-    c.advance(30000);
-    assert.deepEqual(texts(ctx), ['One.', 'Two.', 'Three.', 'Next: the choir']);
+    assert.deepEqual(texts(ctx), ['One.', 'Two.', 'Three.', 'Next: the choir'], 'on the wall in the same tick, no timer');
     assert.equal(runtime.holdState().cards.length, 0);
   });
 });
@@ -407,7 +406,6 @@ test('Stop while cards are held delivers every one, in order, once', async () =>
     await threeHeld(runtime);
     runtime.setHoldTv(true);
     await runtime.stopListening();
-    c.advance(30000);
     assert.deepEqual(texts(ctx), ['One.', 'Two.', 'Three.']);
   });
 });
@@ -419,7 +417,6 @@ test('a mode change while cards are held delivers every one, in order, once', as
   }, async ({ ctx, runtime }) => {
     await threeHeld(runtime);
     await runtime.setMode('prayer');
-    c.advance(30000);
     assert.deepEqual(texts(ctx), ['One.', 'Two.', 'Three.']);
   });
 });
@@ -431,7 +428,6 @@ test('a speaker change while cards are held delivers them first; retyping the sa
     runtime.setSpeakerName('Sam');
     assert.equal(runtime.holdState().cards.length, 3);
     runtime.setSpeakerName('Alex');
-    c.advance(30000);
     assert.deepEqual(texts(ctx), ['One.', 'Two.', 'Three.']);
   });
 });
@@ -441,7 +437,6 @@ test('Send now while cards are held delivers every one, in order, once', async (
   await withRuntimeHarness({ ...c }, async ({ ctx, runtime }) => {
     await threeHeld(runtime);
     await runtime.sendNow();
-    c.advance(30000);
     assert.deepEqual(texts(ctx), ['One.', 'Two.', 'Three.']);
   });
 });

@@ -407,13 +407,8 @@ export function createRuntime(ctx, deps = {}) {
       return true;
     }
     // A header marks a change of speaker or part of the meeting, so the cards held before it must
-    // reach the reader first. They go through the paced queue, so the header joins the same queue
-    // behind them rather than landing ahead of the later ones.
-    if (isHeader && cardHold.count()) {
-      flushHeld();
-      deliver(nextItems, true);
-      return true;
-    }
+    // reach the reader first, all at once, and the header lands right after them.
+    if (isHeader) flushHeld();
     deliver(nextItems, paced);
     return true;
   }
@@ -431,7 +426,7 @@ export function createRuntime(ctx, deps = {}) {
   }
 
   const cardHold = createCardHold({
-    onRelease: (entry, { flush }) => deliver(entry.items, entry.paced, flush),
+    onRelease: (entry, { flush }) => (flush === false ? commitItems(entry.items) : deliver(entry.items, entry.paced, flush)),
     onChange: () => ctx.onBoardChange?.(),
     setTimeoutFn,
     clearTimeoutFn,
@@ -501,8 +496,15 @@ export function createRuntime(ctx, deps = {}) {
     return entries.length;
   }
 
+  // Everything held lands at once, in order, with no pacing: whatever triggers this (a header, a
+  // speaker or mode change, Stop, Send now) must take effect immediately (INV-2). Cards still
+  // waiting in the release queue go first so order is kept.
   function flushHeld() {
-    if (cardHold.count()) cardHold.flushAll();
+    if (!cardHold.count()) return;
+    const queued = cardReleaseQueue.pendingItems();
+    cardReleaseQueue.clear();
+    if (queued.length) commitItems(queued);
+    cardHold.flushAll();
   }
 
   function sendHeldNow() {
