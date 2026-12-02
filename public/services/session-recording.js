@@ -59,9 +59,9 @@ export function buildHeaderRecord({
     // never as "no cap".
     displayCap: typeof displayCap === 'number' ? displayCap : null,
     summaryStyle: summaryStyle === 'simple' ? 'simple' : 'standard',
-    // Input over 60 words is read in two calls. The prompt hash covers the rules text only, so this
-    // says the pipeline around it.
-    summaryPipeline: 'two-call-over-60'
+    // What actually runs around the prompt: the simple style reads input over 60 words in two calls,
+    // the standard style is one call. The prompt hash covers the rules text only.
+    summaryPipeline: summaryStyle === 'simple' ? 'two-call-over-60' : 'single-call'
   };
 }
 

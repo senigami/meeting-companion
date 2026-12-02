@@ -94,13 +94,14 @@ in `session-recording.js` and the review page reads them, but nothing in the run
 today.
 
 ```json
-{ "t": "header", "at": "2026-08-07T12:00:00.000Z", "appCommit": "a1b2c3d4...", "promptHash": "4b55c527", "maxWords": 15, "provider": "openai", "intervalSeconds": 20, "displayCap": 24, "summaryStyle": "standard", "summaryPipeline": "two-call-over-60" }
+{ "t": "header", "at": "2026-08-07T12:00:00.000Z", "appCommit": "a1b2c3d4...", "promptHash": "4b55c527", "maxWords": 15, "provider": "openai", "intervalSeconds": 20, "displayCap": 24, "summaryStyle": "standard", "summaryPipeline": "single-call" }
 ```
 
 `summaryStyle` is `standard` or `simple` and `promptHash` is the hash for that style, so a recording says
-which prompt it was made under. The hash covers the rules text only, so `summaryPipeline` (always
-`two-call-over-60`) names the pipeline around it: input over 60 words is read in two calls, and up to
-60 words, or after a failed first call, the request is the one earlier builds sent. If the operator changes the style mid-session a second header is
+which prompt it was made under. The hash covers the rules text only, so `summaryPipeline` says what ran
+around it: `single-call` for the standard style (always one request, the one earlier builds sent) and
+`two-call-over-60` for the simple style (input over 60 words is read in two calls, and one call up to
+60 words or after a failed first call). If the operator changes the style mid-session a second header is
 written; readers that take only the first header see the style the session began with.
 
 The header exists so a recording that outlives the prompt it was made under can be recognised as
@@ -145,7 +146,7 @@ recordings written before it mean the old one-slot rolling window, and ones afte
 
 `chunk` also carries `inferred: true` on the second record the sentence-end timer writes when it adds a
 period to the newest chunk, and a `speaker` field. The `sent` text of a `summary` record is what went to
-the model; for input over 60 words the app makes a first call that lists the facts to keep and a second
+the model; in the simple style, for input over 60 words, the app makes a first call that lists the facts to keep and a second
 that compresses with that list, and the record describes the second.
 
 `consumedIds` is how a summary record ties back to the exact chunk record(s) it drained. A write

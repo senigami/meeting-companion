@@ -3433,6 +3433,16 @@ export function createRuntime(ctx, deps = {}) {
     ctx.state.videoNotice = '';
     ctx.state.videoShowing = { label, turnedOnHold, direct };
     ctx.state.wallMedia = direct ? { url, label } : null;
+    clearTimeoutFn(videoStallTimer);
+    videoStallTimer = null;
+    // A direct video that reports neither playing nor an error is not playing: treat it as failed.
+    if (direct) {
+      videoStallTimer = setTimeoutFn(() => {
+        videoStallTimer = null;
+        videoFailed('The video did not start on the TV.');
+      }, VIDEO_START_TIMEOUT_MS);
+      videoStallTimer?.unref?.();
+    }
     queueRecord(() => buildVideoShowRecord({ at: nowFn(), label }));
     renderReadyCheck(ctx);
     ctx.onWallChange?.(ctx);
@@ -3440,9 +3450,18 @@ export function createRuntime(ctx, deps = {}) {
     ctx.onBoardChange?.();
   }
 
+  const VIDEO_START_TIMEOUT_MS = 8000;
+  let videoStallTimer = null;
+
+  function videoPlaying() {
+    clearTimeoutFn(videoStallTimer);
+    videoStallTimer = null;
+  }
+
   function hideVideo() {
     const showing = ctx.state.videoShowing;
     if (!showing) return false;
+    videoPlaying();
     ctx.state.videoShowing = null;
     ctx.state.wallMedia = null;
     ctx.state.videoNotice = '';
@@ -3546,6 +3565,7 @@ export function createRuntime(ctx, deps = {}) {
     showVideo,
     hideVideo,
     videoFailed,
+    videoPlaying,
     videoState: () => ctx.state.videoShowing || null,
     setWordsPerCard,
     applyReadingPaceProfile,

@@ -381,6 +381,7 @@ export function startApp() {
   const wallPublisher = createWallPublisher(ctx, {
     onMediaStatus: (status) => {
       if (status === 'error') runtime.videoFailed('The video could not play on the TV.');
+      if (status === 'playing') runtime.videoPlaying();
     },
     onConnectionChange: (connected) => {
       // A direct video plays inside the TV page, which keeps answering. If it stops, the video went

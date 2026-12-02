@@ -74,7 +74,7 @@ export function stripConsumedPrefix(text, consumed) {
   // Chrome can rewrite words inside the committed head, so a text that still starts the way the head
   // started is the same utterance and is trimmed by count. One that does not is a different
   // utterance: it is left whole, because dropping words from it would lose speech nobody can repeat.
-  const sameStart = prefix.slice(0, 2).every((word, i) => normalized[i] === word);
+  const sameStart = prefix.slice(0, 3).every((word, i) => normalized[i] === word);
   if (sameStart && prefix.length <= words.length) {
     return { text: words.slice(prefix.length).join(' '), how: 'count', matched: false };
   }

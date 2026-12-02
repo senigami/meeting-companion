@@ -20,9 +20,9 @@ The browser UI still needs manual verification because the TV display, helper pa
 - Express route behavior for `/api/config`, malformed JSON, and oversized payloads.
 - View-setting clamping for text size, margins, and the summary interval slider.
 - Pacing (`pacing.js`): a shorter interval never gives a longer card, prayer's own interval and limit, and Auto returning to the reading-pace value.
-- Interim splitting (`interim-split.js`): the choice of cut, no word sent twice or lost across simulated interim and final sequences (including a rewritten early word), and the settle wait.
+- Interim splitting (`interim-split.js`): the choice of cut, no word lost (a repeat is allowed when Chrome rewrites the start) across simulated interim and final sequences (including a rewritten early word), and the settle wait.
 - The simple prompt, the facts request, the two-call path in `server/summarization.js` and its fallback when the first call fails.
-- The standard request for 1 to 60 words against a pinned copy of main's builder, in every mode, level and language.
+- The standard request for 1 to 60 words, and at 61 to 200 words (still one call), against a pinned copy of main's builder, in every mode, level and language.
 - The split's boundaries through the runtime: Stop, speaker change, mode change, recognizer restart and a dropped final each neither resend the head nor eat the next utterance.
 - Sign video: the link rules, the snapshot whitelist, the card hold set and released by the video, and the board and status text.
 - The loopback gate on the key and recording-append routes, and the language parameter sent for Auto-detect.

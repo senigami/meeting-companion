@@ -171,3 +171,51 @@ test('a committed head that has gone quiet for too long is forgotten', async () 
     stop(ctx);
   });
 });
+
+// A next utterance that opens exactly like the committed head. Only the reset (not the mismatch
+// guard) can keep it whole, so removing the reset makes these fail.
+const SAME_OPENING = 'We drove out to the airport on Monday to pick up the missionaries.';
+
+test('a restart clears the head even when the next utterance opens with the head\'s first words', async () => {
+  const s = setup();
+  await withRuntimeHarness(s.options, async ({ ctx, runtime }) => {
+    await listenAndSplit(runtime, s.c, s.seen);
+    s.emit({ source: 'browser', type: 'restart' });
+    runtime.handleTranscriptEvent({ type: 'final', text: SAME_OPENING });
+    assert.deepEqual(texts(ctx), [SAME_OPENING]);
+    stop(ctx);
+  });
+});
+
+test('a dropped non-English final clears the head even when the next utterance opens with the head\'s first words', async () => {
+  const s = setup();
+  await withRuntimeHarness(s.options, async ({ ctx, runtime }) => {
+    await listenAndSplit(runtime, s.c, s.seen);
+    runtime.handleTranscriptEvent({ type: 'final', text: `${FINAL} привет` });
+    runtime.handleTranscriptEvent({ type: 'final', text: SAME_OPENING });
+    assert.deepEqual(texts(ctx), [SAME_OPENING]);
+    stop(ctx);
+  });
+});
+
+test('after a lost final, a new utterance sharing only the first two words with the head is not trimmed', async () => {
+  const s = setup();
+  const spoken = 'and then we went out to the lake on saturday and um everyone brought a sandwich and the kids swam until dark';
+  await withRuntimeHarness(s.options, async ({ ctx, runtime }) => {
+    await runtime.startListening();
+    const words = spoken.split(' ');
+    for (let i = 1; i <= 6; i += 1) {
+      runtime.handleTranscriptEvent({ type: 'partial', text: words.slice(0, Math.ceil((words.length * i) / 6)).join(' ') });
+      s.c.advance(1000);
+    }
+    runtime.checkInterimSplit();
+    s.c.advance(2000);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(s.seen.length, 1);
+    // No final ever came. The next utterance opens "and then", like the head, but is a different one.
+    const next = 'And then the choir sang a beautiful number about faith and hope.';
+    runtime.handleTranscriptEvent({ type: 'final', text: next });
+    assert.deepEqual(texts(ctx), [next]);
+    stop(ctx);
+  });
+});

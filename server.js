@@ -93,10 +93,10 @@ export function createApp({
     // 'wasm-unsafe-eval' permits only WASM; it does not reopen 'unsafe-eval' for JS eval/new
     // Function, which stay blocked.
     //
-    // media-src 'self' https: blob: is for the sign video on the TV page: without it every direct
-    // video file from another host is blocked and the page shows a dead player. https: and blob:
-    // only, nothing wider, and it opens no script or connect path.
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; media-src 'self' https: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    // media-src 'self' https: is for the sign video on the TV page: without it every direct
+    // video file from another host is blocked and the page shows a dead player. https: only,
+    // nothing wider, and it opens no script or connect path.
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; media-src 'self' https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
 

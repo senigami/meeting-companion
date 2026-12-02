@@ -82,6 +82,7 @@ test('the video failure paths are wired: the TV page reports back, and a quiet T
   ]);
   assert.match(startApp, /onMediaStatus: \(status\) => \{\s*if \(status === 'error'\) runtime\.videoFailed\(/);
   assert.match(startApp, /!connected && ctx\.state\.videoShowing\?\.direct[\s\S]*?runtime\.videoFailed\(/);
+  assert.match(startApp, /status === 'playing'\) runtime\.videoPlaying\(\)/);
   assert.match(output, /reportMedia\('error'\)/);
   assert.match(output, /reportMedia\('playing'\)/);
 });

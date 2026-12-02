@@ -147,7 +147,8 @@ test('buildHeaderRecord never carries transcript text or any key material -- met
   assert.deepEqual(keys, ['appCommit', 'at', 'displayCap', 'intervalSeconds', 'maxWords', 'promptHash', 'provider', 'summaryPipeline', 'summaryStyle', 't']);
   assert.equal(typeof record.displayCap, 'number', 'and it stays a number, never free text');
   assert.match(record.summaryStyle, /^(standard|simple)$/);
-  assert.equal(record.summaryPipeline, 'two-call-over-60', 'a fixed word naming the pipeline, never free text');
+  assert.equal(record.summaryPipeline, 'single-call', 'standard is one call');
+  assert.equal(buildHeaderRecord({ summaryStyle: 'simple' }).summaryPipeline, 'two-call-over-60', 'simple reads long input in two');
 });
 
 test('an older recording with no display cap reports null, which a replay must not read as "no cap"', () => {

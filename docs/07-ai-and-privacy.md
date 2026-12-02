@@ -27,7 +27,7 @@ Generic UI icons are not part of the AI pipeline. They can come from Lucide or t
 - Information mode must prioritize exact dates, times, places, hymn numbers, assignments, and announcements.
 - Song mode must only describe hymn or song status.
 - The summary style is a choice: Standard keeps every rule on this list; Simple sends meeting context and a word limit with the English-only (or translate) rule and a clause to keep names, numbers, dates, scripture references and assignments as said. Neither persists anything.
-- Input over 60 words is read in two calls in both styles. The first call only lists the facts to keep, and a fact line is used only if every word in it was in the input (a refusal, a preamble or text that looks like an instruction is dropped, since the list goes into the system message). A failed, slow (over 4 seconds) or empty first call falls back to one ordinary call, never to an empty card.
+- Only the simple style reads input over 60 words in two calls; the standard style is always one request. In the simple style the first call only lists the facts to keep, and a fact line is used only if every word in it was in the input (a refusal, a preamble or text that looks like an instruction is dropped, since the list goes into the system message). A failed, slow (over 4 seconds) or empty first call falls back to one ordinary call, never to an empty card.
 - Prayer mode must compress the prayer into a short prayer-shaped line, starting with a simple opening like "Heavenly Father" and ending with "Amen", without going line by line.
 - The model must not emit vague filler like "He is talking about faith."
 

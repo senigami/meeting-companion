@@ -90,8 +90,9 @@ const BUDGET_MARGIN_MS = 500;
 // the speaker said returns '' and the caller makes its one ordinary call, which is main's request:
 // a card is never lost because the helper call went wrong. `timeoutMs` is the bound for the second
 // call, or undefined (the provider default) when no helper call was made.
-async function gatherFacts(text, callOnce, nowFn = Date.now) {
-  if (!needsTwoPass(text)) return { facts: '', timeoutMs: undefined };
+async function gatherFacts(text, callOnce, style, nowFn = Date.now) {
+  // Only the simple style reads long input in two calls. Standard is one call, main's request.
+  if (style !== 'simple' || !needsTwoPass(text)) return { facts: '', timeoutMs: undefined };
   const startedAt = nowFn();
   let facts = '';
   try {
@@ -186,7 +187,7 @@ async function summarizeWithOpenAI({ apiKey, fetchImpl, mode, recentTranscript, 
   const callOpenAI = async (messages, maxTokens, timeoutMs) => (await callProvider({
     provider: 'openai', apiKey, messages, maxTokens, model: DEFAULT_OPENAI_MODEL, fetchImpl, timeoutMs
   })).text;
-  const { facts: keepFacts, timeoutMs: secondCallMs } = await gatherFacts(recentTranscript, callOpenAI);
+  const { facts: keepFacts, timeoutMs: secondCallMs } = await gatherFacts(recentTranscript, callOpenAI, style);
   const messages = buildMinimalSummarizeMessages({ recentTranscript, mode, maxWords, level, language, history, style, keepFacts });
   // The request/response adapter (building the call, parsing the reply text, classifying failure)
   // lives in packages/ai-provider -- see issue #9. Everything above and below this call is
@@ -298,7 +299,7 @@ async function summarizeWithClaude({
   const callClaude = async (messages, maxTokens, timeoutMs) => (await callProvider({
     provider: 'claude', apiKey: anthropicApiKey, messages, maxTokens, model: anthropicModel, fetchImpl, timeoutMs
   })).text;
-  const { facts: keepFacts, timeoutMs: secondCallMs } = await gatherFacts(recentTranscript, callClaude);
+  const { facts: keepFacts, timeoutMs: secondCallMs } = await gatherFacts(recentTranscript, callClaude, style);
   const messages = buildMinimalSummarizeMessages({ recentTranscript, mode, maxWords, level, language, history, style, keepFacts });
 
   let rawText;

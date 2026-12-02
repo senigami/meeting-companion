@@ -25,7 +25,7 @@ test('the standard request for 1 to 60 words is byte-identical to the one main s
 });
 
 test('over 60 words the single-call fallback is still main\'s request', () => {
-  for (const n of [61, 90, 300]) {
+  for (const n of [61, 80, 90, 120, 200, 300]) {
     const args = { recentTranscript: words(n), mode: 'speaker', maxWords: 12 };
     assert.equal(JSON.stringify(buildMinimalSummarizeMessages(args)), JSON.stringify(mainMessages(args)), `${n} words`);
   }

@@ -198,7 +198,7 @@ test('the CSP lets the TV page play a video from another https host, and nothing
     return [name, tokens];
   }));
 
-  assert.deepEqual(directives.get('media-src'), ["'self'", 'https:', 'blob:']);
+  assert.deepEqual(directives.get('media-src'), ["'self'", 'https:']);
   for (const wide of ['*', 'http:', 'data:', 'filesystem:']) {
     assert.equal(directives.get('media-src').includes(wide), false, `media-src must not allow ${wide}`);
   }

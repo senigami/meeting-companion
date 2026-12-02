@@ -18,6 +18,17 @@ function clock() {
     },
     clearTimeoutFn(id) {
       scheduled.delete(id);
+    },
+    advance(ms) {
+      const target = now + ms;
+      for (;;) {
+        const due = [...scheduled.entries()].filter(([, t]) => t.at <= target).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!due) break;
+        scheduled.delete(due[0]);
+        now = due[1].at;
+        due[1].fn();
+      }
+      now = target;
     }
   };
 }
@@ -108,5 +119,43 @@ test('the Ready check TV row re-renders when the video starts and when it ends',
     runtime.hideVideo();
     assert.equal(elements.readyCheckDisplayDot.classList.contains('is-not-ready'), true, 'after: the real state again');
     assert.match(elements.readyCheckDisplayFix.textContent, /Open it again/);
+  });
+});
+
+test('a direct video that reports nothing within 8 seconds is treated as failed, and only its own hold is released', async () => {
+  const c = clock();
+  await withRuntimeHarness({ ...c, stateOverrides: { recordingQueue: [], recordingEnabled: true, loopHandle: 1 } }, async ({ ctx, runtime }) => {
+    runtime.showVideo({ label: 'Talk', url: MP4 });
+    c.advance(7999);
+    assert.ok(runtime.videoState(), 'still waiting at 7.999 s');
+    c.advance(1);
+    assert.equal(runtime.videoState(), null);
+    assert.equal(runtime.holdState().held, false, 'the video\'s own hold is released');
+    assert.match(ctx.state.videoNotice, /did not start/);
+  });
+  const d = clock();
+  await withRuntimeHarness({ ...d }, async ({ runtime }) => {
+    runtime.setHoldTv(true);
+    runtime.showVideo({ label: 'Talk', url: MP4 });
+    d.advance(8000);
+    assert.equal(runtime.videoState(), null);
+    assert.equal(runtime.holdState().held, true, 'the operator\'s hold stays');
+  });
+});
+
+test('a video that reports playing, or is ended by Back, is not failed later; a page link has no start timer', async () => {
+  const c = clock();
+  await withRuntimeHarness({ ...c }, async ({ runtime }) => {
+    runtime.showVideo({ label: 'Talk', url: MP4 });
+    runtime.videoPlaying();
+    c.advance(20000);
+    assert.ok(runtime.videoState(), 'it started, so it stays');
+    runtime.hideVideo();
+
+    runtime.showVideo({ label: 'Talk', url: MP4 });
+    runtime.hideVideo();
+    runtime.showVideo({ label: 'Church site', url: 'https://example.org/watch?v=abc' });
+    c.advance(20000);
+    assert.ok(runtime.videoState(), 'a page link is not timed');
   });
 });
