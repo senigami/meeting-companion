@@ -153,7 +153,7 @@ export const MARGINAL_CARD_WORDS_CEILING = 12;
 // offered for this case was suppressing the card entirely, which is the one thing this app must not
 // do: #32 is the whole record of what happens when the summarizer decides some speech was not worth
 // showing. He confirmed declining that remedy was the right call.
-const MIN_PROMPT_WORDS = 4;
+export const MIN_PROMPT_WORDS = 4;
 
 // words is the TRUE budget, not the clamped one. Ansel BLOCKED handing the prompt the floor value
 // when the real figure is below it: at a 2s interval the true budget is one word and the prompt was

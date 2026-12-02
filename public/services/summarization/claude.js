@@ -11,7 +11,7 @@ export function createClaudeSummarizer({
   return {
     id: 'claude',
     label: 'Claude',
-    async summarize({ mode = 'speaker', recentTranscript = '', visibleLines = [], maxWords, level, language, history = [] } = {}) {
+    async summarize({ mode = 'speaker', recentTranscript = '', visibleLines = [], maxWords, level, language, summaryStyle, history = [] } = {}) {
       const text = String(recentTranscript).trim();
       if (!text) return { line: '' };
 
@@ -28,6 +28,7 @@ export function createClaudeSummarizer({
           // prior context, so the same setting produced a different application.
           level,
           language,
+          summaryStyle,
           history
         })
       }, { setTimeoutFn, clearTimeoutFn });

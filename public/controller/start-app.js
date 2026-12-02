@@ -5,6 +5,7 @@ import {
   clampFontWeight,
   clampSpeechLanguage,
   clampSummaryMaxWordsOverride,
+  clampSummaryStyle,
   fontSizeFromSliderPosition,
   clampAudioProcessingPreset,
   clampAudioHighPassHz,
@@ -50,6 +51,8 @@ import {
 import { createRuntime } from './runtime.js';
 import { isDemoModeEnabled, startDemoFeed } from './demo-feed.js';
 import { createRecordingSessionId } from '../services/session-recording.js';
+import { clampPrayerIntervalSeconds, clampSpeedOverrideSeconds } from '../services/pacing.js';
+import { TV_WINDOW_NAME, addVideoLink, parseStoredLinks, removeVideoLink } from '../services/sign-video.js';
 import { normalizeReplaySpeed } from '../services/transcription/replay.js';
 import { sanitizeEditedText } from '../services/sanitize-edited-text.js';
 
@@ -96,7 +99,12 @@ const STORAGE = {
   // Pointer at a server-side reader profile, not the measurement itself -- see runtime.js's own
   // STORAGE map for why that distinction is what makes this safe in localStorage. Must stay in sync
   // with runtime.js's own STORAGE map, same gotcha as summarizationSourceChosen above.
-  readingPaceProfileName: 'readingPaceProfileName'
+  readingPaceProfileName: 'readingPaceProfileName',
+  // Settings only, never transcript or audio. Must stay in sync with runtime.js's own STORAGE map.
+  speedOverrideSeconds: 'speedOverrideSeconds',
+  prayerIntervalSeconds: 'prayerIntervalSeconds',
+  summaryStyle: 'summaryStyle',
+  signVideoLinks: 'signVideoLinks'
 };
 
 export function startApp() {
@@ -138,6 +146,7 @@ export function startApp() {
         return {
           summaryMaxWords: words,
           summaryIntervalSeconds: derived.seconds,
+          autoIntervalSeconds: derived.seconds,
           summaryIntervalBudget: derived,
           readingBudget: {
             rawWords: words,
@@ -147,6 +156,13 @@ export function startApp() {
           }
         };
       })(),
+      // null is Auto. An empty or unusable stored value reads as Auto too.
+      speedOverrideSeconds: clampSpeedOverrideSeconds(localStorage.getItem(STORAGE.speedOverrideSeconds)),
+      prayerIntervalSeconds: clampPrayerIntervalSeconds(localStorage.getItem(STORAGE.prayerIntervalSeconds)),
+      summaryStyle: clampSummaryStyle(localStorage.getItem(STORAGE.summaryStyle)),
+      signVideoLinks: parseStoredLinks(localStorage.getItem(STORAGE.signVideoLinks)),
+      videoShowing: null,
+      wallMedia: null,
       // No profile until applyLastReadingPaceProfile (runtime.js) resolves, same "must work with none
       // set" requirement issue #44 states explicitly -- every reader before this shipped had none.
       readingPaceProfile: null,
@@ -265,6 +281,17 @@ export function startApp() {
       summaryIntervalInput: $('summaryInterval'),
       summaryIntervalValue: $('summaryIntervalValue'),
       summaryIntervalField: $('summaryIntervalField'),
+      summaryIntervalAuto: $('summaryIntervalAuto'),
+      prayerIntervalInput: $('prayerInterval'),
+      prayerIntervalValue: $('prayerIntervalValue'),
+      summaryStyleSelect: $('summaryStyle'),
+      speechLanguageNote: $('speechLanguageNote'),
+      signVideoList: $('signVideoList'),
+      signVideoEmpty: $('signVideoEmpty'),
+      signVideoLabel: $('signVideoLabel'),
+      signVideoUrl: $('signVideoUrl'),
+      signVideoAdd: $('signVideoAdd'),
+      signVideoMessage: $('signVideoMessage'),
       summaryMaxWordsInput: $('summaryMaxWords'),
       summaryMaxWordsValue: $('summaryMaxWordsValue'),
       summaryMaxWordsField: $('summaryMaxWordsField'),
@@ -352,7 +379,16 @@ export function startApp() {
     shouldGuard: () => ctx.state.tvConnected && ctx.state.transcriptItems.length > 0
   });
   const wallPublisher = createWallPublisher(ctx, {
+    onMediaStatus: (status) => {
+      if (status === 'error') runtime.videoFailed('The video could not play on the TV.');
+      if (status === 'playing') runtime.videoPlaying();
+    },
     onConnectionChange: (connected) => {
+      // A direct video plays inside the TV page, which keeps answering. If it stops, the video went
+      // with it, so do not keep saying one is showing.
+      if (!connected && ctx.state.videoShowing?.direct) {
+        runtime.videoFailed('The TV window stopped answering, so the video was stopped.');
+      }
       renderOutputStatus(ctx, connected);
       runtime.noteTvConnection(connected);
       board.setTvConnected(connected);
@@ -363,6 +399,12 @@ export function startApp() {
   ctx.onWallChange = () => {
     wallPublisher.publish();
     unloadGuard.sync();
+  };
+  // The TV window leaves this app while a video shows, so every status line has to say that instead
+  // of "not connected", and the board has to keep itself on.
+  ctx.onVideoChange = () => {
+    renderOutputStatus(ctx, wallPublisher.isConnected());
+    board.refresh();
   };
   // Frees the TV's latch at once, so a reloaded page is followed without waiting out the silence.
   globalThis.addEventListener?.('pagehide', () => wallPublisher.bye());
@@ -380,6 +422,7 @@ export function startApp() {
     bindModeAndSourceButtons(ctx, runtime);
     bindProgramPanel(ctx, runtime);
     bindServiceRegistrationControls(ctx, runtime);
+    bindSignVideoSettings(ctx);
     bindSettingsNav(ctx);
     bindReadyCheck(ctx, runtime);
     bindKeyboardShortcuts(ctx, runtime);
@@ -392,6 +435,8 @@ export function startApp() {
   renderProgramPanel(ctx);
   updateSpeakerDatalist(ctx);
   syncViewerControls(ctx);
+  runtime.applyPacing();
+  renderSignVideoSettings(ctx);
   runtime.saveViewerSettings();
   setSettingsOpen(ctx, false);
   renderDisplay(ctx);
@@ -743,8 +788,20 @@ function bindViewerControls(ctx, runtime) {
   ctx.dom.fontWeightInput?.addEventListener('input', (e) => {
     runtime.setFontWeight(e.target.value);
   });
-  // #56: the update-interval slider is read-only now (disabled in updateSummaryIntervalControl), so
-  // no listener drives it -- it is purely a display of what words-per-card below derives.
+  // The update speed slider sets the interval by hand and the word limit follows it (pacing.js);
+  // Auto puts it back on the reading-pace value. Prayer has its own slider.
+  ctx.dom.summaryIntervalInput?.addEventListener('input', (e) => {
+    runtime.setSpeedOverride(e.target.value);
+  });
+  ctx.dom.summaryIntervalAuto?.addEventListener('click', () => {
+    runtime.setSpeedOverride(null);
+  });
+  ctx.dom.prayerIntervalInput?.addEventListener('input', (e) => {
+    runtime.setPrayerInterval(e.target.value);
+  });
+  ctx.dom.summaryStyleSelect?.addEventListener('change', (e) => {
+    runtime.setSummaryStyle(e.target.value);
+  });
   //
   // Words per card is the PRIMARY control (#56): the operator sets this number directly, and the
   // update interval is derived from it and the reader's pace, so every reachable position on this
@@ -988,7 +1045,7 @@ function bindKeyboardShortcuts(ctx, runtime) {
 // Relative URL so the popup is same-origin with this page by construction; BroadcastChannel never
 // connects across localhost vs 127.0.0.1.
 function openOutputWindow() {
-  window.open('output.html', 'meeting-companion-output', 'popup');
+  window.open('output.html', TV_WINDOW_NAME, 'popup');
 }
 
 const OTHER_CONTROLLER_NOTE = 'Another controller window is open. Close it: the TV follows only one.';
@@ -1005,8 +1062,59 @@ function renderOtherController(open) {
 function renderOutputStatus(ctx, connected) {
   const line = ctx.dom.outputStatus;
   if (!line) return;
-  line.textContent = connected ? 'TV window: connected' : 'TV window: not connected';
-  line.dataset.connected = String(connected);
+  const video = Boolean(ctx.state.videoShowing) && (!ctx.state.videoShowing.direct || connected);
+  line.textContent = video ? 'TV is showing a video' : connected ? 'TV window: connected' : 'TV window: not connected';
+  line.dataset.connected = String(connected || video);
+}
+
+// Settings list for the sign video links. The board reads ctx.state.signVideoLinks, so every change
+// writes the new list there, saves it, and asks the board to redraw.
+function saveSignVideoLinks(ctx, links) {
+  ctx.state.signVideoLinks = links;
+  try {
+    localStorage.setItem(STORAGE.signVideoLinks, JSON.stringify(links));
+  } catch {
+    // The list still works for this session if the browser will not store it.
+  }
+  renderSignVideoSettings(ctx);
+  ctx.onBoardChange?.();
+}
+
+function renderSignVideoSettings(ctx) {
+  const list = ctx.dom.signVideoList;
+  if (!list) return;
+  const links = ctx.state.signVideoLinks || [];
+  list.replaceChildren(...links.map((link, index) => {
+    const item = document.createElement('li');
+    const label = document.createElement('span');
+    label.className = 'signVideoLabel';
+    label.textContent = link.label;
+    label.title = link.url;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'ghost';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', `Remove ${link.label}`);
+    remove.addEventListener('click', () => saveSignVideoLinks(ctx, removeVideoLink(ctx.state.signVideoLinks, index)));
+    item.append(label, remove);
+    return item;
+  }));
+  list.hidden = links.length === 0;
+  if (ctx.dom.signVideoEmpty) ctx.dom.signVideoEmpty.hidden = links.length > 0;
+}
+
+function bindSignVideoSettings(ctx) {
+  ctx.dom.signVideoAdd?.addEventListener('click', () => {
+    const result = addVideoLink(ctx.state.signVideoLinks, {
+      label: ctx.dom.signVideoLabel?.value,
+      url: ctx.dom.signVideoUrl?.value
+    });
+    if (ctx.dom.signVideoMessage) ctx.dom.signVideoMessage.textContent = result.ok ? 'Link saved.' : result.reason;
+    if (!result.ok) return;
+    if (ctx.dom.signVideoLabel) ctx.dom.signVideoLabel.value = '';
+    if (ctx.dom.signVideoUrl) ctx.dom.signVideoUrl.value = '';
+    saveSignVideoLinks(ctx, result.links);
+  });
 }
 
 function $(id) {

@@ -197,6 +197,54 @@ test('openai transcription: one onSpeechEnd call produces exactly one POST of a 
   });
 });
 
+test('openai transcription: the language setting is read at each send, auto goes out as auto, anything else as en', async () => {
+  await withFakeNavigator(async () => {
+    const bodies = [];
+    let setting = 'en';
+    const { factory, getNode } = makeFakeVadFactory();
+    const driver = createOpenAITranscriptionDriver({
+      vadFactory: factory,
+      getLanguage: () => setting,
+      fetchImpl: async (url, options) => {
+        bodies.push(JSON.parse(options.body));
+        return { ok: true, status: 200, json: async () => ({ text: 'hi' }) };
+      }
+    });
+
+    await driver.start({ currentMode: 'speaker' });
+    const node = getNode();
+    for (const next of ['en', 'auto', 'klingon']) {
+      setting = next;
+      node.emitSpeechStart();
+      node.emitSpeechEnd(fakeSegment(16000, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    assert.deepEqual(bodies.map((body) => body.language), ['en', 'auto', 'en']);
+    await driver.stop();
+  });
+});
+
+test('openai transcription: with no language setting wired, it sends English', async () => {
+  await withFakeNavigator(async () => {
+    const bodies = [];
+    const { factory, getNode } = makeFakeVadFactory();
+    const driver = createOpenAITranscriptionDriver({
+      vadFactory: factory,
+      fetchImpl: async (url, options) => {
+        bodies.push(JSON.parse(options.body));
+        return { ok: true, status: 200, json: async () => ({ text: 'hi' }) };
+      }
+    });
+    await driver.start({ currentMode: 'speaker' });
+    getNode().emitSpeechStart();
+    getNode().emitSpeechEnd(fakeSegment(16000, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(bodies[0].language, 'en');
+    await driver.stop();
+  });
+});
+
 test('openai transcription: MicVAD is given the driver\'s existing stream and never opens the mic a second time', async () => {
   await withFakeNavigator(async ({ stream, getGetUserMediaCallCount }) => {
     const getUserMediaCalls = {};

@@ -17,6 +17,8 @@ function createRequest({ method = 'GET', url = '/', body = '', headers = {}, rem
   const req = new Readable({ read() {} });
   req.method = method;
   req.url = url;
+  // A fully received body. Newer Node versions abort and probe unset internals on destroy without it.
+  req.complete = true;
   req.headers = {
     connection: 'close',
     'content-length': String(Buffer.byteLength(bodyString)),
@@ -184,6 +186,27 @@ test('every response carries a CSP that would stop injected markup from loading 
   assert.equal(tokens.includes("'unsafe-inline'"), false, 'nothing legitimate needs inline script or style');
   assert.equal(tokens.includes("'unsafe-eval'"), false, 'bare eval/new Function must stay blocked');
   assert.equal(response.headers['x-content-type-options'], 'nosniff');
+});
+
+test('the CSP lets the TV page play a video from another https host, and nothing wider', async () => {
+  const app = keylessApp();
+  // One middleware sets the header on every response, the TV page's included.
+  const response = await invoke(app, { url: '/api/config' });
+  const csp = response.headers['content-security-policy'];
+  const directives = new Map(csp.split(';').map((d) => d.trim()).filter(Boolean).map((d) => {
+    const [name, ...tokens] = d.split(/\s+/);
+    return [name, tokens];
+  }));
+
+  assert.deepEqual(directives.get('media-src'), ["'self'", 'https:']);
+  for (const wide of ['*', 'http:', 'data:', 'filesystem:']) {
+    assert.equal(directives.get('media-src').includes(wide), false, `media-src must not allow ${wide}`);
+  }
+  // Nothing else was opened up with it.
+  assert.deepEqual(directives.get('script-src'), ["'self'", "'wasm-unsafe-eval'"]);
+  assert.equal(directives.has('connect-src'), false);
+  assert.deepEqual(directives.get('default-src'), ["'self'"]);
+  assert.deepEqual(directives.get('object-src'), ["'none'"]);
 });
 
 test('the CSP permits WebAssembly, or live transcription silently breaks', async () => {

@@ -28,6 +28,14 @@ export const BUCKET_SETTLE_MS = 2000;
 // pace) so a short provider outage does not start silently discarding meeting content.
 export const BUCKET_MAX_CHARS = 8000;
 
+// A prayer is over at its amen. The last word decides, ignoring case and any trailing punctuation or
+// closing quote, so "In Jesus' name, amen." and "amen" both count and "amen to that" does not.
+export function endsWithAmen(text) {
+  const words = normalizeText(text).split(' ');
+  const last = words[words.length - 1] || '';
+  return last.toLowerCase().replace(/[^\p{Letter}]+/gu, '') === 'amen';
+}
+
 export function splitAtLastTerminator(text) {
   const clean = normalizeText(text);
   if (!clean) return { complete: '', tail: '' };

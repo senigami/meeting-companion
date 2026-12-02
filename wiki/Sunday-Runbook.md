@@ -8,5 +8,7 @@
 6. Use manual lines for anything urgent.
 7. Tighten or loosen the display with `Margins`.
 8. Increase or decrease `Text size` for the room.
-9. Slow down or speed up `Update interval` if summaries are too fast or too slow.
-10. Use `http://localhost:3000/?demo=1` before Sunday if you want to rehearse the layout with sample cards.
+9. Move `Update speed` if cards are too fast or too slow. A shorter time gives shorter cards. Press `Auto` to go back to the reader's pace.
+10. For a prayer, switch to Prayer. It has its own `Prayer speed`, and an "amen" sends the prayer at once.
+11. For a sign video, press `Show video` on the board and `Back to cards` afterwards. Cards are held while it plays.
+12. Use `http://localhost:3000/?demo=1` before Sunday if you want to rehearse the layout with sample cards.

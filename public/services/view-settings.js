@@ -41,6 +41,9 @@ export const FONT_WEIGHT_MAX = 800;
 export const fontFamilyOptions = ['system', 'atkinson-hyperlegible-next'];
 // 'en' keeps English only; 'auto' lets the summarizer translate other languages into English.
 export const speechLanguageOptions = ['en', 'auto'];
+// 'standard' is the reader-rules prompt every talk has used; 'simple' is the shorter meeting-context
+// prompt. Anything else (a stale stored value, a hand-built request) is standard.
+export const summaryStyleOptions = ['standard', 'simple'];
 // The actual CSS font-family value for each id above -- kept next to the id list so the two can
 // never drift apart. Always ends in the same system stack base.css already uses everywhere else,
 // so a script this font doesn't cover (the app already sees Korean, Arabic, Japanese mixed into
@@ -98,6 +101,10 @@ export function clampFontWeight(value, fallback = 600) {
 
 export function clampFontFamily(value, fallback = 'system') {
   return fontFamilyOptions.includes(value) ? value : fallback;
+}
+
+export function clampSummaryStyle(value, fallback = 'standard') {
+  return summaryStyleOptions.includes(value) ? value : fallback;
 }
 
 export function clampSpeechLanguage(value, fallback = 'en') {

@@ -721,3 +721,34 @@ button.providerOption.active .providerStatus {
   }
 }
 
+
+/* Sign video links */
+.signVideoList {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.signVideoList li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.signVideoLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.signVideoAdd {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.signVideoList[hidden] {
+  display: none;
+}

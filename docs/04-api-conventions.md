@@ -50,6 +50,11 @@ All request and response bodies are JSON except the static asset routes. The cli
 - `/api/transcribe` must keep using `gpt-4o-transcribe` unless the provider wrapper is updated everywhere.
 - `/api/summarize` must keep the prompt policy centralized in `public/services/summary-prompt.js`.
 - `/api/summarize` accepts an optional `language` (`en` or `auto`); anything else is clamped to `en` server-side.
+- `/api/summarize` accepts an optional `summaryStyle` (`standard` or `simple`); anything else is clamped to `standard`. With `simple`, input over 60 words makes two provider calls (a list of the facts to keep, then the compression with that list) and falls back to one call if the first fails or finds nothing.
+- `/api/transcribe` accepts an optional `language`: `auto` leaves the OpenAI `language` parameter out, anything else sends `language: 'en'`.
+- The standard style always makes one call, byte for byte the request main sent. In the simple style the first call has its own 4 second bound, its reply is kept only where every word was in the input, and the second call gets what is left of the 12 seconds the browser waits. Up to 60 words, or after a failed or empty first call, it is one ordinary call.
+- Every response carries a content policy with `media-src 'self' https:`, so the TV page can play a direct video file; nothing else about it changed.
+- `POST` and `DELETE /api/provider/key` and `POST /api/recording/append` return 403 for a request that does not come from this machine.
 - `/api/provider/test` must stay lightweight and must not echo the key value back in logs or responses.
 - The server must not save audio or transcripts by default.
 

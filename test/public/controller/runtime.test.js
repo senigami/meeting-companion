@@ -5415,11 +5415,10 @@ test('#56: the update interval is derived from the applied profile pace at the s
     // Same pace (30 wpm) as the default assumption here, so the interval is unchanged, but it is now
     // this reader's own MEASURED pace driving it, not an assumption.
     assert.equal(ctx.state.summaryIntervalSeconds, 20, "the interval matches this reader's measured pace");
-    assert.equal(elements.summaryIntervalInput.disabled, true, 'the interval control is read-only now');
+    assert.equal(elements.summaryIntervalInput.disabled, false, 'the interval control is live: moving it takes over from Auto');
 
-    // The interval control takes no input any more -- setSummaryInterval is an internal setter kept
-    // for callers that still need to force a specific value (tests, a stored value); it does not
-    // reach the UI event path (start-app.js's bindViewerControls has no listener on this input).
+    // setSummaryInterval is the internal setter kept for callers that need to force a specific value;
+    // the slider itself goes through setSpeedOverride (see the pacing tests).
     runtime.setSummaryInterval(4);
     assert.equal(ctx.state.summaryIntervalSeconds, 4, 'the internal setter itself is unclamped by any floor');
   });

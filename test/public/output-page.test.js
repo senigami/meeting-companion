@@ -44,3 +44,12 @@ test('the output stylesheet uses no chrome tokens', async () => {
 
   assert.doesNotMatch(css, /--chrome-/);
 });
+
+test('the output page plays a direct video from the snapshot, checked again on this side', async () => {
+  const js = await read('../../public/output/output.js');
+
+  assert.match(js, /snapshot\.media/);
+  assert.match(js, /sanitizeMedia\(/);
+  assert.match(js, /createVideoElement\(/);
+  assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|document\.write/);
+});

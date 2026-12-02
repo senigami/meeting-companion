@@ -36,7 +36,7 @@ test('the snapshot is a whitelist: planted fields never leave', () => {
   const snapshot = buildWallSnapshot(state, { sessionId: 's', rev: 1, now: 9 });
 
   assert.deepEqual(Object.keys(snapshot).sort(), [
-    'countdown', 'items', 'mode', 'rev', 'sentAt', 'sessionId', 'type', 'viewerSettings'
+    'countdown', 'items', 'media', 'mode', 'rev', 'sentAt', 'sessionId', 'type', 'viewerSettings'
   ]);
   assert.deepEqual(Object.keys(snapshot.items[0]).sort(), [
     'createdAt', 'id', 'isHeader', 'mode', 'source', 'speaker', 'text'
@@ -266,4 +266,50 @@ test('only the controller the TV follows reads as connected; the other one reads
   assert.equal(a.publisher.isConnected(), true);
   assert.equal(b.publisher.isConnected(), false);
   assert.deepEqual(b.log, []);
+});
+
+test('the TV page reports a video play or error back, and the controller hears only its own session and only those two words', () => {
+  const { a, b } = createChannelPair();
+  const heard = [];
+  createWallPublisher({ state: {} }, { createChannel: () => a, sessionId: 'mine', onMediaStatus: (status) => heard.push(status), ...noTimers });
+  const tv = createWallSubscriber({ onSnapshot() {}, createChannel: () => b, setTimeoutFn: () => 1, clearTimeoutFn() {} });
+  // Its hello made the controller answer with a snapshot, so the TV is latched to 'mine'.
+
+  tv.reportMedia('playing');
+  tv.reportMedia('error');
+  tv.reportMedia('<img src=x onerror=alert(1)>');
+  tv.reportMedia('https://example.org/a.mp4?token=secret');
+  assert.deepEqual(heard, ['playing', 'error']);
+  const fromTv = b.sent.filter((message) => message.type === 'media');
+  assert.deepEqual(fromTv, [
+    { type: 'media', sessionId: 'mine', status: 'playing' },
+    { type: 'media', sessionId: 'mine', status: 'error' }
+  ]);
+
+  b.postMessage({ type: 'media', sessionId: 'someone-else', status: 'error' });
+  b.postMessage({ type: 'media', sessionId: 'mine', status: 'drop table', url: 'https://example.org' });
+  assert.deepEqual(heard, ['playing', 'error']);
+});
+
+test('the TV page says nothing about media until it has a controller to say it to', () => {
+  const { b } = createChannelPair();
+  const tv = createWallSubscriber({ onSnapshot() {}, createChannel: () => b, setTimeoutFn: () => 1, clearTimeoutFn() {} });
+  tv.reportMedia('error');
+  assert.equal(b.sent.some((message) => message.type === 'media'), false);
+});
+
+test('the snapshot media field carries only a plain http(s) media file and a label', () => {
+  const base = { transcriptItems: [], mode: 'speaker' };
+  assert.equal(buildWallSnapshot(base, { sessionId: 's', rev: 1 }).media, null);
+
+  const playing = buildWallSnapshot(
+    { ...base, wallMedia: { url: 'https://example.org/talk.mp4', label: 'Talk', onload: 'bad()', secret: 'sk-secret' } },
+    { sessionId: 's', rev: 2 }
+  );
+  assert.deepEqual(playing.media, { type: 'video', url: 'https://example.org/talk.mp4', label: 'Talk' });
+  assert.doesNotMatch(JSON.stringify(playing), /sk-secret|onload/);
+
+  for (const url of ['javascript:alert(1)', 'https://example.org/page', 'data:video/mp4;base64,AAAA']) {
+    assert.equal(buildWallSnapshot({ ...base, wallMedia: { url, label: 'x' } }, { sessionId: 's', rev: 3 }).media, null, url);
+  }
 });

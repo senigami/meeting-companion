@@ -3,11 +3,16 @@
 // recovery: wait for the next one. BroadcastChannel replays nothing to a late joiner, which is why
 // the output says hello and the controller answers from live state.
 
+import { sanitizeMedia } from './sign-video.js';
+
 export const WALL_CHANNEL_NAME = 'meeting-companion-wall';
 export const HEARTBEAT_MS = 2000;
 export const SILENT_AFTER_MS = 6000;
 // Three missed heartbeats before the rail stops claiming a TV window is attached.
 export const ACK_STALE_MS = 6500;
+
+// What the TV page may report about a video, and nothing else. A word, never a URL or an error text.
+export const MEDIA_STATUSES = ['playing', 'error'];
 
 const IDLE_COUNTDOWN = { state: 'idle', durationSeconds: 0, startedAt: null };
 
@@ -42,7 +47,9 @@ export function buildWallSnapshot(state, { sessionId, rev, now = Date.now() } = 
       state: countdown.state,
       durationSeconds: countdown.durationSeconds,
       startedAt: countdown.startedAt
-    }
+    },
+    // A direct video file the TV page plays instead of the cards. Rebuilt field by field.
+    media: sanitizeMedia(state?.wallMedia)
   };
 }
 
@@ -68,7 +75,8 @@ export function createWallPublisher(ctx, {
   nowFn = Date.now,
   sessionId = defaultSessionId(),
   onConnectionChange = () => {},
-  onOtherControllerChange = () => {}
+  onOtherControllerChange = () => {},
+  onMediaStatus = () => {}
 } = {}) {
   const channel = createChannel();
   let rev = 0;
@@ -107,6 +115,12 @@ export function createWallPublisher(ctx, {
           lastOtherAt = nowFn();
           setOtherActive(true);
         }
+        return;
+      }
+      // The TV page says whether the video it was given plays. Only for this controller's session,
+      // and only a whitelisted word.
+      if (type === 'media') {
+        if (event.data.sessionId === sessionId && MEDIA_STATUSES.includes(event.data.status)) onMediaStatus(event.data.status);
         return;
       }
       if (type !== 'hello' && type !== 'ack') return;
@@ -203,6 +217,11 @@ export function createWallSubscriber({
   armSilentTimer();
 
   return {
+    // Whitelisted on the way out as well: one of two words, addressed to the controller being followed.
+    reportMedia(status) {
+      if (!channel || sessionId === null || !MEDIA_STATUSES.includes(status)) return;
+      channel.postMessage({ type: 'media', sessionId, status });
+    },
     close() {
       clearTimeoutFn(silentTimer);
       channel?.close();

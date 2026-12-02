@@ -163,6 +163,9 @@ export function createBrowserTranscriptionDriver({
     };
     recognition.onend = () => {
       started = false;
+      // An interim result that never got its final is gone with the old session; the controller drops
+      // anything it was remembering about it.
+      onEvent({ source: 'browser', type: 'restart' });
       if (listening) attemptRestart();
     };
 

@@ -99,6 +99,9 @@ export function createOpenAITranscriptionDriver({
   setTimeoutFn = setTimeout,
   clearTimeoutFn = clearTimeout,
   audioSettings = {},
+  // Read at each send so a change in Settings applies to the next segment. 'auto' lets the server
+  // leave the language out and the model detect it; anything else is English.
+  getLanguage = () => 'en',
   audioContextFactory = () => (typeof AudioContext !== 'undefined' ? new AudioContext() : (typeof webkitAudioContext !== 'undefined' ? new webkitAudioContext() : null)),
   now = () => Date.now(),
   onAudioDiagnostics = () => {},
@@ -282,7 +285,8 @@ export function createOpenAITranscriptionDriver({
         body: JSON.stringify({
           audioBase64,
           mimeType: 'audio/wav',
-          filename: `meeting-companion-${currentSession}.wav`
+          filename: `meeting-companion-${currentSession}.wav`,
+          language: getLanguage() === 'auto' ? 'auto' : 'en'
         })
       }, { setTimeoutFn, clearTimeoutFn });
 

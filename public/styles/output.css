@@ -37,3 +37,17 @@
 .outputShell .transcript-delete {
   display: none;
 }
+
+/* A direct video file fills the window while the controller is showing one. */
+.outputVideo {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  object-fit: contain;
+}
+
+.outputShell .display-panel[hidden] {
+  display: none;
+}

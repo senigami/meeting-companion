@@ -10,6 +10,8 @@ function createRequest({ method = 'GET', url = '/', body = '', headers = {}, rem
   const req = new Readable({ read() {} });
   req.method = method;
   req.url = url;
+  // A fully received body. Newer Node versions abort and probe unset internals on destroy without it.
+  req.complete = true;
   // Real connections carry this, and /api/config now reads it to decide whether the masked key tail
   // goes out. A request with no socket at all is treated as non-loopback, which is the right way for
   // that check to fail but makes a socket-less stub silently test the wrong branch. Has to be an

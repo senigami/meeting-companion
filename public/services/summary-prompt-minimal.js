@@ -11,6 +11,7 @@
 //   song         -> status only, which the app already treats as its own thing.
 
 import { speechLanguageOptions } from './view-settings.js';
+import { buildSimpleSystemPrompt } from './summary-prompt-simple.js';
 
 // One card, about this many words -- a target to compress toward, not a hard cap (Steve: he is fine
 // getting 11 or 12 when the content needed it). Measured against ~90 words of speech per 15s tick:
@@ -72,7 +73,7 @@ never leave foreign words untranslated.`;
 const ENGLISH_ONLY = `Respond only in English. If the text is not English, or is not real speech, return an
 empty response -- do not translate it, gloss it, or comment on it.`;
 
-function languageRule(language) {
+export function languageRule(language) {
   return language === 'auto' ? TRANSLATE : ENGLISH_ONLY;
 }
 
@@ -151,12 +152,16 @@ export function buildMinimalSummarizePrompt({
   mode = 'speaker',
   maxWords = CARD_WORDS,
   level = 'condense',
-  language = 'en'
+  language = 'en',
+  // The word count that decides whether the two-step clause is added. Defaults to the text's own;
+  // the messages builder passes the real count because it builds the rules with the text left out.
+  inputWords = null
 } = {}) {
   const text = String(recentTranscript).trim();
   const languageText = languageRule(language);
   const cardWords = Number.isFinite(maxWords) && maxWords > 0 ? Math.round(maxWords) : CARD_WORDS;
-  const twoStage = text && wordCount(text) > TWO_STAGE_WORD_THRESHOLD ? `\n\n${TWO_STAGE_COMPRESSION}` : '';
+  const gateWords = inputWords ?? (text ? wordCount(text) : 0);
+  const twoStage = gateWords > TWO_STAGE_WORD_THRESHOLD ? `\n\n${TWO_STAGE_COMPRESSION}` : '';
 
   // BRIEF: one card, third person, the single most important thing. Chosen when the reading budget
   // is too small for anything else -- see summary-level.js for the measurement behind that.
@@ -365,12 +370,64 @@ export const PROMPT_HASH_SAMPLE_CASES = speechLanguageOptions.flatMap((language)
   PROMPT_HASH_MODE_LEVELS.map((entry) => ({ ...entry, language }))
 ));
 
-export function computeSummaryPromptHash() {
+// The simple style has one prompt for every mode and level, so its corpus is just the two language
+// rules at the default word count. The standard hash stays pinned to its own corpus.
+export function computeSummaryPromptHash(style = 'standard') {
+  if (style === 'simple') {
+    const combined = speechLanguageOptions
+      .map((language) => buildSimpleSystemPrompt({ maxWords: CARD_WORDS, languageText: languageRule(language) }))
+      .join(' ');
+    return fnv1aHash(`simple ${combined}`);
+  }
   const combined = PROMPT_HASH_SAMPLE_CASES
     .map(({ mode, level, language }) => buildMinimalSummarizePrompt({ recentTranscript: '', mode, level, language, maxWords: CARD_WORDS }))
     .join(' ');
   return fnv1aHash(combined);
 }
+
+// Two calls for long input, in both styles. The first only lists the facts that must not be lost;
+// the second compresses with that list in front of it. Short input stays one call.
+export const TWO_PASS_WORD_THRESHOLD = 60;
+const MAX_FACT_LINES = 12;
+const MAX_FACT_CHARS = 700;
+
+export function needsTwoPass(text) {
+  return wordCount(String(text || '')) > TWO_PASS_WORD_THRESHOLD;
+}
+
+const EXTRACT_FACTS_SYSTEM = `This is speech-to-text from a meeting of The Church of Jesus Christ of Latter-day Saints. The speech recognition makes mistakes. Read a garbled word as what a speaker in this meeting most likely said. List the facts in the text that must not be lost: names of people, numbers, times, dates, hymn numbers, scripture references and what they say, and assignments. One fact per line, copied as said, nothing else. If there are none, return NONE.`;
+
+export function buildExtractFactsMessages(recentTranscript = '') {
+  return [
+    { role: 'system', content: EXTRACT_FACTS_SYSTEM },
+    { role: 'user', content: String(recentTranscript).trim() }
+  ];
+}
+
+// The model's reply is untrusted and ends up in the system message, so a line survives only if
+// everything it says is in the input: refusals, preambles, JSON and injected instructions use words
+// the speaker never said and are dropped. An empty result means "no usable list", and the caller
+// makes one ordinary call instead.
+const FACT_FILLER = new Set(['a', 'an', 'the', 'of', 'to', 'and', 'in', 'on', 'at', 'for', 'is', 'are', 'was', 'will', 'by', 'with']);
+
+function factTokens(text) {
+  return String(text).toLowerCase().split(/[^\p{Letter}\p{Number}]+/u).filter(Boolean);
+}
+
+export function cleanFacts(rawText = '', inputText = '') {
+  const heard = new Set(factTokens(inputText));
+  const lines = String(rawText)
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s*/, '').trim())
+    .filter((line) => line && !/^none\.?$/i.test(line))
+    .filter((line) => {
+      const words = factTokens(line).filter((word) => !FACT_FILLER.has(word));
+      return words.length > 0 && words.every((word) => heard.has(word));
+    });
+  return lines.slice(0, MAX_FACT_LINES).join('\n').slice(0, MAX_FACT_CHARS).trim();
+}
+
+const factsClause = (facts) => `Facts from the text that must survive, copied as said:\n${facts}`;
 
 export function buildMinimalSummarizeMessages({
   recentTranscript = '',
@@ -379,13 +436,22 @@ export function buildMinimalSummarizeMessages({
   level = 'condense',
   language = 'en',
   history = [],
-  historyTurns = 4
+  historyTurns = 4,
+  style = 'standard',
+  keepFacts = ''
 } = {}) {
   const text = String(recentTranscript).trim();
   // Reuse the single-message builder for the rules, then strip the transcript it appends: the text
-  // belongs in its own final turn, not inside the instructions.
-  const full = buildMinimalSummarizePrompt({ recentTranscript: '', mode, maxWords, level, language });
-  const rules = full.replace(/\n*Text:\n*$/, '').trim();
+  // belongs in its own final turn, not inside the instructions. The rules are built with the text
+  // left out on purpose, exactly as before: the in-prompt two-step clause stays out of the live
+  // request, so the standard request for 60 words or fewer is the one main sent. Long input gets its
+  // second step from the extra call in server/summarization.js instead.
+  const facts = String(keepFacts || '').trim();
+  const baseRules = style === 'simple'
+    ? buildSimpleSystemPrompt({ maxWords, languageText: languageRule(language) })
+    : buildMinimalSummarizePrompt({ recentTranscript: '', mode, maxWords, level, language })
+      .replace(/\n*Text:\n*$/, '').trim();
+  const rules = facts ? `${baseRules}\n\n${factsClause(facts)}` : baseRules;
 
   // Folded into the system message as data, not more user/assistant turns -- see the block comment
   // above for why (2026-08-09 reversal, with a real reproduction). historyTurns still caps how many

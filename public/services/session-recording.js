@@ -1,3 +1,5 @@
+import { recordingLabel } from './sign-video.js';
+
 // Client-side half of the debugging/tuning recorder (ADR-0004, backlog items 2-3;
 // server/session-recorder.js is the other half, and does the actual disk writes). Pure,
 // dependency-free functions only -- no fetch calls here. The network call and its
@@ -39,7 +41,8 @@ export function buildHeaderRecord({
   maxWords = null,
   provider = '',
   intervalSeconds = null,
-  displayCap = null
+  displayCap = null,
+  summaryStyle = 'standard'
 } = {}) {
   return {
     t: 'header',
@@ -54,7 +57,11 @@ export function buildHeaderRecord({
     // hardcoding today's number would silently misreplay every file written under a different one.
     // Null on a recording made before this field existed, which a replay must read as "unknown",
     // never as "no cap".
-    displayCap: typeof displayCap === 'number' ? displayCap : null
+    displayCap: typeof displayCap === 'number' ? displayCap : null,
+    summaryStyle: summaryStyle === 'simple' ? 'simple' : 'standard',
+    // What actually runs around the prompt: the simple style reads input over 60 words in two calls,
+    // the standard style is one call. The prompt hash covers the rules text only.
+    summaryPipeline: summaryStyle === 'simple' ? 'two-call-over-60' : 'single-call'
   };
 }
 
@@ -383,4 +390,34 @@ export function replayCardWall(records = [], displayCap = null) {
   }
 
   return order.map((id) => ({ cardId: id, text: text.get(id) }));
+}
+
+// Written when the end of a timer period cut a long interim result. The words themselves are already
+// in the chunk record written at the same moment, so this carries only how many and why.
+const SPLIT_REASONS = ['filler', 'sentence', 'clause', 'word'];
+
+export function buildInterimSplitRecord({ at = Date.now(), words = 0, reason = 'word' }) {
+  return {
+    t: 'interim-split',
+    at: new Date(at).toISOString(),
+    words: Number(words) || 0,
+    reason: SPLIT_REASONS.includes(reason) ? reason : 'word'
+  };
+}
+
+// Sign video on the TV window. The label is all that is kept: a link can carry a token or a person's
+// id in its query string.
+export function buildVideoShowRecord({ at = Date.now(), label = '' }) {
+  return {
+    t: 'video-show',
+    at: new Date(at).toISOString(),
+    label: recordingLabel(label)
+  };
+}
+
+export function buildVideoHideRecord({ at = Date.now() }) {
+  return {
+    t: 'video-hide',
+    at: new Date(at).toISOString()
+  };
 }

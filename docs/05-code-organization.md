@@ -28,6 +28,10 @@ The source tree is organized by responsibility, not by build artifact. The clien
 | `public/styles/board.css` | Board layout, all scoped under `#root.is-board`. |
 | `public/styles/output.css` | Styles for the TV window. |
 | `public/services/wall-channel.js` | The `BroadcastChannel` link between the controller and the TV window: the snapshot whitelist, publisher, subscriber, heartbeat and silence timers. |
+| `public/services/pacing.js` | The one place that decides the interval and the word limit together: Auto, a hand-set speed, or prayer's own speed. A shorter interval always gives a shorter card. |
+| `public/services/interim-split.js` | Pure helpers for cutting a long interim result at a filler word, sentence, clause or word, and for trimming the committed words from the final result. |
+| `public/services/summary-prompt-simple.js` | The Simple summary style's system prompt. The Standard prompt stays in `summary-prompt-minimal.js`, which also builds the fact-list request for long input. |
+| `public/services/sign-video.js` | Sign video link rules (http and https only), the direct-media check, the snapshot media whitelist and the TV page's video element. |
 | `public/services/card-hold.js` | The first-in-first-out hold queue for AI cards (hold time, Hold TV, edit pause, send, reject). |
 | `public/services/` | Shared prompts, catalogs, registry, and provider adapters. |
 | `public/services/transcript-bucket.js` | Partitions and trims the live transcript preview into sentence-complete "consumable" text vs. an in-progress tail, so the rail preview only drains finished sentences. |

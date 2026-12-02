@@ -62,3 +62,16 @@ test('claude summarizer passes the server-reported `unanswered` flag through unc
   const result = await summarizer.summarize({ recentTranscript: 'Real spoken content.', visibleLines: [] });
   assert.equal(result.unanswered, true);
 });
+
+test('claude summarizer sends the summary style so the server can pick the prompt', async () => {
+  let body = null;
+  const summarizer = createClaudeSummarizer({
+    fetchImpl: async (url, options) => {
+      body = JSON.parse(options.body);
+      return { ok: true, json: async () => ({ line: '' }) };
+    }
+  });
+  await summarizer.summarize({ recentTranscript: 'Some words.', summaryStyle: 'simple', maxWords: 9 });
+  assert.equal(body.summaryStyle, 'simple');
+  assert.equal(body.source, 'claude');
+});
