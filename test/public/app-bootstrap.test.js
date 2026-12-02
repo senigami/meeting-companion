@@ -219,7 +219,7 @@ test('app bootstrap loads without module errors and starts keyless on the unread
     // words -- comfortably clear of USABLE_CARD_WORDS_FLOOR, not sitting on it -- so a first-time
     // reader's very first card isn't already at the marginal boundary. At the app's default assumed
     // pace of 30 wpm that derives a 28s interval (14 words / 30 wpm * 60).
-    assert.equal(elements.summaryIntervalValue.textContent, '28s');
+    assert.equal(elements.summaryIntervalValue.textContent, 'Auto, 28s');
     // The FIRST FRAME's reading budget, before any profile apply or words-per-card drag. 14 words
     // clears MARGINAL_CARD_WORDS_CEILING, so no "only just enough" qualifier -- #56 made every
     // reachable position on this control usable by construction, so belowFloor can no longer occur

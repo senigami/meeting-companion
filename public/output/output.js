@@ -1,5 +1,6 @@
 import { applyViewerSettings, bindTranscriptViewport, renderDisplay, repinWallToBottom } from '../controller/view.js';
 import { createWallSubscriber, didViewerSettingsChange } from '../services/wall-channel.js';
+import { createVideoElement, sanitizeMedia } from '../services/sign-video.js';
 
 // Only what renderDisplay and applyViewerSettings read. No rail DOM, no network: this window must
 // never call an API.
@@ -58,6 +59,21 @@ function applyCountdown(countdown, now = Date.now()) {
   fill.style.width = '0%';
 }
 
+// A direct video file replaces the cards for as long as the snapshot carries it. Checked again here
+// even though the sender already did: this window must never load anything but a plain http(s) media
+// address.
+let appliedMediaUrl = '';
+function applyMedia(rawMedia) {
+  const media = sanitizeMedia(rawMedia);
+  const url = media ? media.url : '';
+  if (url === appliedMediaUrl) return;
+  appliedMediaUrl = url;
+  document.getElementById('outputVideo')?.remove();
+  ctx.dom.display.hidden = Boolean(media);
+  if (!media) return;
+  document.getElementById('root').appendChild(createVideoElement(document, media));
+}
+
 function applySnapshot(snapshot) {
   const settingsChanged = didViewerSettingsChange(appliedSettings, snapshot.viewerSettings);
   appliedSettings = { ...snapshot.viewerSettings };
@@ -72,6 +88,7 @@ function applySnapshot(snapshot) {
   patchEditedText(snapshot.items);
   if (settingsChanged) repinWallToBottom(ctx);
   applyCountdown(snapshot.countdown);
+  applyMedia(snapshot.media);
   silentDot.hidden = true;
 }
 

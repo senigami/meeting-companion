@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   MAX_SIGN_VIDEO_LINKS,
   addVideoLink,
+  createVideoElement,
   isDirectMediaUrl,
   normalizeVideoLink,
   parseHttpUrl,
@@ -89,4 +90,18 @@ test('the recording keeps a short label and nothing else', () => {
   assert.equal(recordingLabel('  Sign   talk  '), 'Sign talk');
   assert.equal(recordingLabel(undefined), '');
   assert.equal(recordingLabel('x'.repeat(100)).length, 60);
+});
+
+test('the TV player is a video with controls and autoplay, built from the whitelisted media only', () => {
+  const doc = { createElement: (tag) => ({ tag, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } }) };
+  const video = createVideoElement(doc, { url: 'https://example.org/a.mp4', label: 'Talk', onerror: 'bad()' });
+  assert.equal(video.tag, 'video');
+  assert.equal(video.controls, true);
+  assert.equal(video.autoplay, true);
+  assert.equal(video.src, 'https://example.org/a.mp4');
+  assert.equal(video.attributes['aria-label'], 'Talk');
+  assert.equal('onerror' in video, false);
+  assert.equal(createVideoElement(doc, { url: 'javascript:alert(1)' }), null);
+  assert.equal(createVideoElement(doc, { url: 'https://example.org/page' }), null);
+  assert.equal(createVideoElement(doc, null), null);
 });

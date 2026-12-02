@@ -81,6 +81,11 @@
   background: rgba(128, 78, 18, 0.28);
 }
 
+.boardSpeed {
+  color: var(--chrome-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 .boardNextSend {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
@@ -297,4 +302,30 @@ html.is-rail-collapsed #root.is-board .quickControlsGrid {
 
 html.is-rail-collapsed #root.is-board .modeGrid {
   grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr));
+}
+
+/* Sign video panel */
+.boardVisuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#boardSignVideoSelect {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+#boardSignVideoControls[hidden],
+#boardSignVideoEmpty[hidden],
+#boardSignVideoShow[hidden],
+#boardSignVideoBack[hidden] {
+  display: none;
+}
+
+#boardSignVideo[data-showing="true"] {
+  border-color: var(--chrome-accent);
 }

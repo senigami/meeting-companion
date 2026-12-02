@@ -1,6 +1,7 @@
 import { EDIT_LIMIT_MS, EDIT_WARN_MS } from '../services/card-hold.js';
 import { isChunkInFlight } from '../services/transcript-bucket.js';
 import { normalizeText } from '../services/text.js';
+import { TV_WINDOW_NAME, isDirectMediaUrl } from '../services/sign-video.js';
 
 // Controller board: when the TV is in its own window this page stops being the reader's screen and
 // becomes the operator's board. The layout is CSS under #root.is-board (styles/board.css); this file
@@ -48,6 +49,21 @@ export function describeNextSend(state, now = Date.now()) {
   return 'Not running';
 }
 
+// The interval actually in force, and who decided it, so the operator never has to guess from a
+// slider's position.
+export function describeSpeed(state) {
+  const pacing = state.pacing;
+  const seconds = pacing?.intervalSeconds ?? state.summaryIntervalSeconds;
+  if (!Number.isFinite(seconds)) return '';
+  const why = pacing?.source === 'prayer' ? 'prayer' : pacing?.source === 'override' ? 'set by hand' : 'Auto';
+  return `Cards every ${seconds}s (${why})`;
+}
+
+export function describeTvStatus({ connected, videoShowing }) {
+  if (videoShowing) return 'TV is showing a video';
+  return connected ? 'TV window: connected' : 'TV window: not connected';
+}
+
 export function describeHoldCountdown({ remainingMs, editing, held, editElapsedMs }) {
   if (editing) {
     const seconds = Math.floor((editElapsedMs || 0) / 1000);
@@ -63,7 +79,7 @@ export function describeHoldCountdown({ remainingMs, editing, held, editElapsedM
 }
 
 function noopBoard() {
-  return { setTvConnected() {}, isActive: () => false };
+  return { setTvConnected() {}, isActive: () => false, refresh() {} };
 }
 
 export function bindControllerBoard(ctx, runtime, {
@@ -72,7 +88,8 @@ export function bindControllerBoard(ctx, runtime, {
   setTimeoutFn = setTimeout,
   clearTimeoutFn = clearTimeout,
   setIntervalFn = setInterval,
-  nowFn = Date.now
+  nowFn = Date.now,
+  openWindow = (url, name, features) => globalThis.window?.open?.(url, name, features)
 } = {}) {
   const $ = (id) => documentImpl?.getElementById?.(id) || null;
   const el = {
@@ -80,6 +97,7 @@ export function bindControllerBoard(ctx, runtime, {
     toggle: $('boardToggle'),
     statusSlot: $('boardStatusSlot'),
     tvStatus: $('boardTvStatus'),
+    speed: $('boardSpeed'),
     nextSend: $('boardNextSend'),
     sendNow: $('boardSendNow'),
     holdTv: $('holdTv'),
@@ -102,7 +120,14 @@ export function bindControllerBoard(ctx, runtime, {
     holdSecondsValue: $('holdSecondsValue'),
     waitingList: $('boardWaitingList'),
     waitingEmpty: $('boardWaitingEmpty'),
-    discard: $('boardDiscardWaiting')
+    discard: $('boardDiscardWaiting'),
+    videoPanel: $('boardSignVideo'),
+    videoEmpty: $('boardSignVideoEmpty'),
+    videoControls: $('boardSignVideoControls'),
+    videoSelect: $('boardSignVideoSelect'),
+    videoShow: $('boardSignVideoShow'),
+    videoBack: $('boardSignVideoBack'),
+    videoState: $('boardSignVideoState')
   };
   // The bootstrap fakes and any page without the board markup get a board that does nothing.
   if (!el.root?.classList || !el.waitingList || !el.nextCard) return noopBoard();
@@ -126,11 +151,14 @@ export function bindControllerBoard(ctx, runtime, {
   }
 
   function renderStatusBar() {
-    setText(el.tvStatus, tvConnected ? 'TV window: connected' : 'TV window: not connected');
-    if (el.tvStatus) el.tvStatus.dataset.connected = String(tvConnected);
+    const videoShowing = Boolean(ctx.state.videoShowing);
+    setText(el.tvStatus, describeTvStatus({ connected: tvConnected, videoShowing }));
+    if (el.tvStatus) el.tvStatus.dataset.connected = String(tvConnected || videoShowing);
+    setText(el.speed, describeSpeed(ctx.state));
     setText(el.nextSend, describeNextSend(ctx.state, nowFn()));
-    // A board the operator forced on with no TV window behind it would otherwise look fine.
-    if (el.tvStatus) el.tvStatus.dataset.problem = String(active && !tvConnected);
+    // A board the operator forced on with no TV window behind it would otherwise look fine. While a
+    // video shows the TV window has left this app on purpose, so that is not a problem.
+    if (el.tvStatus) el.tvStatus.dataset.problem = String(active && !tvConnected && !videoShowing);
     if (el.sendNow) el.sendNow.disabled = !ctx.state.transcriptChunks.length;
   }
 
@@ -301,11 +329,77 @@ export function bindControllerBoard(ctx, runtime, {
     runtime.discardAllWaiting();
   }
 
+  let videoMessage = '';
+
+  function renderSignVideo() {
+    if (!el.videoPanel || !el.videoSelect) return;
+    const links = Array.isArray(ctx.state.signVideoLinks) ? ctx.state.signVideoLinks : [];
+    const showing = ctx.state.videoShowing || null;
+    el.videoEmpty.hidden = links.length > 0 || Boolean(showing);
+    el.videoControls.hidden = links.length === 0 && !showing;
+    el.videoPanel.dataset.showing = String(Boolean(showing));
+    // Rebuilt only when the saved links changed, so a choice the operator is mid-way through survives.
+    const signature = links.map((link) => `${link.label}\n${link.url}`).join('\n\n');
+    if (el.videoSelect.dataset.signature !== signature) {
+      const previous = el.videoSelect.selectedIndex;
+      el.videoSelect.replaceChildren(...links.map((link, index) => {
+        const option = documentImpl.createElement('option');
+        option.value = String(index);
+        option.textContent = link.label;
+        return option;
+      }));
+      el.videoSelect.dataset.signature = signature;
+      if (previous > 0 && previous < links.length) el.videoSelect.selectedIndex = previous;
+    }
+    el.videoSelect.disabled = Boolean(showing) || links.length === 0;
+    el.videoShow.hidden = Boolean(showing);
+    el.videoShow.disabled = links.length === 0;
+    el.videoBack.hidden = !showing;
+    setText(el.videoState, videoMessage || (showing ? `TV is showing a video: ${showing.label}` : ''));
+  }
+
+  function showSelectedVideo() {
+    const links = Array.isArray(ctx.state.signVideoLinks) ? ctx.state.signVideoLinks : [];
+    const link = links[el.videoSelect.selectedIndex];
+    if (!link) return;
+    videoMessage = '';
+    if (isDirectMediaUrl(link.url)) {
+      // A direct file plays inside the TV page, so that page has to be open and listening.
+      if (!tvConnected) {
+        videoMessage = 'Open the TV window first, then show the video.';
+        renderSignVideo();
+        return;
+      }
+    } else if (!openWindow(link.url, TV_WINDOW_NAME, 'popup')) {
+      videoMessage = 'The TV window could not be opened. Allow pop-ups for this page and try again.';
+      renderSignVideo();
+      return;
+    }
+    runtime.showVideo({ label: link.label, url: link.url });
+    render();
+  }
+
+  function backToCards() {
+    const showing = ctx.state.videoShowing;
+    if (!showing) return;
+    videoMessage = '';
+    // The TV page is only reachable again by navigating the same named window back to it, where it
+    // asks for the wall and gets the latest cards. If that fails, nothing here may claim it worked.
+    if (!showing.direct && !openWindow('output.html', TV_WINDOW_NAME, 'popup')) {
+      videoMessage = 'Could not reach the TV window. Use the back button in that window.';
+      renderSignVideo();
+      return;
+    }
+    runtime.hideVideo();
+    render();
+  }
+
   function render() {
     if (!active) return;
     renderStatusBar();
     renderNextCard();
     renderWaiting();
+    renderSignVideo();
   }
 
   function beginHeldEdit() {
@@ -339,6 +433,8 @@ export function bindControllerBoard(ctx, runtime, {
   el.discardHeld?.addEventListener('click', pressDiscardHeld);
   el.discardHeld?.addEventListener('blur', disarmDiscardHeld);
   el.rejectUndo?.addEventListener('click', () => runtime.undoReject());
+  el.videoShow?.addEventListener('click', showSelectedVideo);
+  el.videoBack?.addEventListener('click', backToCards);
   el.discard.addEventListener('blur', disarmDiscard);
   el.holdTv?.addEventListener('change', () => runtime.setHoldTv(el.holdTv.checked));
 
@@ -378,8 +474,12 @@ export function bindControllerBoard(ctx, runtime, {
     }
   });
 
+  // While a video shows the TV window is on another page on purpose and stops answering, so the board
+  // must not read that silence as the TV being gone and switch itself off under the operator.
+  const tvPresent = () => tvConnected || Boolean(ctx.state.videoShowing);
+
   function applyBoard() {
-    const next = isBoardActive(preference, tvConnected) && isWide();
+    const next = isBoardActive(preference, tvPresent()) && isWide();
     el.root.classList.toggle('is-board', next);
     el.toggle?.setAttribute('aria-pressed', String(next));
     if (next === active) return;
@@ -397,7 +497,7 @@ export function bindControllerBoard(ctx, runtime, {
   }
 
   el.toggle?.addEventListener('click', () => {
-    preference = nextBoardPreference(active, tvConnected);
+    preference = nextBoardPreference(active, tvPresent());
     if (preference) storage?.setItem?.(STORAGE.board, preference);
     else storage?.removeItem?.(STORAGE.board);
     applyBoard();
@@ -420,6 +520,7 @@ export function bindControllerBoard(ctx, runtime, {
       applyBoard();
       renderStatusBar();
     },
-    isActive: () => active
+    isActive: () => active,
+    refresh: applyBoard
   };
 }

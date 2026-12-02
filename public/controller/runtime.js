@@ -24,8 +24,22 @@ import {
   clampFontWeight,
   clampSpeechLanguage,
   clampSummaryIntervalSeconds,
-  clampSummaryMaxWordsOverride
+  clampSummaryMaxWordsOverride,
+  clampSummaryStyle
 } from '../services/view-settings.js';
+import {
+  PRAYER_INTERVAL_DEFAULT_SECONDS,
+  clampPrayerIntervalSeconds,
+  clampSpeedOverrideSeconds,
+  pacingFor
+} from '../services/pacing.js';
+import {
+  chooseSplitPoint,
+  decideInterimSplit,
+  splitAtCount,
+  stripConsumedPrefix
+} from '../services/interim-split.js';
+import { isDirectMediaUrl } from '../services/sign-video.js';
 import {
   DEFAULT_MEDIAN_WPM,
   MARGINAL_CARD_WORDS_CEILING,
@@ -69,6 +83,7 @@ import {
   bucketText,
   discardWaiting as discardWaitingChunks,
   editChunk,
+  endsWithAmen,
   hasNonLatinLetter,
   isPassthroughEligible,
   partitionBucket,
@@ -97,7 +112,10 @@ import {
   buildCardHoldEditRecord,
   buildOutputConnectionRecord,
   buildChunkRemoveRecord,
-  buildChunkEditRecord
+  buildChunkEditRecord,
+  buildInterimSplitRecord,
+  buildVideoShowRecord,
+  buildVideoHideRecord
 } from '../services/session-recording.js';
 import { computeSummaryPromptHash } from '../services/summary-prompt-minimal.js';
 import { normalizeReplaySpeed } from '../services/transcription/replay.js';
@@ -144,7 +162,13 @@ const STORAGE = {
   // Replay transcription source (GitHub issue #3). Must stay in sync with start-app.js's own
   // STORAGE map -- same gotcha as summarizationSourceChosen above.
   replayRecordingId: 'replayRecordingId',
-  replaySpeed: 'replaySpeed'
+  replaySpeed: 'replaySpeed',
+  // Settings only. Must stay in sync with start-app.js's own STORAGE map. An empty string means
+  // Auto for the speed override.
+  speedOverrideSeconds: 'speedOverrideSeconds',
+  prayerIntervalSeconds: 'prayerIntervalSeconds',
+  summaryStyle: 'summaryStyle',
+  signVideoLinks: 'signVideoLinks'
 };
 
 const CLEAR_ARM_TIMEOUT_MS = 3000;
@@ -968,6 +992,15 @@ export function createRuntime(ctx, deps = {}) {
       // summarized. Reading ctx.state.mode at summarize time let backlogged Information-mode
       // announcements drain and get labelled as Speaker once the operator had since switched modes.
       const capturedAt = nowFn();
+      // Words already committed from this utterance by an interim split are not sent again. The
+      // final ends the utterance, so the tracking resets whether or not anything was committed.
+      const finalText = consumedWords.length ? stripConsumedPrefix(event.text, consumedWords).text : event.text;
+      resetInterimSplit();
+      if (!finalText) {
+        ctx.state.transcriptPreview = '';
+        showRecentTranscript();
+        return;
+      }
       // Read once and reused for both the bucket chunk and its recorded twin below, so the two can
       // never disagree about which mode/speaker the words were captured under. Same reasoning as
       // capturedMode, for the same reason (issue #40): a backlogged chunk must keep the speaker who
@@ -975,7 +1008,7 @@ export function createRuntime(ctx, deps = {}) {
       const capturedMode = ctx.state.mode;
       const capturedSpeaker = ctx.state.speakerName;
       const beforeLength = ctx.state.transcriptChunks.length;
-      ctx.state.transcriptChunks = appendUniqueChunk(ctx.state.transcriptChunks, event.text, capturedAt, capturedMode, capturedSpeaker);
+      ctx.state.transcriptChunks = appendUniqueChunk(ctx.state.transcriptChunks, finalText, capturedAt, capturedMode, capturedSpeaker);
       ctx.state.transcriptPreview = '';
       // Debugging/tuning recorder (ADR-0004): only queue a record when appendUniqueChunk actually
       // appended one -- it silently no-ops on an exact-duplicate final, and recording a chunk that
@@ -983,13 +1016,110 @@ export function createRuntime(ctx, deps = {}) {
       // actually consumes. Uses the SAME capturedAt/capturedMode/capturedSpeaker the bucket chunk
       // itself was tagged with, so the recorded id always matches the bucket's own.
       if (ctx.state.transcriptChunks.length > beforeLength) {
-        queueRecord(() => buildChunkRecord({ at: capturedAt, mode: capturedMode, speaker: capturedSpeaker, text: event.text }));
+        queueRecord(() => buildChunkRecord({ at: capturedAt, mode: capturedMode, speaker: capturedSpeaker, text: finalText }));
+        // A prayer is over at its amen: drain now instead of waiting out the timer.
+        if (capturedMode === 'prayer' && endsWithAmen(finalText)) {
+          showRecentTranscript();
+          void drainAfterAmen();
+          return;
+        }
       }
     } else if (event.type === 'partial') {
-      ctx.state.transcriptPreview = normalizeText(event.text);
+      const raw = normalizeText(event.text);
+      noteInterim(raw);
+      ctx.state.transcriptPreview = previewWithoutCommitted(raw);
     }
 
     showRecentTranscript();
+  }
+
+  async function drainAfterAmen() {
+    if (!ctx.state.listening || ctx.state.paused) return;
+    if (ctx.state.summarizeInFlight && ctx.state.summarizeCallPromise) await ctx.state.summarizeCallPromise;
+    await summarizeCurrentText(undefined, { settleMs: 0 });
+  }
+
+  // Interim split (browser recognizer only). Fast speech with no pause can leave the recognizer
+  // holding one long interim result for a whole timer period. At the end of the period the head of it
+  // is committed as a chunk, and its words are remembered so the final result is trimmed rather than
+  // sent twice. interim-split.js owns the choices; this owns the clock and the bucket.
+  let interim = { text: '', changedAt: 0, startedAt: null };
+  let consumedWords = [];
+  let splitTimer = null;
+
+  function resetInterimSplit() {
+    interim = { text: '', changedAt: 0, startedAt: null };
+    consumedWords = [];
+    clearTimeoutFn(splitTimer);
+    splitTimer = null;
+  }
+
+  function noteInterim(raw) {
+    if (raw === interim.text) return;
+    interim.text = raw;
+    interim.changedAt = nowFn();
+    if (interim.startedAt === null) interim.startedAt = interim.changedAt;
+  }
+
+  function previewWithoutCommitted(raw) {
+    if (!consumedWords.length) return raw;
+    const stripped = stripConsumedPrefix(raw, consumedWords);
+    return stripped.matched ? stripped.text : raw;
+  }
+
+  function uncommittedInterim() {
+    return consumedWords.length ? stripConsumedPrefix(interim.text, consumedWords).text : interim.text;
+  }
+
+  // True when it committed a head and started the drain itself, so the tick must not start another.
+  function checkInterimSplit(tickAt = nowFn()) {
+    clearTimeoutFn(splitTimer);
+    splitTimer = null;
+    if (ctx.state.transcriptionSource !== 'browser' || !ctx.state.listening || ctx.state.paused) return false;
+    if (!interim.text) return false;
+    const remaining = uncommittedInterim();
+    const decision = decideInterimSplit({
+      now: nowFn(),
+      tickAt,
+      changedAt: interim.changedAt,
+      startedAt: interim.startedAt,
+      intervalMs: (ctx.state.effectiveIntervalSeconds || ctx.state.summaryIntervalSeconds) * 1000,
+      settleMs: BUCKET_SETTLE_MS,
+      waitingFinals: ctx.state.transcriptChunks.length > 0,
+      interimWords: remaining.split(' ').filter(Boolean).length
+    });
+    if (decision.action === 'wait') {
+      splitTimer = setTimeoutFn(() => {
+        splitTimer = null;
+        checkInterimSplit(tickAt);
+      }, decision.waitMs);
+      splitTimer?.unref?.();
+      return false;
+    }
+    if (decision.action !== 'commit') return false;
+    return commitInterimHead(remaining);
+  }
+
+  function commitInterimHead(remaining) {
+    const point = chooseSplitPoint(remaining);
+    if (!point) return false;
+    const { head, tail } = splitAtCount(remaining, point.count);
+    const capturedAt = nowFn();
+    const capturedMode = ctx.state.mode;
+    const capturedSpeaker = ctx.state.speakerName;
+    const beforeLength = ctx.state.transcriptChunks.length;
+    ctx.state.transcriptChunks = appendUniqueChunk(ctx.state.transcriptChunks, head, capturedAt, capturedMode, capturedSpeaker);
+    if (ctx.state.transcriptChunks.length === beforeLength) return false;
+    queueRecord(() => buildChunkRecord({ at: capturedAt, mode: capturedMode, speaker: capturedSpeaker, text: head }));
+    queueRecord(() => buildInterimSplitRecord({ at: capturedAt, words: point.count, reason: point.reason }));
+    consumedWords = consumedWords.concat(head.split(' ').filter(Boolean));
+    ctx.state.transcriptPreview = tail;
+    interim.startedAt = capturedAt;
+    showRecentTranscript();
+    // The head is unpunctuated and brand new, so the ordinary settle rule would hold it back.
+    if (ctx.state.summarizeInFlight) return false;
+    void summarizeCurrentText(undefined, { settleMs: 0 });
+    return true;
   }
 
   // Pulls the nine ctx.state.audio* values into the plain object the driver expects, keyed from
@@ -1321,6 +1451,7 @@ export function createRuntime(ctx, deps = {}) {
     return createTranscriptionDriverFn(ctx.state.transcriptionSource, {
       onEvent: handleTranscriptEvent,
       audioSettings: buildAudioSettings(),
+      getLanguage: () => ctx.state.speechLanguage,
       // Only `openai.js`'s driver reads these two; other drivers ignore unknown options. The
       // constraints-granted report fires once per start() call, so it is safe to surface through
       // the existing (non-rail) #status text -- passing no `level` means updateStatus only writes
@@ -1523,7 +1654,7 @@ export function createRuntime(ctx, deps = {}) {
       } else {
         restartTranscriptProgressBar(intervalSeconds);
       }
-      summarizeCurrentText();
+      if (!checkInterimSplit()) summarizeCurrentText();
       // Fire-and-forget: flushRecordingQueue never throws (see its own definition) and this loop
       // must never wait on it -- a slow or failing recording write must not delay the next tick.
       flushRecordingQueue();
@@ -1730,11 +1861,12 @@ export function createRuntime(ctx, deps = {}) {
     if (ctx.state.recordingHeaderQueued) return;
     ctx.state.recordingQueue.push(buildHeaderRecord({
       appCommit: ctx.state.appCommit,
-      promptHash: computeSummaryPromptHash(),
+      promptHash: computeSummaryPromptHash(clampSummaryStyle(ctx.state.summaryStyle)),
       maxWords: ctx.state.summaryMaxWords,
       provider: ctx.state.summarizationSource,
       intervalSeconds: ctx.state.summaryIntervalSeconds,
-      displayCap: MAX_DISPLAY_ITEMS
+      displayCap: MAX_DISPLAY_ITEMS,
+      summaryStyle: clampSummaryStyle(ctx.state.summaryStyle)
     }));
     ctx.state.recordingHeaderQueued = true;
   }
@@ -2039,6 +2171,11 @@ export function createRuntime(ctx, deps = {}) {
     // showRecentTranscript would leave the latch stuck on with no finally to clear it -- and a
     // stuck latch means summarizeCurrentText returns early on every subsequent tick, silently,
     // for the rest of the session. Nothing sits outside the try now except the assignment itself.
+    // The word limit is the pacing value for THIS run's mode, read now. A slider moved a moment later
+    // applies to the next bucket and never to this one.
+    const runPacing = pacingForMode(sendMode);
+    const runMaxWords = runPacing.source === 'auto' ? ctx.state.summaryMaxWords : runPacing.maxWords;
+    const runBudgetWords = runPacing.source === 'auto' ? ctx.state.readingBudget?.words : runPacing.maxWords;
     const summarizeStartedAt = nowFn();
     ctx.state.summarizeInFlight = true;
     try {
@@ -2110,13 +2247,14 @@ export function createRuntime(ctx, deps = {}) {
           mode: sendMode,
           recentTranscript: recent,
           visibleLines,
-          maxWords: ctx.state.summaryMaxWords,
+          maxWords: runMaxWords,
+          summaryStyle: clampSummaryStyle(ctx.state.summaryStyle),
           // The level is DERIVED from the reading budget, never set by hand -- one quantity, so the
           // words-per-card setting and the amount of compression can never disagree. Measured pace is
           // about one word every two seconds, which puts the live path on brief.
           // mode matters as much as the budget: information mode must never take brief, because brief
           // keeps one line and a round of announcements then loses every fact after the first.
-          level: chooseSummaryLevel({ cardWords: ctx.state.summaryMaxWords, mode: sendMode }),
+          level: chooseSummaryLevel({ cardWords: runMaxWords, mode: sendMode }),
           language: ctx.state.speechLanguage,
           // Rolling window, not a fixed turn count (Steve, 2026-08-09): a live conversation shifts
           // topic, and a turn cap that reaches back several minutes anchors the model on a topic that
@@ -2125,7 +2263,7 @@ export function createRuntime(ctx, deps = {}) {
           history: ctx.state.summaryHistory.filter((turn) => nowFn() - turn.at < SUMMARY_HISTORY_WINDOW_MS)
         });
       }
-      let result = isPassthroughEligible(recent, ctx.state.readingBudget?.words)
+      let result = isPassthroughEligible(recent, runBudgetWords)
         && shouldAcceptModelLine(recent, visibleLines)
         && !isFillerLine(recent)
         // cleanModelLine, not raw recent -- shouldAcceptModelLine already decided on the cleaned
@@ -2340,6 +2478,7 @@ export function createRuntime(ctx, deps = {}) {
     await startNewSpeaker();
 
     ctx.state.mode = mode;
+    applyPacing();
     if (transcriptionDriver && typeof transcriptionDriver.setMode === 'function') {
       transcriptionDriver.setMode(mode);
     }
@@ -2510,15 +2649,91 @@ export function createRuntime(ctx, deps = {}) {
     // two places computing one quantity is the fault this issue exists to remove a second time, now
     // on the other axis.
     const derived = recommendSummaryIntervalSeconds(medianWpmForBudget(), ctx.state.summaryMaxWords);
-    const unchanged = derived.seconds === ctx.state.summaryIntervalSeconds
-      && derived.exceedsMax === ctx.state.summaryIntervalBudget?.exceedsMax;
     ctx.state.summaryIntervalBudget = derived;
-    if (unchanged) return;
-    ctx.state.summaryIntervalSeconds = derived.seconds;
+    ctx.state.autoIntervalSeconds = derived.seconds;
+    applyPacing();
+  }
+
+  // What pacing.js says for a mode right now, from the live settings. The interval and the word limit
+  // always come from this one answer.
+  function pacingForMode(mode = ctx.state.mode) {
+    return pacingFor({
+      mode,
+      medianWpm: medianWpmForBudget(),
+      speedOverrideSeconds: ctx.state.speedOverrideSeconds ?? null,
+      prayerIntervalSeconds: ctx.state.prayerIntervalSeconds ?? PRAYER_INTERVAL_DEFAULT_SECONDS,
+      autoIntervalSeconds: ctx.state.autoIntervalSeconds ?? ctx.state.summaryIntervalSeconds,
+      autoWords: ctx.state.summaryMaxWords
+    });
+  }
+
+  // Makes the interval in force match the active mode and the sliders. The loop restarts only when the
+  // interval actually changed, and the words are read again at each drain, so nothing here touches a
+  // bucket already in flight.
+  function applyPacing() {
+    if (ctx.state.autoIntervalSeconds === undefined) ctx.state.autoIntervalSeconds = ctx.state.summaryIntervalSeconds;
+    const pacing = pacingForMode();
+    ctx.state.pacing = pacing;
+    // What the main slider governs, for the Words per card display while the speed is set by hand.
+    ctx.state.mainPacing = pacingForMode('speaker');
+    ctx.state.prayerPacing = pacingForMode('prayer');
+    const changed = pacing.intervalSeconds !== ctx.state.summaryIntervalSeconds;
+    ctx.state.summaryIntervalSeconds = pacing.intervalSeconds;
     updateSummaryIntervalControl(ctx);
-    if (ctx.state.listening && !ctx.state.paused) {
+    updateSummaryMaxWordsControl(ctx);
+    ctx.onBoardChange?.();
+    if (changed && ctx.state.listening && !ctx.state.paused) {
       startLoop();
     }
+  }
+
+  function persistSetting(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // A full or blocked store must not stop a setting from applying for this session.
+    }
+  }
+
+  // null (or anything unusable) is Auto: the reading-pace interval and the operator's words per card.
+  function setSpeedOverride(value) {
+    const next = clampSpeedOverrideSeconds(value);
+    if (next === (ctx.state.speedOverrideSeconds ?? null)) return;
+    ctx.state.speedOverrideSeconds = next;
+    persistSetting(STORAGE.speedOverrideSeconds, next === null ? '' : String(next));
+    applyPacing();
+    updateStatus(ctx, next === null ? 'Update speed is back on Auto.' : `Update speed set to ${next}s.`);
+  }
+
+  function setPrayerInterval(value) {
+    const next = clampPrayerIntervalSeconds(value, ctx.state.prayerIntervalSeconds ?? PRAYER_INTERVAL_DEFAULT_SECONDS);
+    if (next === ctx.state.prayerIntervalSeconds) return;
+    ctx.state.prayerIntervalSeconds = next;
+    persistSetting(STORAGE.prayerIntervalSeconds, String(next));
+    applyPacing();
+    updateStatus(ctx, `Prayer speed set to ${next}s.`);
+  }
+
+  function setSummaryStyle(value) {
+    const next = clampSummaryStyle(value, clampSummaryStyle(ctx.state.summaryStyle));
+    if (next === ctx.state.summaryStyle) return;
+    ctx.state.summaryStyle = next;
+    persistSetting(STORAGE.summaryStyle, next);
+    // The recording's first header names the style the session began with. A change mid-session gets
+    // its own header, so the file never claims a prompt it stopped using.
+    if (ctx.state.recordingEnabled && ctx.state.recordingHeaderQueued) {
+      queueRecord(() => buildHeaderRecord({
+        appCommit: ctx.state.appCommit,
+        promptHash: computeSummaryPromptHash(next),
+        maxWords: ctx.state.summaryMaxWords,
+        provider: ctx.state.summarizationSource,
+        intervalSeconds: ctx.state.summaryIntervalSeconds,
+        displayCap: MAX_DISPLAY_ITEMS,
+        summaryStyle: next
+      }));
+    }
+    syncViewerControls(ctx);
+    updateStatus(ctx, next === 'simple' ? 'Summary style: simple.' : 'Summary style: standard.');
   }
 
   // The primary control itself: sets the exact word count the operator asked for. No profile-clearing
@@ -2694,6 +2909,7 @@ export function createRuntime(ctx, deps = {}) {
 
   async function startListening({ force = false } = {}) {
     if (ctx.state.listening && !force) return;
+    resetInterimSplit();
     if (ctx.state.transcriptionSource === 'openai' && !ctx.state.openAiReady) {
       updateStatus(ctx, 'OpenAI transcription is unavailable until OPENAI_API_KEY is set.', { level: 'problem' });
       return;
@@ -2757,6 +2973,7 @@ export function createRuntime(ctx, deps = {}) {
 
   async function stopListening() {
     ctx.state.listening = false;
+    resetInterimSplit();
     flushHeld();
     // Cato, PR #149 rounds 3-4: Stop is unambiguously "the meeting is over", so any lingering pause
     // state gets cleared here, as early as possible, rather than left for the next pause/resume
@@ -3139,6 +3356,7 @@ export function createRuntime(ctx, deps = {}) {
   // clear. settleMs 0 is the same forced drain stopListening uses, for the same reason: nothing else
   // will ever come along to flush that tail.
   async function startNewSpeaker() {
+    resetInterimSplit();
     // Wait out any call already in flight FIRST, exactly as stopListening does a few lines below,
     // and for a sharper reason here. summarizeCurrentText returns early while summarizeInFlight
     // is set, so without this the drain is silently skipped while the history is cleared anyway.
@@ -3165,6 +3383,36 @@ export function createRuntime(ctx, deps = {}) {
     if (connected) ctx.state.tvEverConnected = true;
     queueRecord(() => buildOutputConnectionRecord({ at: nowFn(), connected: Boolean(connected) }));
     renderReadyCheck(ctx);
+  }
+
+  // Sign video on the TV window. The controller navigates the window; this keeps the rest of the app
+  // honest about it: cards are held while it shows (the same gate Hold TV uses), the board says so, and
+  // Back to cards releases only a hold the video itself turned on. A direct video file also rides the
+  // wall snapshot so the TV page can play it in place.
+  function showVideo({ label = '', url = '' } = {}) {
+    const alreadyShowing = ctx.state.videoShowing;
+    const turnedOnHold = alreadyShowing ? alreadyShowing.turnedOnHold : !cardHold.isHeld();
+    if (turnedOnHold) cardHold.setHeld(true);
+    const direct = isDirectMediaUrl(url);
+    ctx.state.videoShowing = { label, turnedOnHold, direct };
+    ctx.state.wallMedia = direct ? { url, label } : null;
+    queueRecord(() => buildVideoShowRecord({ at: nowFn(), label }));
+    ctx.onWallChange?.(ctx);
+    ctx.onVideoChange?.();
+    ctx.onBoardChange?.();
+  }
+
+  function hideVideo() {
+    const showing = ctx.state.videoShowing;
+    if (!showing) return false;
+    ctx.state.videoShowing = null;
+    ctx.state.wallMedia = null;
+    if (showing.turnedOnHold) cardHold.setHeld(false);
+    queueRecord(() => buildVideoHideRecord({ at: nowFn() }));
+    ctx.onWallChange?.(ctx);
+    ctx.onVideoChange?.();
+    ctx.onBoardChange?.();
+    return true;
   }
 
   // Operator-triggered drain of whatever is waiting, the same forced run Stop and a speaker change
@@ -3213,6 +3461,9 @@ export function createRuntime(ctx, deps = {}) {
     // Exposed so a test (or a future replay/diagnostics tool) can trigger a flush deterministically
     // instead of waiting on the real setInterval inside startLoop.
     flushRecordingQueue,
+    // Exposed for the same reason: the loop calls it on each tick, and a test needs to call it at a
+    // chosen moment on a fake clock.
+    checkInterimSplit,
     deleteProviderKey,
     focusProviderKey: openSettingsForProvider,
     isTypingTarget,
@@ -3237,6 +3488,14 @@ export function createRuntime(ctx, deps = {}) {
       return setSettingsOpen(ctx, open, options);
     },
     setSummaryInterval,
+    setSpeedOverride,
+    setPrayerInterval,
+    setSummaryStyle,
+    applyPacing,
+    pacingForMode,
+    showVideo,
+    hideVideo,
+    videoState: () => ctx.state.videoShowing || null,
     setWordsPerCard,
     applyReadingPaceProfile,
     applyLastReadingPaceProfile,

@@ -787,6 +787,7 @@ export function updateSourceButtons(ctx) {
 
   syncReplayControls(ctx);
   syncAudioConditioningControls(ctx);
+  syncSpeechLanguageControl(ctx);
 }
 
 // docs/08-audio-conditioning.md: "audio-processing controls apply to OpenAI transcription only. When
@@ -946,28 +947,42 @@ function updateSliderFill(input) {
 
 export function updateSummaryIntervalControl(ctx) {
   if (!ctx.dom.summaryIntervalInput || !ctx.dom.summaryIntervalValue) return;
-  // #56: the update interval is now READ-ONLY, derived from words-per-card and the reader's pace --
-  // the control the operator drags is summaryMaxWords (below), never this one. The slider stays in
-  // the DOM (disabled) purely so its position is still a visible cue of the cadence in effect.
-  ctx.dom.summaryIntervalInput.value = String(ctx.state.summaryIntervalSeconds);
-  ctx.dom.summaryIntervalInput.setAttribute('aria-valuetext', `${ctx.state.summaryIntervalSeconds}s`);
-  // Genuinely disabled, not aria-readonly (Ansel, #56 review): `disabled` already drops the control
-  // from the tab order, which makes a co-present `aria-readonly="true"` dead weight at best and
-  // actively misleading at worst to anyone inspecting the DOM state. Pick one -- this one, because the
-  // control has nothing left for an operator to do with it; its only remaining job is the sighted
-  // visual cue the comment above describes.
-  ctx.dom.summaryIntervalInput.disabled = true;
+  // The main speed slider. Auto follows the reading pace (words per card divided by the reader's
+  // pace, #56); moving the slider sets the interval by hand and the word limit follows it, one
+  // function for both (pacing.js). The Auto button puts it back.
+  const override = ctx.state.speedOverrideSeconds ?? null;
+  const autoSeconds = ctx.state.autoIntervalSeconds ?? ctx.state.summaryIntervalSeconds;
+  const shown = override ?? autoSeconds;
+  ctx.dom.summaryIntervalInput.value = String(shown);
+  ctx.dom.summaryIntervalInput.setAttribute('aria-valuetext', override === null ? `Auto, ${shown}s` : `${shown}s`);
+  ctx.dom.summaryIntervalInput.disabled = false;
   ctx.dom.summaryIntervalInput.removeAttribute('aria-readonly');
   // exceedsMax is the inverse of the old belowFloor case (Ansel): the reader's pace needs MORE time
   // for this many words than the app's own interval ceiling allows, so the derived interval is
   // clamped short of what the card actually takes to read. That must be said, not hidden behind a
-  // clamped number that looks like a normal cadence.
-  const exceedsMax = Boolean(ctx.state.summaryIntervalBudget?.exceedsMax);
-  ctx.dom.summaryIntervalValue.textContent = exceedsMax
-    ? `${ctx.state.summaryIntervalSeconds}s, too short for this reader at this many words`
-    : `${ctx.state.summaryIntervalSeconds}s`;
+  // clamped number that looks like a normal cadence. It describes Auto only; a hand-set interval
+  // carries its own word limit.
+  const exceedsMax = override === null && Boolean(ctx.state.summaryIntervalBudget?.exceedsMax);
+  ctx.dom.summaryIntervalValue.textContent = override !== null
+    ? `${shown}s`
+    : exceedsMax
+      ? `Auto, ${shown}s, too short for this reader at this many words`
+      : `Auto, ${shown}s`;
   ctx.dom.summaryIntervalValue.classList?.toggle?.('is-belowFloor', exceedsMax);
+  if (ctx.dom.summaryIntervalAuto) ctx.dom.summaryIntervalAuto.disabled = override === null;
   updateSliderFill(ctx.dom.summaryIntervalInput);
+  updatePrayerIntervalControl(ctx);
+}
+
+export function updatePrayerIntervalControl(ctx) {
+  if (!ctx.dom.prayerIntervalInput || !ctx.dom.prayerIntervalValue) return;
+  const seconds = ctx.state.prayerIntervalSeconds ?? 8;
+  const words = ctx.state.prayerPacing?.maxWords;
+  const text = words ? `${seconds}s, about ${pluraliseWords(words)}` : `${seconds}s`;
+  ctx.dom.prayerIntervalInput.value = String(seconds);
+  ctx.dom.prayerIntervalInput.setAttribute('aria-valuetext', text);
+  ctx.dom.prayerIntervalValue.textContent = text;
+  updateSliderFill(ctx.dom.prayerIntervalInput);
 }
 
 function pluraliseWords(count) {
@@ -983,6 +998,19 @@ export function updateSummaryMaxWordsControl(ctx) {
   // runtime.js's setWordsPerCard) makes every reachable position a usable one by construction.
   ctx.dom.summaryMaxWordsInput.value = String(clampSummaryMaxWordsOverride(ctx.state.summaryMaxWords));
   const budget = ctx.state.readingBudget;
+  // While the update speed is set by hand it decides the word limit, so this slider would be a dead
+  // control. Say so and switch it off until Auto is back.
+  if (ctx.state.speedOverrideSeconds != null) {
+    const words = ctx.state.mainPacing?.maxWords;
+    const handText = words ? `${pluraliseWords(words)}, set by the update speed` : 'set by the update speed';
+    ctx.dom.summaryMaxWordsInput.disabled = true;
+    ctx.dom.summaryMaxWordsInput.setAttribute('aria-valuetext', handText);
+    ctx.dom.summaryMaxWordsValue.textContent = handText;
+    ctx.dom.summaryMaxWordsValue.classList.toggle('is-marginal', false);
+    updateSliderFill(ctx.dom.summaryMaxWordsInput);
+    return;
+  }
+  ctx.dom.summaryMaxWordsInput.disabled = false;
   // "marginal" still means what it always meant: a chosen count that clears the floor with no room
   // to spare (Ansel's ruling -- a boundary met at zero margin is brittle even though it is honest).
   //
@@ -1003,6 +1031,25 @@ export function updateSummaryMaxWordsControl(ctx) {
   updateSliderFill(ctx.dom.summaryMaxWordsInput);
 }
 
+// Chrome's own recognizer hears English only, so Auto-detect can only mean something with OpenAI
+// transcription. Under the browser source the option is switched off and the note says why, and the
+// select shows English: that is what is really being heard. The stored choice is kept for when OpenAI
+// transcription is picked.
+const BROWSER_ENGLISH_ONLY_NOTE = 'Chrome hears English only, so Auto-detect needs OpenAI transcription.';
+const SPEECH_LANGUAGE_NOTE = 'English drops anything heard in another script and never translates. Auto-detect translates other languages into English cards.';
+
+export function syncSpeechLanguageControl(ctx) {
+  const select = ctx.dom.speechLanguageSelect;
+  if (!select) return;
+  const browser = ctx.state.transcriptionSource === 'browser';
+  const autoOption = select.querySelector?.('option[value="auto"]') || null;
+  if (autoOption) autoOption.disabled = browser;
+  select.value = browser ? 'en' : ctx.state.speechLanguage;
+  if (ctx.dom.speechLanguageNote) {
+    ctx.dom.speechLanguageNote.textContent = browser ? BROWSER_ENGLISH_ONLY_NOTE : SPEECH_LANGUAGE_NOTE;
+  }
+}
+
 export function syncViewerControls(ctx) {
   ctx.dom.fontSizeInput.value = String(sliderPositionFromFontSize(ctx.state.fontSize));
   ctx.dom.fontSizeInput.setAttribute('aria-valuetext', `${ctx.state.fontSize}px`);
@@ -1020,8 +1067,9 @@ export function syncViewerControls(ctx) {
   if (ctx.dom.displayCountdown) {
     ctx.dom.displayCountdown.hidden = !ctx.state.showDisplayCountdown;
   }
-  if (ctx.dom.speechLanguageSelect) {
-    ctx.dom.speechLanguageSelect.value = ctx.state.speechLanguage;
+  syncSpeechLanguageControl(ctx);
+  if (ctx.dom.summaryStyleSelect) {
+    ctx.dom.summaryStyleSelect.value = ctx.state.summaryStyle || 'standard';
   }
   if (ctx.dom.fontWeightInput) {
     ctx.dom.fontWeightInput.value = String(ctx.state.fontWeight);

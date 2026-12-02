@@ -68,3 +68,19 @@ export function sanitizeMedia(media) {
 export function recordingLabel(label) {
   return String(label || '').replace(/\s+/g, ' ').trim().slice(0, LABEL_MAX_CHARS);
 }
+
+// The full-window player for a direct video file. Built here, with the document passed in, so the
+// TV page has nothing to get wrong and the whole thing can be tested without a browser.
+export function createVideoElement(documentImpl, rawMedia) {
+  const media = sanitizeMedia(rawMedia);
+  if (!media) return null;
+  const video = documentImpl.createElement('video');
+  video.id = 'outputVideo';
+  video.className = 'outputVideo';
+  video.controls = true;
+  video.autoplay = true;
+  video.playsInline = true;
+  video.setAttribute('aria-label', media.label || 'Sign video');
+  video.src = media.url;
+  return video;
+}

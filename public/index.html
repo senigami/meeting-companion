@@ -12,6 +12,7 @@
       <div id="boardStatusSlot" class="boardStatusSlot"></div>
       <span id="boardTvStatus" class="boardTvStatus" data-connected="false">TV window: not connected</span>
       <span id="boardOtherController" class="boardOtherController" role="status" hidden></span>
+      <span id="boardSpeed" class="boardSpeed"></span>
       <span id="boardNextSend" class="boardNextSend" role="timer" aria-live="off">Not running</span>
       <button id="boardSendNow" type="button" class="boardSendNow primary" aria-keyshortcuts="s" title="Send now: summarize everything waiting (S)" disabled>Send now (S)</button>
     </header>
@@ -65,6 +66,18 @@
           <label for="holdSecondsInput">Hold each card for <output id="holdSecondsValue" for="holdSecondsInput">3s</output></label>
           <input id="holdSecondsInput" type="range" min="0" max="10" step="1" value="3" />
         </div>
+      </section>
+
+      <section id="boardSignVideo" class="boardPanel" aria-labelledby="boardSignVideoTitle">
+        <h2 id="boardSignVideoTitle" class="boardTitle">Sign video</h2>
+        <p id="boardSignVideoEmpty" class="boardEmpty">No links saved. Add them in Settings.</p>
+        <div id="boardSignVideoControls" class="boardActions">
+          <label for="boardSignVideoSelect" class="boardVisuallyHidden">Video to show</label>
+          <select id="boardSignVideoSelect"></select>
+          <button id="boardSignVideoShow" type="button">Show video</button>
+          <button id="boardSignVideoBack" type="button" class="primary" hidden>Back to cards</button>
+        </div>
+        <p id="boardSignVideoState" class="boardNextQueue" role="status"></p>
       </section>
 
       <section id="boardWaiting" class="boardPanel" aria-labelledby="boardWaitingTitle">
@@ -323,18 +336,28 @@
                      shows must always clear the readability floor, even though the server-side
                      prompt clamp (summary-prompt.js) technically allows lower. -->
                 <input id="summaryMaxWords" class="sliderInput" type="range" min="10" max="24" step="1" />
-                <div class="field-note">How much reads at once. The update interval below is set to match, using the <a href="#readingPaceProfileField">reading pace</a> below.</div>
+                <div class="field-note">How much reads at once. On Auto, the update speed below follows from this and the <a href="#readingPaceProfileField">reading pace</a>. Moving the update speed takes over from this slider.</div>
               </div>
               <div class="range-field" id="summaryIntervalField">
                 <div class="range-head">
-                  <label for="summaryInterval">Update interval</label>
+                  <label for="summaryInterval">Update speed</label>
                   <output id="summaryIntervalValue" for="summaryInterval"></output>
                 </div>
-                <!-- #56: read-only now, derived from words-per-card above and the reader's pace --
-                     see updateSummaryIntervalControl (view.js). Left in the DOM (disabled) as a
-                     visible cue of the cadence in effect, not a control of its own. -->
-                <input id="summaryInterval" class="sliderInput" type="range" min="2" max="30" step="1" disabled />
-                <div class="field-note">Derived from words per card and this reader's pace -- not a separate setting.</div>
+                <!-- Auto follows words per card and the reader's pace (#56). Moving the slider sets
+                     the interval by hand and the word limit follows it; see pacing.js. -->
+                <input id="summaryInterval" class="sliderInput" type="range" min="2" max="30" step="1" />
+                <div class="field-note">
+                  How often a card goes out. A shorter time also means shorter cards. It takes effect with the next batch of speech.
+                  <button id="summaryIntervalAuto" type="button" class="ghost">Auto</button>
+                </div>
+              </div>
+              <div class="range-field" id="prayerIntervalField">
+                <div class="range-head">
+                  <label for="prayerInterval">Prayer speed</label>
+                  <output id="prayerIntervalValue" for="prayerInterval"></output>
+                </div>
+                <input id="prayerInterval" class="sliderInput" type="range" min="5" max="20" step="1" value="8" />
+                <div class="field-note">Prayer mode uses its own speed, with shorter cards. A prayer that ends in amen goes out at once.</div>
               </div>
               <div class="range-field" id="readingPaceProfileField">
                 <div class="range-head">
@@ -356,7 +379,7 @@
                   <option value="en">English</option>
                   <option value="auto">Auto-detect (translate to English)</option>
                 </select>
-                <div class="field-note">English drops anything heard in another script and never translates. Auto-detect translates other languages into English cards.</div>
+                <div id="speechLanguageNote" class="field-note">English drops anything heard in another script and never translates. Auto-detect translates other languages into English cards.</div>
               </div>
               <label class="settingsCheckboxRow" for="showDisplayCountdown">
                 <input type="checkbox" id="showDisplayCountdown" checked />
@@ -455,6 +478,16 @@
               </button>
             </div>
             <p id="summaryHint" class="field-note">Only configured services appear here. Add a service below to make one available.</p>
+            <div class="range-field" id="summaryStyleField">
+              <div class="range-head">
+                <label for="summaryStyle">Summary style</label>
+              </div>
+              <select id="summaryStyle">
+                <option value="standard">Standard</option>
+                <option value="simple">Simple</option>
+              </select>
+              <div class="field-note">Standard is the reader rules every talk has used. Simple is a shorter request that only asks for the meaning in about the card's word count. Long speech is read in two steps either way.</div>
+            </div>
           </section>
 
           <section class="settingsCard serviceRegistrationCard" data-settings-section="services">
@@ -495,6 +528,20 @@
             <div id="programList" class="programList"></div>
             <div class="button-grid button-grid-secondary">
               <button id="programAddRow" type="button">Add entry</button>
+            </div>
+            <div class="signVideoCard">
+              <div class="section-label">Sign video links</div>
+              <ul id="signVideoList" class="signVideoList"></ul>
+              <p id="signVideoEmpty" class="field-note">No links saved yet.</p>
+              <div class="signVideoAdd">
+                <label for="signVideoLabel">Name</label>
+                <input id="signVideoLabel" type="text" maxlength="60" autocomplete="off" />
+                <label for="signVideoUrl">Web address</label>
+                <input id="signVideoUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://" />
+                <button id="signVideoAdd" type="button">Add link</button>
+              </div>
+              <p id="signVideoMessage" class="field-note" role="status"></p>
+              <p class="field-note">Only web addresses that start with http or https. A link to a video file (mp4, webm or m3u8) plays inside the TV window. Any other link opens in the TV window itself. Unlike the program above, these links are kept in this browser between meetings.</p>
             </div>
           </section>
 
