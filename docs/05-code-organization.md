@@ -22,6 +22,13 @@ The source tree is organized by responsibility, not by build artifact. The clien
 | `public/controller/view.js` | DOM/view updates for the display and helper panel. |
 | `public/controller/demo-feed.js` | Demo/sample stream used for live visual debugging. |
 | `public/controller/rail-collapse.js` | Toggles the operator rail between full width and a 64px icon-only strip and persists the choice. |
+| `public/output.html` | The TV window: a display-only page with the card stack, the countdown bar and a corner dot. No rail, settings or controls. |
+| `public/output/output.js` | Boots the TV window: subscribes to snapshots and draws them with the controller's own renderer. Makes no network calls. |
+| `public/controller/controller-board.js` | Controller board mode: when it is on, the hold-and-review panel, the waiting-block editor and the board keys. |
+| `public/styles/board.css` | Board layout, all scoped under `#root.is-board`. |
+| `public/styles/output.css` | Styles for the TV window. |
+| `public/services/wall-channel.js` | The `BroadcastChannel` link between the controller and the TV window: the snapshot whitelist, publisher, subscriber, heartbeat and silence timers. |
+| `public/services/card-hold.js` | The first-in-first-out hold queue for AI cards (hold time, Hold TV, edit pause, send, reject). |
 | `public/services/` | Shared prompts, catalogs, registry, and provider adapters. |
 | `public/services/transcript-bucket.js` | Partitions and trims the live transcript preview into sentence-complete "consumable" text vs. an in-progress tail, so the rail preview only drains finished sentences. |
 | `public/services/fetch-timeout.js` | Wraps `fetch` with an `AbortController`-based timeout for the transcribe/summarize/provider-test call sites. |
@@ -41,6 +48,8 @@ The source tree is organized by responsibility, not by build artifact. The clien
 - `public/controller/view.js` handles rendering and DOM updates.
 - `public/services/transcript-bucket.js` keeps the sentence-boundary consumption logic for the live transcript preview separate from the controller.
 - `public/controller/demo-feed.js` keeps sample-data playback out of the production transcript path.
+- `public/services/wall-channel.js` and `public/output/output.js` keep the two-window link out of the runtime: the runtime only calls `ctx.onWallChange`, and the channel decides what leaves.
+- `public/controller/controller-board.js` and `public/services/card-hold.js` keep the board and the hold queue out of `runtime.js`, which only owns the actions (`sendHeldNow`, `rejectHeld`, `commitHeldEdit`, `removeWaitingChunk`, `editWaitingChunk`, `discardAllWaiting`).
 - `public/controller/rail-collapse.js` keeps the collapse/expand toggle, its CSS-state class, and its persistence separate from `rail-resize.js`, which continues to own drag-resize only.
 - `public/services/` handles prompt construction and provider adapters.
 - `public/services/fetch-timeout.js` keeps the shared request-timeout behavior out of each individual provider driver.
@@ -68,6 +77,13 @@ Mirror the source tree under `test/`:
 | `public/services/fetch-timeout.js` | `test/public/services/fetch-timeout.test.js` |
 | `public/services/transcript-bucket.js` | `test/public/services/transcript-bucket.test.js` |
 | `public/controller/rail-collapse.js` | `test/public/controller/rail-collapse.test.js` |
+| `public/services/wall-channel.js` | `test/public/services/wall-channel.test.js` |
+| `public/services/card-hold.js` | `test/public/services/card-hold.test.js` |
+| `public/controller/controller-board.js` | `test/public/controller/controller-board.test.js` |
+| `public/controller/runtime.js` (hold and review, waiting blocks) | `test/public/controller/runtime-hold.test.js` |
+| `public/services/session-recording.js` (the four operator edit records) | `test/public/services/session-recording.test.js` |
+| `public/output.html` | `test/public/output-page.test.js` |
+| `public/index.html` (board markup), `public/styles/board.css` | `test/public/board-structure.test.js` |
 | `public/controller/rail-resize.js` | `test/public/controller/rail-resize.test.js` |
 | `public/controller/view.js` | `test/public/controller/view.test.js` |
 | `public/index.html` | `test/public/helper-panel-structure.test.js` |

@@ -28,12 +28,18 @@ The browser UI still needs manual verification because the TV display, helper pa
 - Rail collapse/expand behavior, its localStorage persistence, and its interplay with rail resizing.
 - `fetch-timeout.js` wrapping behavior, including that a timed-out request rejects instead of hanging.
 - The status pipeline (`updateStatus`) writing to both the diagnostics status line and the rail status indicator.
+- The TV window link (`wall-channel.js`): the snapshot whitelist (planted extra fields never leave), hello answered from live state, rev ordering within a session, the latch (two controller pages and one TV never alternate; `bye` or silence frees the latch), the other-controller notice, connection dropping when acks stop, and the silence timer.
+- The hold queue (`card-hold.js`) and its use in `runtime.js` (`runtime-hold.test.js`): hold time, first in first out, only the head counting down, Send, Reject, edit pausing the countdown, Hold TV, flushing at zero, the 30 second edit limit, Clear (including with an empty wall), reject Undo, a header, Stop, a mode change, a speaker change or Send now delivering every held card once and in order, Discard held, manual lines never held, and a held card appearing neither on the wall nor in the snapshot. `controller-board-hold.test.js` walks the three ways the board turns off (TV window closes, window narrows, slider to 0) with an edit open.
+- Rejecting or editing a held card updating `summaryHistory`, and held cards counting in the duplicate window.
+- Waiting-block edits in `transcript-bucket.js` and `runtime.js`: remove, edit (found by capture time, so a sentence-end period added while typing does not lose the edit), discard all, in-flight chunks refused with a rail note, and the new recording records (also fed to the session review and recording summary readers in `recording-consumers.test.js`).
+- The page-unload prompt (`unload-guard.test.js`), Demo and Replay not being restored at boot (`boot-sources.test.js`), the Ready check TV row and the wall re-pin after a size change (`runtime-hold.test.js`).
+- Board mode rules (`controller-board.js`): when the board is on, the stored manual choice, hold seconds clamping, and the status and countdown text; plus markup tests that the board adds no duplicate ids, sits outside the display and rail, and is built with DOM methods and not HTML strings.
+- The TV window page (`output-page.test.js`): it has the display parts, no controls, no inline script, no API calls and no chrome tokens.
 - The pinned CSS contract in `test/public/style.test.js`, including the `--chrome-*` token tier values and the settings master-detail selectors, alongside the existing rail-width, grid, and slider pins.
 
 ## What to verify manually
 
 - The transcript-card TV display from a distance.
-- `H` to hide/show the helper panel.
 - The red margin guide lines at different display sizes.
 - The compact raw transcript preview in the operator rail and its disclosure toggle.
 - Keyboard and pointer interaction for the Settings master-detail nav (switching between Alerts, Timing, Transcription, Summaries, AI services, and Tools).
@@ -46,6 +52,9 @@ The browser UI still needs manual verification because the TV display, helper pa
 - Browser transcription fallback and OpenAI disabled state when `OPENAI_API_KEY` is missing.
 - Summarization fallback to Claude when OpenAI is unavailable but Anthropic is configured.
 - The warning banner when OpenAI is unavailable.
+- Two real windows: opening the TV window with the button and the `O` key, the connected and not-connected lines, the corner dot after the controller goes quiet, and a reloaded controller or TV window recovering. Unit tests fake the channel; they do not open two windows.
+- The TV window on an extended display, and fullscreen (`F` or a double click in the TV window). Fullscreen needs a gesture inside that window and is not tested.
+- The board at 901px and wider: the three columns, that the wall looks right when small, and that the board keys (S, Enter, E, X) work without clicking first, that the edit warning shows from 10 seconds, that closing the TV window with an edit open releases the held cards, and that reloading the laptop page with the TV showing cards asks first.
 - Claude source availability when `ANTHROPIC_API_KEY` is missing.
 
 ## Test placement rules

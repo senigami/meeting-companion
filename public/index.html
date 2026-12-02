@@ -8,6 +8,24 @@
 </head>
 <body>
   <div id="root" class="app-shell meetingShell">
+    <header id="boardStatusBar" class="boardStatusBar boardOnly" aria-label="Controller status">
+      <div id="boardStatusSlot" class="boardStatusSlot"></div>
+      <span id="boardTvStatus" class="boardTvStatus" data-connected="false">TV window: not connected</span>
+      <span id="boardOtherController" class="boardOtherController" role="status" hidden></span>
+      <span id="boardNextSend" class="boardNextSend" role="timer" aria-live="off">Not running</span>
+      <button id="boardSendNow" type="button" class="boardSendNow primary" aria-keyshortcuts="s" title="Send now: summarize everything waiting (S)" disabled>Send now (S)</button>
+    </header>
+
+    <div id="boardTvHead" class="boardTvHead boardOnly">
+      <h2 class="boardTitle">On the TV now</h2>
+      <label class="boardCheck" for="holdTv">
+        <input id="holdTv" type="checkbox" />
+        Hold TV
+        <span id="holdTvCount" class="boardCount" aria-live="polite"></span>
+      </label>
+      <button id="boardDiscardHeld" type="button" class="boardDiscard" disabled>Discard held</button>
+    </div>
+
     <main id="display" class="display-panel displayPanel" tabindex="-1" aria-label="Large print meeting summary">
       <div
         id="transcriptViewport"
@@ -23,6 +41,39 @@
         <div id="displayCountdownFill" class="displayCountdownFill"></div>
       </div>
     </main>
+
+    <div id="boardStage" class="boardStage boardOnly">
+      <section id="boardNext" class="boardPanel" aria-labelledby="boardNextTitle">
+        <h2 id="boardNextTitle" class="boardTitle">Next card</h2>
+        <p id="boardNextEmpty" class="boardEmpty">No card is being held.</p>
+        <div id="boardNextCard" class="boardNextCard" hidden>
+          <p id="boardNextText" class="boardNextText"></p>
+          <textarea id="boardNextEdit" class="boardNextEdit" rows="3" aria-label="Edit the next card. Enter sends it, Escape cancels." hidden></textarea>
+          <p id="boardNextCountdown" class="boardNextCountdown" aria-live="off"></p>
+          <p id="boardNextQueue" class="boardNextQueue"></p>
+          <div class="boardActions">
+            <button id="boardNextSendButton" type="button" class="primary" aria-keyshortcuts="Enter">Send now (Enter)</button>
+            <button id="boardNextEditButton" type="button" aria-keyshortcuts="e">Edit (E)</button>
+            <button id="boardNextRejectButton" type="button" aria-keyshortcuts="x">Reject (X)</button>
+          </div>
+        </div>
+        <p id="boardRejected" class="boardRejected" role="status" hidden>
+          <span id="boardRejectedText"></span>
+          <button id="boardRejectUndo" type="button" class="boardRowButton">Undo</button>
+        </p>
+        <div class="boardHoldRow">
+          <label for="holdSecondsInput">Hold each card for <output id="holdSecondsValue" for="holdSecondsInput">3s</output></label>
+          <input id="holdSecondsInput" type="range" min="0" max="10" step="1" value="3" />
+        </div>
+      </section>
+
+      <section id="boardWaiting" class="boardPanel" aria-labelledby="boardWaitingTitle">
+        <h2 id="boardWaitingTitle" class="boardTitle">Waiting to be sent</h2>
+        <p id="boardWaitingEmpty" class="boardEmpty">Nothing is waiting.</p>
+        <ul id="boardWaitingList" class="boardWaitingList"></ul>
+        <button id="boardDiscardWaiting" type="button" class="boardDiscard" disabled>Discard all waiting</button>
+      </section>
+    </div>
 
     <aside id="panel" class="panel operatorRail controlPanel" aria-label="Helper controls">
       <div
@@ -170,7 +221,17 @@
                   <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-fullscreen"></use></svg>
                   <span class="buttonLabel">Full</span>
                 </button>
+                <button id="openOutput" type="button" class="railButton" aria-label="Open TV window" title="Open TV window (O)" aria-keyshortcuts="o">
+                  <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-tv"></use></svg>
+                  <span class="buttonLabel">Open TV window</span>
+                </button>
               </div>
+              <button id="boardToggle" type="button" class="railButton boardToggle" aria-pressed="false" title="Controller board: show the operator layout when the TV is in its own window">
+                <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-panel-right"></use></svg>
+                <span class="buttonLabel">Controller board</span>
+              </button>
+              <p id="outputStatus" class="outputStatus" data-connected="false">TV window: not connected</p>
+              <p id="otherControllerNotice" class="outputStatus otherControllerNotice" role="status" hidden></p>
             </section>
 
             <section class="railSection railTranscriptSection" id="railTranscriptSection">
@@ -571,6 +632,10 @@
       <path d="m21 3-7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="m3 21 7-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M9 21H3v-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-tv" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M8 20h8M12 16v4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
     <symbol id="icon-gear" viewBox="0 0 24 24">
       <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>

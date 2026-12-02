@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+function read(path) {
+  return readFile(new URL(path, import.meta.url), 'utf8');
+}
+
+test('the output page has the display, viewport, stack and countdown', async () => {
+  const html = await read('../../public/output.html');
+
+  assert.match(html, /<main\b[^>]*id="display"/);
+  assert.match(html, /id="transcriptViewport"/);
+  assert.match(html, /id="transcriptStack"/);
+  assert.match(html, /id="displayCountdown"/);
+  assert.match(html, /id="displayCountdownFill"/);
+});
+
+test('the output page has no rail, no settings and no controls', async () => {
+  const html = await read('../../public/output.html');
+
+  assert.doesNotMatch(html, /id="panel"|<aside\b/);
+  assert.doesNotMatch(html, /settings|manualBar|<button\b|<input\b|<select\b|<textarea\b/i);
+});
+
+test('the only script on the output page is the module, with no inline code', async () => {
+  const html = await read('../../public/output.html');
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
+
+  assert.equal(scripts.length, 1);
+  assert.match(scripts[0][1], /type="module"/);
+  assert.match(scripts[0][1], /src="output\/output\.js"/);
+  assert.equal(scripts[0][2].trim(), '');
+});
+
+test('the output page never calls an API', async () => {
+  const js = await read('../../public/output/output.js');
+
+  assert.doesNotMatch(js, /\bfetch\s*\(|XMLHttpRequest|\/api\//);
+});
+
+test('the output stylesheet uses no chrome tokens', async () => {
+  const css = await read('../../public/styles/output.css');
+
+  assert.doesNotMatch(css, /--chrome-/);
+});

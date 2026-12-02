@@ -201,3 +201,59 @@ export function trimBucket(chunks = [], { maxChars = BUCKET_MAX_CHARS } = {}) {
   }
   return start ? list.slice(start) : list;
 }
+
+// Operator edits to the waiting bucket. Pure and array-in, array-out; none of them touches
+// partitionBucket, takeOldestModeRun or removeConsumed. A chunk handed to the summarizer is locked
+// with the same `at` + text-prefix rule removeConsumed uses, because rewriting or deleting it would
+// make that match fail and the text would be sent again next tick (INV-11). Each helper returns the
+// SAME array when it changed nothing, so a caller can detect a refused edit by identity.
+export function isChunkInFlight(chunk, inFlight = []) {
+  return (Array.isArray(inFlight) ? inFlight : []).some(
+    (item) => item.at === chunk.at && chunk.text.startsWith(item.text)
+  );
+}
+
+// By capture time, not text: the sentence-end timer appends a period to the newest chunk, so a
+// chunk can grow while the operator is typing. It never shrinks, so a live text that no longer starts
+// with the remembered one means part of it was already sent and the match is refused. Two chunks can
+// share `at` (#157); then exact text wins, then the one nearest the remembered position `index`.
+function findChunkIndex(chunks, target) {
+  const matches = [];
+  chunks.forEach((chunk, position) => {
+    if (chunk.at === target?.at && chunk.text.startsWith(target?.text ?? '')) matches.push(position);
+  });
+  if (matches.length <= 1) return matches.length ? matches[0] : -1;
+  const exact = matches.find((position) => chunks[position].text === target.text);
+  if (exact !== undefined) return exact;
+  if (!Number.isInteger(target.index)) return matches[0];
+  return matches.reduce((best, position) => (
+    Math.abs(position - target.index) < Math.abs(best - target.index) ? position : best
+  ));
+}
+
+export function removeChunk(chunks = [], target, inFlight = []) {
+  const list = Array.isArray(chunks) ? chunks : [];
+  const index = findChunkIndex(list, target);
+  if (index === -1 || isChunkInFlight(list[index], inFlight)) return list;
+  return list.filter((_chunk, position) => position !== index);
+}
+
+export function editChunk(chunks = [], target, text, inFlight = []) {
+  const list = Array.isArray(chunks) ? chunks : [];
+  const clean = normalizeText(text);
+  const index = findChunkIndex(list, target);
+  // An empty edit is a removal; the operator has a Remove button for that and it is recorded as one.
+  if (!clean || index === -1 || isChunkInFlight(list[index], inFlight)) return list;
+  // Keeps a period the silence timer added while the operator was typing.
+  const suffix = list[index].text.slice(target.text.length);
+  const next = suffix && !TERMINAL_END.test(clean) ? normalizeText(`${clean}${suffix}`) : clean;
+  if (next === list[index].text) return list;
+  return list.map((chunk, position) => (position === index ? { ...chunk, text: next } : chunk));
+}
+
+export function discardWaiting(chunks = [], inFlight = []) {
+  const list = Array.isArray(chunks) ? chunks : [];
+  const kept = list.filter((chunk) => isChunkInFlight(chunk, inFlight));
+  const discarded = list.filter((chunk) => !isChunkInFlight(chunk, inFlight));
+  return { chunks: discarded.length ? kept : list, discarded };
+}

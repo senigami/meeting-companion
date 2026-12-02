@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  bindControllerBoard,
+  clampHoldSeconds,
+  describeHoldCountdown,
+  describeNextSend,
+  isBoardActive,
+  nextBoardPreference
+} from '../../../public/controller/controller-board.js';
+
+test('the board follows the TV window unless the operator forced it', () => {
+  assert.equal(isBoardActive(null, true), true);
+  assert.equal(isBoardActive(null, false), false);
+  assert.equal(isBoardActive('on', false), true);
+  assert.equal(isBoardActive('off', true), false);
+});
+
+test('toggling stores a manual choice, and choosing what auto would pick returns to auto', () => {
+  assert.equal(nextBoardPreference(false, false), 'on');
+  assert.equal(nextBoardPreference(true, true), 'off');
+  assert.equal(nextBoardPreference(true, false), null);
+  assert.equal(nextBoardPreference(false, true), null);
+});
+
+test('hold seconds clamp to 0..10 and fall back to the default on junk', () => {
+  assert.equal(clampHoldSeconds('7'), 7);
+  assert.equal(clampHoldSeconds(-4), 0);
+  assert.equal(clampHoldSeconds(99), 10);
+  assert.equal(clampHoldSeconds('abc'), 3);
+});
+
+test('next-send text says seconds, paused, or why there is no countdown', () => {
+  const state = { paused: false, wallCountdown: { state: 'running', durationSeconds: 10, startedAt: 0 } };
+  assert.equal(describeNextSend(state, 3500), 'Next send in 7s');
+  assert.equal(describeNextSend(state, 10000), 'Sending now');
+  assert.equal(describeNextSend({ ...state, paused: true }, 3500), 'Paused');
+  assert.equal(describeNextSend({ paused: false, wallCountdown: { state: 'overrun' } }, 0), 'Waiting for the last send');
+  assert.equal(describeNextSend({ paused: false }, 0), 'Not running');
+});
+
+test('hold countdown text covers counting, editing, and Hold TV', () => {
+  assert.equal(describeHoldCountdown({ remainingMs: 2100, editing: false, held: false }), 'goes out in 3s');
+  assert.match(describeHoldCountdown({ remainingMs: null, editing: true, held: false }), /Editing/);
+  assert.match(describeHoldCountdown({ remainingMs: null, editing: false, held: true }), /Hold|Holding/);
+});
+
+// A fake page: just enough DOM for the board's own wiring.
+function fakeElement(extra = {}) {
+  const classes = new Set();
+  return {
+    hidden: false,
+    disabled: false,
+    textContent: '',
+    value: '',
+    dataset: {},
+    attributes: {},
+    children: [],
+    classList: {
+      toggle(name, force) { if (force) classes.add(name); else classes.delete(name); },
+      contains: (name) => classes.has(name)
+    },
+    addEventListener() {},
+    setAttribute(name, value) { this.attributes[name] = value; },
+    replaceChildren(...nodes) { this.children = nodes; },
+    appendChild(node) { this.children.push(node); },
+    ...extra
+  };
+}
+
+function boardPage(preference = null) {
+  const ids = [
+    'root', 'boardToggle', 'boardStatusSlot', 'boardTvStatus', 'boardNextSend', 'boardSendNow', 'holdTv',
+    'boardNextEmpty', 'boardNextCard', 'boardNextText', 'boardNextEdit', 'boardNextCountdown', 'boardNextQueue',
+    'boardNextSendButton', 'boardNextEditButton', 'boardNextRejectButton', 'holdSecondsInput', 'holdSecondsValue',
+    'boardWaitingList', 'boardWaitingEmpty', 'boardDiscardWaiting', 'railStatus'
+  ];
+  const elements = Object.fromEntries(ids.map((id) => [id, fakeElement()]));
+  const stored = preference ? { controllerBoard: preference } : {};
+  const calls = [];
+  const runtime = {
+    holdState: () => ({ cards: [], remainingMs: null, editing: false, held: false, holdMs: 0 }),
+    setHoldSeconds: (seconds) => calls.push(['seconds', seconds]),
+    setHoldTv: (on) => calls.push(['holdTv', on]),
+    isTypingTarget: () => false
+  };
+  const ctx = { state: { transcriptChunks: [], inFlightChunks: [], transcriptPreview: '', paused: false } };
+  const board = bindControllerBoard(ctx, runtime, {
+    documentImpl: { getElementById: (id) => elements[id] || null, addEventListener() {} },
+    storage: {
+      getItem: (key) => stored[key] ?? null,
+      setItem: (key, value) => { stored[key] = value; },
+      removeItem: (key) => { delete stored[key]; }
+    },
+    setIntervalFn: () => 0
+  });
+  return { board, elements, stored, calls, ctx };
+}
+
+test('the board class follows the TV connection, and Hold goes back to off with it', () => {
+  const { board, elements, calls } = boardPage();
+  assert.equal(elements.root.classList.contains('is-board'), false);
+  board.setTvConnected(true);
+  assert.equal(elements.root.classList.contains('is-board'), true);
+  assert.deepEqual(calls.at(-1), ['seconds', 3], 'board mode defaults to a three second hold');
+  board.setTvConnected(false);
+  assert.equal(elements.root.classList.contains('is-board'), false);
+  assert.deepEqual(calls.at(-1), ['seconds', 0], 'board off means no hold at all');
+});
+
+test('a stored manual choice forces the board on with no TV window, and survives it disconnecting', () => {
+  const { board, elements } = boardPage('on');
+  assert.equal(elements.root.classList.contains('is-board'), true);
+  board.setTvConnected(true);
+  board.setTvConnected(false);
+  assert.equal(elements.root.classList.contains('is-board'), true);
+});
+
+test('a page without the board markup gets an inert board', () => {
+  const board = bindControllerBoard({ state: {} }, {}, { documentImpl: { getElementById: () => null } });
+  assert.equal(board.isActive(), false);
+  board.setTvConnected(true);
+  assert.equal(board.isActive(), false);
+});

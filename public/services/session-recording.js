@@ -269,6 +269,67 @@ export function buildCardRestoreRecord({ at = Date.now(), cardIds = [] }) {
   };
 }
 
+// Hold-and-review: a held AI card the operator threw away before the reader saw it. The `card`
+// record is only written at delivery, so without this a rejected card would leave no trace anywhere.
+export function buildCardRejectRecord({ at = Date.now(), text = '', via = '' }) {
+  return {
+    t: 'card-reject',
+    at: new Date(at).toISOString(),
+    text,
+    via: via || ''
+  };
+}
+
+// The operator took the most recent reject back, so the card is held again.
+export function buildCardRejectUndoRecord({ at = Date.now(), text = '' }) {
+  return {
+    t: 'card-reject-undo',
+    at: new Date(at).toISOString(),
+    text
+  };
+}
+
+// Whether a TV window was attached decides what a `card` record means: on a screen, or only in state.
+export function buildOutputConnectionRecord({ at = Date.now(), connected = false }) {
+  return {
+    t: connected ? 'output-connect' : 'output-disconnect',
+    at: new Date(at).toISOString()
+  };
+}
+
+// Same before/after shape as card-edit, but the card was still held, so no card id exists yet.
+export function buildCardHoldEditRecord({ at = Date.now(), before = '', after = '' }) {
+  return {
+    t: 'card-hold-edit',
+    at: new Date(at).toISOString(),
+    before,
+    after
+  };
+}
+
+// Operator edits to the waiting bucket are a third way text leaves it (besides a successful summary
+// and trimBucket overflow). `id` is the chunk's own capture time, the same id its `chunk` record
+// carries, so a recording can still be reconciled with what was actually sent.
+export function buildChunkRemoveRecord({ at = Date.now(), chunkAt, text = '', via = '' }) {
+  return {
+    t: 'chunk-remove',
+    at: new Date(at).toISOString(),
+    id: chunkAt === undefined ? null : String(chunkAt),
+    text,
+    via: via || ''
+  };
+}
+
+export function buildChunkEditRecord({ at = Date.now(), chunkAt, before = '', after = '' }) {
+  return {
+    t: 'chunk-edit',
+    at: new Date(at).toISOString(),
+    id: chunkAt === undefined ? null : String(chunkAt),
+    before,
+    after
+  };
+}
+
 // The replay itself, as code rather than as the prose above it.
 //
 // This lived in the test file for three review rounds and was wrong in three different ways, each

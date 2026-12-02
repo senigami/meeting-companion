@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Meeting Companion TV | Church Helper</title>
+  <link rel="stylesheet" href="styles/output.css" />
+</head>
+<body>
+  <div id="root" class="outputShell">
+    <main id="display" class="display-panel displayPanel" aria-label="Large print meeting summary">
+      <div
+        id="transcriptViewport"
+        class="transcript-viewport"
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions text"
+        aria-atomic="false"
+      >
+        <div id="transcriptStack" class="transcript-stack"></div>
+      </div>
+      <div id="displayCountdown" class="displayCountdown" data-state="idle" aria-hidden="true">
+        <div id="displayCountdownFill" class="displayCountdownFill"></div>
+      </div>
+    </main>
+    <div id="silentDot" class="silentDot" hidden aria-hidden="true"></div>
+  </div>
+  <script type="module" src="output/output.js"></script>
+</body>
+</html>

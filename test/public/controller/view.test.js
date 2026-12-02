@@ -421,6 +421,28 @@ test('renderDisplay preserves user scroll position when the reader is not at the
   assert.equal(transcriptViewport.scrollTop, 240);
 });
 
+test('renderDisplay calls onWallChange when present and does not throw when absent', () => {
+  const build = (extra = {}) => ({
+    state: {
+      transcriptItems: [{ id: 'one', mode: 'speaker', text: 'First thought.', createdAt: 1, source: 'ai' }],
+      stickToBottom: false,
+      prefersReducedMotion: false
+    },
+    dom: {
+      transcriptViewport: createNode('div'),
+      transcriptStack: createNode('div')
+    },
+    ...extra
+  });
+
+  const seen = [];
+  const withHook = build({ onWallChange: (ctx) => seen.push(ctx) });
+  renderDisplay(withHook);
+  assert.deepEqual(seen, [withHook]);
+
+  assert.doesNotThrow(() => renderDisplay(build()));
+});
+
 test('renderDisplay shows manual transcript cards with a human icon instead of the active mode icon', () => {
   const transcriptViewport = createNode('div');
   const transcriptStack = createNode('div');

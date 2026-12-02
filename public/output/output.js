@@ -1,0 +1,98 @@
+import { applyViewerSettings, bindTranscriptViewport, renderDisplay, repinWallToBottom } from '../controller/view.js';
+import { createWallSubscriber, didViewerSettingsChange } from '../services/wall-channel.js';
+
+// Only what renderDisplay and applyViewerSettings read. No rail DOM, no network: this window must
+// never call an API.
+const ctx = {
+  state: {
+    transcriptItems: [],
+    transcriptRenderedIds: [],
+    mode: 'speaker',
+    stickToBottom: true,
+    transcriptScrollFrame: null,
+    viewPanelOpen: false,
+    prefersReducedMotion: Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches),
+    fontSize: 84,
+    displayMargin: 4.5,
+    fontFamily: 'atkinson-hyperlegible-next',
+    fontWeight: 600,
+    showDisplayCountdown: true
+  },
+  dom: {
+    display: document.getElementById('display'),
+    transcriptViewport: document.getElementById('transcriptViewport'),
+    transcriptStack: document.getElementById('transcriptStack'),
+    displayCountdown: document.getElementById('displayCountdown'),
+    displayCountdownFill: document.getElementById('displayCountdownFill')
+  }
+};
+const silentDot = document.getElementById('silentDot');
+let appliedCountdownKey = '';
+let appliedSettings = null;
+
+// renderDisplay skips ids it already drew, so an edit has to be written into the existing card.
+function patchEditedText(items) {
+  const itemsById = new Map(items.map((item) => [item.id, item]));
+  for (const card of ctx.dom.transcriptStack.querySelectorAll('[data-item-id]')) {
+    const item = itemsById.get(card.dataset.itemId);
+    if (!item) continue;
+    const target = card.querySelector(item.isHeader ? '.transcript-meta-value' : '.transcript-text');
+    if (target && target.textContent !== item.text) target.textContent = item.text;
+  }
+}
+
+function applyCountdown(countdown, now = Date.now()) {
+  const track = ctx.dom.displayCountdown;
+  const fill = ctx.dom.displayCountdownFill;
+  // Heartbeats repeat the same countdown; re-applying would restart the sweep.
+  const key = `${countdown.state}|${countdown.startedAt}|${countdown.durationSeconds}`;
+  if (key === appliedCountdownKey) return;
+  appliedCountdownKey = key;
+  track.dataset.state = countdown.state;
+  fill.style.transitionDuration = '0s';
+  fill.style.width = '100%';
+  if (countdown.state !== 'running') return;
+  const remaining = Math.max(0, countdown.durationSeconds - (now - countdown.startedAt) / 1000);
+  void fill.offsetWidth;
+  fill.style.transitionDuration = `${remaining}s`;
+  fill.style.width = '0%';
+}
+
+function applySnapshot(snapshot) {
+  const settingsChanged = didViewerSettingsChange(appliedSettings, snapshot.viewerSettings);
+  appliedSettings = { ...snapshot.viewerSettings };
+  Object.assign(ctx.state, snapshot.viewerSettings);
+  ctx.state.mode = snapshot.mode;
+  ctx.state.transcriptItems = snapshot.items.map((item) => ({ ...item }));
+  applyViewerSettings(ctx);
+  ctx.dom.displayCountdown.hidden = !ctx.state.showDisplayCountdown;
+  renderDisplay(ctx);
+  // The shared renderer always adds a delete button to a card; nothing here can be deleted.
+  for (const button of ctx.dom.transcriptStack.querySelectorAll('.transcript-delete')) button.remove();
+  patchEditedText(snapshot.items);
+  if (settingsChanged) repinWallToBottom(ctx);
+  applyCountdown(snapshot.countdown);
+  silentDot.hidden = true;
+}
+
+bindTranscriptViewport(ctx);
+createWallSubscriber({
+  onSnapshot: applySnapshot,
+  onSilent: () => {
+    silentDot.hidden = false;
+  }
+});
+
+// Fullscreen needs a gesture in this window, so the controller cannot do it for us.
+function toggleFullscreen() {
+  if (document.fullscreenElement) {
+    document.exitFullscreen?.();
+    return;
+  }
+  document.documentElement.requestFullscreen?.()?.catch(() => {});
+}
+document.addEventListener('keydown', (event) => {
+  if (event.key.toLowerCase() !== 'f' || event.ctrlKey || event.metaKey || event.altKey) return;
+  toggleFullscreen();
+});
+document.addEventListener('dblclick', toggleFullscreen);

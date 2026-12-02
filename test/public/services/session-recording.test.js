@@ -8,7 +8,11 @@ import {
   buildHeaderRecord,
   buildCorrectionRecord,
   buildSpeakerBreakRecord,
-  buildManualLineRecord
+  buildManualLineRecord,
+  buildCardRejectRecord,
+  buildCardHoldEditRecord,
+  buildChunkRemoveRecord,
+  buildChunkEditRecord
 } from '../../../public/services/session-recording.js';
 
 test('session id is derived from a timestamp and contains only filesystem/URL-safe characters', () => {
@@ -203,4 +207,28 @@ test('a manual record with no speaker stores null, never an empty string or a pl
 test('a header send is marked as one, so a replay can tell a program header from a typed line', () => {
   const record = buildManualLineRecord({ at: 0, mode: 'speaker', text: 'Opening Hymn', isHeader: true });
   assert.equal(record.isHeader, true);
+});
+
+test('hold-and-review records carry what a reconciliation needs and nothing else', () => {
+  const at = Date.UTC(2026, 11, 1, 9, 0, 0);
+  assert.deepEqual(buildCardRejectRecord({ at, text: 'Bad card.' }), {
+    t: 'card-reject', at: '2026-12-01T09:00:00.000Z', text: 'Bad card.', via: ''
+  });
+  assert.equal(buildCardRejectRecord({ at, text: 'x', via: 'discard-held' }).via, 'discard-held');
+  assert.deepEqual(buildCardHoldEditRecord({ at, before: 'Old.', after: 'New.' }), {
+    t: 'card-hold-edit', at: '2026-12-01T09:00:00.000Z', before: 'Old.', after: 'New.'
+  });
+});
+
+test('chunk-remove and chunk-edit tie back to the chunk record by its capture-time id', () => {
+  const at = Date.UTC(2026, 11, 1, 9, 0, 0);
+  const chunk = buildChunkRecord({ at: 1234, mode: 'speaker', text: 'Spoken.' });
+  const removed = buildChunkRemoveRecord({ at, chunkAt: 1234, text: 'Spoken.', via: 'discard-all' });
+  const edited = buildChunkEditRecord({ at, chunkAt: 1234, before: 'Spoken.', after: 'Spoken, fixed.' });
+  assert.equal(removed.t, 'chunk-remove');
+  assert.equal(removed.via, 'discard-all');
+  assert.equal(removed.id, chunk.id);
+  assert.equal(edited.t, 'chunk-edit');
+  assert.equal(edited.id, chunk.id);
+  assert.equal(edited.after, 'Spoken, fixed.');
 });

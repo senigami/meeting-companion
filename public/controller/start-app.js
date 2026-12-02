@@ -26,8 +26,12 @@ import {
   loadRailCollapsed
 } from './rail-collapse.js';
 import { bindQuickPanelSheet, loadQuickPanelSnap } from './quick-panel-sheet.js';
+import { createWallPublisher } from '../services/wall-channel.js';
+import { bindControllerBoard } from './controller-board.js';
+import { createUnloadGuard } from './unload-guard.js';
 import { applyPersistedTranscriptHeight, bindTranscriptResize } from './transcript-resize.js';
 import {
+  flashRailNote,
   renderDisplay,
   bindTranscriptViewport,
   setSettingsOpen,
@@ -167,8 +171,8 @@ export function startApp() {
       panelOpen: false,
       pendingProviderSelection: null,
       registrationProvider: 'openai',
-      transcriptionSource: localStorage.getItem(STORAGE.transcriptionSource) || 'browser',
-      summarizationSource: localStorage.getItem(STORAGE.summarizationSource) || 'openai',
+      transcriptionSource: restorableSource(STORAGE.transcriptionSource, ['demo', 'replay'], 'browser'),
+      summarizationSource: restorableSource(STORAGE.summarizationSource, ['demo'], 'openai'),
       summarizationSourceChosen: localStorage.getItem(STORAGE.summarizationSourceChosen) === 'true',
       openAiReady: false,
       anthropicReady: false,
@@ -311,6 +315,8 @@ export function startApp() {
       startListening: $('startListening'),
       stopListening: $('stopListening'),
       fullscreen: $('fullscreen'),
+      openOutput: $('openOutput'),
+      outputStatus: $('outputStatus'),
       audioDeviceSelect: $('audioDeviceSelect'),
       audioConditioningEnabledInput: $('audioConditioningEnabledInput'),
       audioProcessingPresetSelect: $('audioProcessingPresetSelect'),
@@ -338,6 +344,28 @@ export function startApp() {
   applyPersistedTranscriptHeight(ctx);
 
   const runtime = createRuntime(ctx);
+
+  // One-way: the output window only reads this page's state through whitelisted snapshots. Every
+  // path that changes the wall already calls ctx.onWallChange (renderDisplay and the runtime).
+  const board = bindControllerBoard(ctx, runtime);
+  const unloadGuard = createUnloadGuard({
+    shouldGuard: () => ctx.state.tvConnected && ctx.state.transcriptItems.length > 0
+  });
+  const wallPublisher = createWallPublisher(ctx, {
+    onConnectionChange: (connected) => {
+      renderOutputStatus(ctx, connected);
+      runtime.noteTvConnection(connected);
+      board.setTvConnected(connected);
+      unloadGuard.sync();
+    },
+    onOtherControllerChange: (open) => renderOtherController(open)
+  });
+  ctx.onWallChange = () => {
+    wallPublisher.publish();
+    unloadGuard.sync();
+  };
+  // Frees the TV's latch at once, so a reloaded page is followed without waiting out the silence.
+  globalThis.addEventListener?.('pagehide', () => wallPublisher.bye());
 
   function bindEvents() {
     bindTranscriptViewport(ctx);
@@ -395,6 +423,11 @@ export function startApp() {
   ticker.unref?.();
   setViewPanelOpen(ctx, false);
   setQuickPanelOpen(ctx, false);
+  if (droppedSources.length) {
+    const names = [...new Set(droppedSources)].map((id) => id[0].toUpperCase() + id.slice(1));
+    droppedSources.length = 0;
+    flashRailNote(ctx, `${names.join(' and ')} ${names.length > 1 ? 'were' : 'was'} not restored. Pick ${names.length > 1 ? 'them' : 'it'} again to rehearse.`);
+  }
 }
 
 function bindManualEntry(ctx, runtime) {
@@ -405,11 +438,16 @@ function bindManualEntry(ctx, runtime) {
     // attached itself to an unrelated manual line pushed through this one.
     if (!runtime.addLine(ctx.dom.manualInput.value, { speaker: '' })) return;
     ctx.dom.manualInput.value = '';
-    ctx.dom.manualInput.focus();
+    // Leaves the field so U, P and the number keys work straight after a line is shown.
+    ctx.dom.manualInput.blur?.();
   };
 
   $('addManual').addEventListener('click', submitManualLine);
   ctx.dom.manualInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      ctx.dom.manualInput.blur?.();
+      return;
+    }
     if (e.key !== 'Enter') return;
     e.preventDefault();
     submitManualLine();
@@ -594,6 +632,7 @@ function bindControlButtons(ctx, runtime) {
   });
   document.addEventListener?.('fullscreenchange', syncFullscreenButton);
   syncFullscreenButton();
+  ctx.dom.openOutput?.addEventListener('click', openOutputWindow);
   ctx.dom.viewButton.addEventListener('click', () => setViewPanelOpen(ctx, !ctx.state.viewPanelOpen, { focusReturn: false }));
   ctx.dom.closeViewPanel.addEventListener('click', () => setViewPanelOpen(ctx, false, { focusReturn: true }));
   ctx.dom.quickPanelToggle?.addEventListener('click', () => setQuickPanelOpen(ctx, !ctx.state.quickPanelOpen, { focusReturn: false }));
@@ -920,6 +959,12 @@ function bindKeyboardShortcuts(ctx, runtime) {
       return;
     }
 
+    if (key === 'o' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      openOutputWindow();
+      return;
+    }
+
     if (key === 'p' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       ctx.dom.pauseAi.click();
@@ -940,6 +985,42 @@ function bindKeyboardShortcuts(ctx, runtime) {
   });
 }
 
+// Relative URL so the popup is same-origin with this page by construction; BroadcastChannel never
+// connects across localhost vs 127.0.0.1.
+function openOutputWindow() {
+  window.open('output.html', 'meeting-companion-output', 'popup');
+}
+
+const OTHER_CONTROLLER_NOTE = 'Another controller window is open. Close it: the TV follows only one.';
+
+function renderOtherController(open) {
+  for (const id of ['otherControllerNotice', 'boardOtherController']) {
+    const node = $(id);
+    if (!node) continue;
+    node.textContent = open ? OTHER_CONTROLLER_NOTE : '';
+    node.hidden = !open;
+  }
+}
+
+function renderOutputStatus(ctx, connected) {
+  const line = ctx.dom.outputStatus;
+  if (!line) return;
+  line.textContent = connected ? 'TV window: connected' : 'TV window: not connected';
+  line.dataset.connected = String(connected);
+}
+
 function $(id) {
   return document.getElementById(id);
+}
+
+// Demo and Replay are rehearsal sources: restoring one from a past session would put scripted or
+// recorded text on the wall in a live meeting with nothing on the rail saying so. The stale value is
+// dropped so the notice shows once.
+export const droppedSources = [];
+export function restorableSource(key, rehearsal, fallback) {
+  const stored = localStorage.getItem(key);
+  if (!rehearsal.includes(stored)) return stored || fallback;
+  droppedSources.push(stored);
+  localStorage.removeItem?.(key);
+  return fallback;
 }

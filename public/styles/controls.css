@@ -317,6 +317,16 @@ html.is-resizing-rail .railResizeHandle::before {
   padding: 0;
 }
 
+.outputStatus {
+  margin: 0.4rem 0 0;
+  font-size: 12px;
+  color: var(--chrome-text-secondary);
+}
+
+.outputStatus[data-connected="true"] {
+  color: var(--chrome-text);
+}
+
 .railNote.is-problem {
   /* chrome literal: matches --clear-danger, same red as .railStatusDot.is-level-problem. Verified
      4.89:1 against --chrome-bg (#1e1e1e) live in-browser -- passes WCAG AA (4.5:1) for this 12px text. */

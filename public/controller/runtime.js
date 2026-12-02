@@ -1,5 +1,7 @@
 import { appendUniqueChunk, normalizeText } from '../services/text.js';
 import { createCardReleaseQueue } from '../services/card-release-queue.js';
+import { REJECT_UNDO_MS, createCardHold } from '../services/card-hold.js';
+import { sanitizeEditedText } from '../services/sanitize-edited-text.js';
 import { chooseSummaryLevel } from '../services/summary-level.js';
 import { RUNAWAY_LINE_GUARD, cleanModelLine, hasSubstantiveContent, isFillerLine, shouldAcceptModelLine } from '../services/summary-prompt.js';
 import {
@@ -45,6 +47,7 @@ import { createMicProbe, CLIPPING_SUSTAINED_MS, QUIET_SUSTAINED_MS } from '../se
 import {
   flashRailNote,
   renderDisplay,
+  renderReadyCheck,
   setSettingsOpen,
   updateClearButton,
   updateModeButtons,
@@ -64,9 +67,12 @@ import {
   BUCKET_SETTLE_MS,
   TERMINAL_END,
   bucketText,
+  discardWaiting as discardWaitingChunks,
+  editChunk,
   hasNonLatinLetter,
   isPassthroughEligible,
   partitionBucket,
+  removeChunk,
   removeConsumed,
   takeOldestModeRun,
   trimBucket
@@ -85,7 +91,13 @@ import {
   buildCardRecord,
   buildCardEditRecord,
   buildCardRemoveRecord,
-  buildCardRestoreRecord
+  buildCardRestoreRecord,
+  buildCardRejectRecord,
+  buildCardRejectUndoRecord,
+  buildCardHoldEditRecord,
+  buildOutputConnectionRecord,
+  buildChunkRemoveRecord,
+  buildChunkEditRecord
 } from '../services/session-recording.js';
 import { computeSummaryPromptHash } from '../services/summary-prompt-minimal.js';
 import { normalizeReplaySpeed } from '../services/transcription/replay.js';
@@ -357,7 +369,7 @@ export function createRuntime(ctx, deps = {}) {
   // instant) and for a live AI line whose caller passes the mode/speaker actually captured on the
   // chunk explicitly (see runSummarizeCurrentText's sendSpeaker), the same precedent `mode` already
   // follows for a backlogged card.
-  function addLine(line, { source = 'manual', mode = ctx.state.mode, speaker = ctx.state.speakerName, paced = false, isHeader = false } = {}) {
+  function addLine(line, { source = 'manual', mode = ctx.state.mode, speaker = ctx.state.speakerName, paced = false, isHeader = false, historyTurn = null } = {}) {
     // Normalized PER LINE, not across the whole string. normalizeText collapses /\s+/ to a single
     // space, which includes the newlines the server uses to separate cards -- so running it over
     // the whole reply flattened a multi-card result into one card before createTranscriptItems
@@ -388,14 +400,181 @@ export function createRuntime(ctx, deps = {}) {
     if (source === 'manual') {
       queueRecord(() => buildManualLineRecord({ at: nowFn(), mode, text: clean, speaker, isHeader }));
     }
-    // Queued even for a single card when cards are already waiting, or a later result would
-    // overtake an earlier one and the testimony would come out of order.
-    if (paced && (nextItems.length > 1 || cardReleaseQueue.pendingCount() > 0)) {
-      cardReleaseQueue.enqueue(nextItems);
+    // Before both the queue and the commitItems bypass below, so every AI card passes the gate.
+    // Manual lines and headers never wait (INV-2).
+    if (source === 'ai' && !isHeader && cardHold.isActive()) {
+      cardHold.hold({ items: nextItems, paced, mode, speaker, historyTurn });
       return true;
     }
-    commitItems(nextItems);
+    // A header marks a change of speaker or part of the meeting, so the cards held before it must
+    // reach the reader first, all at once, and the header lands right after them.
+    if (isHeader) flushHeld();
+    deliver(nextItems, paced);
     return true;
+  }
+
+  // Queued even for a single card when cards are already waiting, or a later result would
+  // overtake an earlier one and the testimony would come out of order.
+  // `flush` is several held cards let go at once (the hold time went to zero): they take the same
+  // paced route as a backlog flush rather than landing in one frame.
+  function deliver(nextItems, paced, flush = false) {
+    if (paced && (flush || nextItems.length > 1 || cardReleaseQueue.pendingCount() > 0)) {
+      cardReleaseQueue.enqueue(nextItems);
+      return;
+    }
+    commitItems(nextItems);
+  }
+
+  const cardHold = createCardHold({
+    onRelease: (entry, { flush }) => (flush === false ? commitItems(entry.items) : deliver(entry.items, entry.paced, flush)),
+    onChange: () => ctx.onBoardChange?.(),
+    setTimeoutFn,
+    clearTimeoutFn,
+    nowFn
+  });
+
+  const heldText = (entry) => entry.items.map((item) => item.text).join('\n');
+
+  // A rejected card must also leave summaryHistory, which feeds the next prompt as "shown".
+  function dropHistoryTurn(entry) {
+    if (!entry.historyTurn) return;
+    ctx.state.summaryHistory = ctx.state.summaryHistory.filter((turn) => turn !== entry.historyTurn);
+  }
+
+  // The most recent reject only, for a few seconds: one stray key must not lose speech for good.
+  let lastReject = null;
+  let rejectTimer = null;
+
+  function forgetLastReject() {
+    clearTimeoutFn(rejectTimer);
+    rejectTimer = null;
+    if (!lastReject) return;
+    lastReject = null;
+    ctx.onBoardChange?.();
+  }
+
+  function rejectHeld() {
+    const entry = cardHold.rejectHead();
+    if (!entry) return false;
+    const text = heldText(entry);
+    queueRecord(() => buildCardRejectRecord({ at: nowFn(), text, via: 'reject' }));
+    const historyIndex = entry.historyTurn ? ctx.state.summaryHistory.indexOf(entry.historyTurn) : -1;
+    dropHistoryTurn(entry);
+    clearTimeoutFn(rejectTimer);
+    lastReject = { entry, text, historyIndex };
+    rejectTimer = setTimeoutFn(forgetLastReject, REJECT_UNDO_MS);
+    ctx.onBoardChange?.();
+    return true;
+  }
+
+  function undoReject() {
+    if (!lastReject) return false;
+    const { entry, text, historyIndex } = lastReject;
+    clearTimeoutFn(rejectTimer);
+    rejectTimer = null;
+    lastReject = null;
+    const turn = entry.historyTurn;
+    if (turn && historyIndex >= 0 && !ctx.state.summaryHistory.includes(turn)) {
+      const history = [...ctx.state.summaryHistory];
+      history.splice(Math.min(historyIndex, history.length), 0, turn);
+      ctx.state.summaryHistory = history;
+    }
+    cardHold.restoreHead(entry);
+    queueRecord(() => buildCardRejectUndoRecord({ at: nowFn(), text }));
+    return true;
+  }
+
+  // Hold TV has no cap of its own, so the operator can throw the whole backlog away in one go.
+  function discardHeld() {
+    const entries = cardHold.entries();
+    if (!entries.length) return 0;
+    for (const entry of entries) {
+      queueRecord(() => buildCardRejectRecord({ at: nowFn(), text: heldText(entry), via: 'discard-held' }));
+      dropHistoryTurn(entry);
+    }
+    cardHold.clear();
+    return entries.length;
+  }
+
+  // Everything held lands at once, in order, with no pacing: whatever triggers this (a header, a
+  // speaker or mode change, Stop, Send now) must take effect immediately (INV-2). Cards still
+  // waiting in the release queue go first so order is kept.
+  function flushHeld() {
+    if (!cardHold.count()) return;
+    const queued = cardReleaseQueue.pendingItems();
+    cardReleaseQueue.clear();
+    if (queued.length) commitItems(queued);
+    cardHold.flushAll();
+  }
+
+  function sendHeldNow() {
+    return cardHold.releaseHead() !== null;
+  }
+
+  // Edit-then-send: the edited text is what lands, and what the next prompt is told was shown.
+  // Unchanged text is a plain send of exactly the cards that were held. A changed entry is delivered
+  // as ONE card even if it held several: re-splitting hand-edited text would guess at the operator's
+  // intent, the same reason updateItemText never re-segments.
+  function commitHeldEdit(rawText) {
+    const entry = cardHold.entries()[0];
+    if (!entry) return false;
+    const lines = String(rawText || '').split(/\r?\n/).map(sanitizeEditedText).filter(Boolean);
+    if (!lines.length) return false;
+    const before = heldText(entry);
+    if (lines.join('\n') !== before) {
+      const after = lines.join(' ');
+      const items = createTranscriptItems({ text: after, mode: entry.mode, source: 'ai', speaker: entry.speaker });
+      if (!items.length) return false;
+      cardHold.replaceHead({ ...entry, items });
+      if (entry.historyTurn) entry.historyTurn.shown = after;
+      queueRecord(() => buildCardHoldEditRecord({ at: nowFn(), before, after }));
+    }
+    cardHold.releaseHead();
+    return true;
+  }
+
+  const TOO_LATE_NOTE = 'Those words were already sent, so they could not be changed.';
+
+  function removeWaitingChunk(chunk, via = 'remove') {
+    const before = ctx.state.transcriptChunks;
+    const next = removeChunk(before, chunk, ctx.state.inFlightChunks);
+    if (next === before) {
+      flashRailNote(ctx, TOO_LATE_NOTE, { setTimeoutFn, clearTimeoutFn });
+      return false;
+    }
+    const removed = before.find((item) => !next.includes(item));
+    ctx.state.transcriptChunks = next;
+    queueRecord(() => buildChunkRemoveRecord({ at: nowFn(), chunkAt: removed.at, text: removed.text, via }));
+    showRecentTranscript();
+    return true;
+  }
+
+  function editWaitingChunk(chunk, rawText) {
+    const after = sanitizeEditedText(rawText);
+    const before = ctx.state.transcriptChunks;
+    const next = editChunk(before, chunk, after, ctx.state.inFlightChunks);
+    if (next === before) {
+      // Unchanged text is not a refusal; only a chunk that went out or vanished while typing is.
+      if (after && after !== chunk.text) flashRailNote(ctx, TOO_LATE_NOTE, { setTimeoutFn, clearTimeoutFn });
+      return false;
+    }
+    const changed = next.find((item, index) => item !== before[index]);
+    const original = before[next.indexOf(changed)];
+    ctx.state.transcriptChunks = next;
+    queueRecord(() => buildChunkEditRecord({ at: nowFn(), chunkAt: original.at, before: original.text, after: changed.text }));
+    showRecentTranscript();
+    return true;
+  }
+
+  function discardAllWaiting() {
+    const { chunks, discarded } = discardWaitingChunks(ctx.state.transcriptChunks, ctx.state.inFlightChunks);
+    if (!discarded.length) return 0;
+    ctx.state.transcriptChunks = chunks;
+    for (const chunk of discarded) {
+      queueRecord(() => buildChunkRemoveRecord({ at: nowFn(), chunkAt: chunk.at, text: chunk.text, via: 'discard-all' }));
+    }
+    showRecentTranscript();
+    return discarded.length;
   }
 
   // Single assignment point for the wall, so every path that replaces it goes through one place.
@@ -459,6 +638,7 @@ export function createRuntime(ctx, deps = {}) {
     // A focusout fires whether or not anything was typed, so an unchanged commit is the common case,
     // not the edge one. Recording it would fill the file with edits that changed nothing.
     if (before === text) return;
+    ctx.onWallChange?.(ctx);
     queueRecord(() => buildCardEditRecord({ at: nowFn(), cardId: id, before, after: text }));
   }
 
@@ -492,11 +672,19 @@ export function createRuntime(ctx, deps = {}) {
 
     disarmClear();
     const outgoing = ctx.state.transcriptItems;
-    if (!outgoing.length) {
+    const held = cardHold.entries();
+    if (!outgoing.length && !held.length) {
       updateStatus(ctx, 'Nothing to clear.');
       return;
     }
-    ctx.state.lastClearedItems = outgoing;
+    // Held cards go even when the wall is empty: they belong to what was just cleared and must not
+    // land later on a screen the operator emptied.
+    for (const entry of held) {
+      queueRecord(() => buildCardRejectRecord({ at: nowFn(), text: heldText(entry), via: 'clear' }));
+    }
+    cardHold.clear();
+    forgetLastReject();
+    if (outgoing.length) ctx.state.lastClearedItems = outgoing;
     // One record per card rather than one listing them all, so a replay applies removals the same
     // way whatever route they came off the wall by. Clear is rare enough that the extra lines cost
     // nothing, and a uniform stream is what keeps the replay honest.
@@ -510,7 +698,10 @@ export function createRuntime(ctx, deps = {}) {
     ctx.state.summaryHistory = [];
     renderDisplay(ctx);
     const lineWord = outgoing.length === 1 ? 'line' : 'lines';
-    const text = `Cleared ${outgoing.length} ${lineWord} — press U or click Undo to bring them back.`;
+    const heldNote = held.length ? ` and ${held.length} held ${held.length === 1 ? 'card' : 'cards'}` : '';
+    const text = outgoing.length
+      ? `Cleared ${outgoing.length} ${lineWord}${heldNote} — press U or click Undo to bring them back.`
+      : `Dropped ${held.length} held ${held.length === 1 ? 'card' : 'cards'}.`;
     updateStatus(ctx, text);
     flashRailNote(ctx, text, { setTimeoutFn, clearTimeoutFn });
   }
@@ -644,6 +835,7 @@ export function createRuntime(ctx, deps = {}) {
         ctx.dom.railTranscript.scrollTop = ctx.dom.railTranscript.scrollHeight;
       }
     }
+    ctx.onBoardChange?.();
   }
 
   function noteTranscriptActivity() {
@@ -705,6 +897,9 @@ export function createRuntime(ctx, deps = {}) {
     if (!newest) return;
     const text = normalizeText(newest.text);
     if (!text || TERMINAL_END.test(text)) return;
+    // The board is editing this chunk: appending a period under the operator's cursor would make
+    // the chunk stop matching the text they are fixing.
+    if (ctx.state.waitingEditAt === newest.at) return;
 
     const lastEventAt = ctx.state.lastTranscriptEventAt || nowFn();
     if (nowFn() - lastEventAt < SENTENCE_END_SILENCE_MS) return;
@@ -1251,6 +1446,10 @@ export function createRuntime(ctx, deps = {}) {
   function setDisplayCountdownState(state, { width = '100%', durationSeconds = 0 } = {}) {
     const track = ctx.dom.displayCountdown;
     const fill = ctx.dom.displayCountdownFill;
+    // Recorded before the DOM guard so the output window gets the countdown even when this page's
+    // own bar is absent.
+    ctx.state.wallCountdown = { state, durationSeconds, startedAt: nowFn() };
+    ctx.onWallChange?.(ctx);
     if (!track || !fill) return;
     track.dataset.state = state;
     fill.style.transitionDuration = '0s';
@@ -1882,7 +2081,9 @@ export function createRuntime(ctx, deps = {}) {
       // budget.
       const visibleLines = [
         ...ctx.state.transcriptItems.slice(-DEDUPE_WINDOW_LINES),
-        ...cardReleaseQueue.pendingItems().slice(-DEDUPE_WINDOW_LINES)
+        ...cardReleaseQueue.pendingItems().slice(-DEDUPE_WINDOW_LINES),
+        // Held cards are decided and waiting for review; without them a duplicate would enter review too.
+        ...cardHold.entries().flatMap((entry) => entry.items).slice(-DEDUPE_WINDOW_LINES)
       ].map((item) => item.text);
 
       // shouldAcceptModelLine is the same accept/reject gate the summarizer path has always run on
@@ -2039,14 +2240,18 @@ export function createRuntime(ctx, deps = {}) {
         // Labelled from the CHUNK's own mode/speaker (sendMode/sendSpeaker), not current state --
         // backlogged speech must read under the mode and speaker it was actually said in, even if
         // the operator has since switched modes or retyped the speaker field (issue #40).
-        addLine(result.line, { source: 'ai', mode: sendMode, speaker: sendSpeaker, paced: true });
+        // The same object lands in summaryHistory below, so a held card can be rejected or edited
+        // against exactly the entry it produced.
+        const historyTurn = { spoken: recent, shown: result.line };
+        addLine(result.line, { source: 'ai', mode: sendMode, speaker: sendSpeaker, paced: true, historyTurn });
         updateStatus(ctx, `Added: ${result.line}`, { level: recoveredLevel });
         // Same `recent`/result.line the recording above logs, so history and the recording can
         // never disagree. Capped at the most recent 6 turns; the server independently caps at 8.
         // Capped generously by count here (well past SUMMARY_HISTORY_WINDOW_MS at any real interval)
         // purely so the array cannot grow unbounded across a long meeting; the time filter at the
         // call site above is what actually decides what the model sees.
-        ctx.state.summaryHistory = [...ctx.state.summaryHistory, { spoken: recent, shown: result.line, at: nowFn() }].slice(-30);
+        historyTurn.at = nowFn();
+        ctx.state.summaryHistory = [...ctx.state.summaryHistory, historyTurn].slice(-30);
         return true;
       } else {
         updateStatus(ctx, result.reason || 'No new useful line.', { level: recoveredLevel });
@@ -2109,6 +2314,8 @@ export function createRuntime(ctx, deps = {}) {
     // an operator's own call is never overridden by this switching back.
     const enteringSong = mode === 'song' && ctx.state.mode !== 'song';
     const leavingAutoPausedSong = ctx.state.mode === 'song' && mode !== 'song' && ctx.state.songAutoPaused;
+    // Cards held from the outgoing mode reach the reader before anything under the new one.
+    flushHeld();
 
     // Every mode press clears the speaker-name field, whether or not the mode actually changed --
     // pressing the mode you are already on is the "new speaker in testimony meeting" gesture (same
@@ -2175,7 +2382,11 @@ export function createRuntime(ctx, deps = {}) {
   // any summarization prompt. Empty is a valid, ordinary value -- it means no label, never
   // "Unknown" -- so this deliberately does nothing beyond a trim; it must not invent a name.
   function setSpeakerName(name, { syncInput = true } = {}) {
-    ctx.state.speakerName = String(name || '').trim();
+    const next = String(name || '').trim();
+    // A new speaker: the previous speaker's held cards go first, so their words never sit under a
+    // later speaker's label or header.
+    if (next !== ctx.state.speakerName) flushHeld();
+    ctx.state.speakerName = next;
     // Keep the rail input in sync when the name changes from somewhere other than the operator
     // typing into it directly -- currently only a replay driving its recorded speaker changes.
     // syncInput: false is what makes that true: the input's own 'input' listener passes it,
@@ -2252,6 +2463,7 @@ export function createRuntime(ctx, deps = {}) {
     ctx.state.showDisplayCountdown = Boolean(show);
     localStorage.setItem(STORAGE.showDisplayCountdown, String(ctx.state.showDisplayCountdown));
     syncViewerControls(ctx);
+    ctx.onWallChange?.(ctx);
   }
 
   function setFontWeight(nextWeight) {
@@ -2545,6 +2757,7 @@ export function createRuntime(ctx, deps = {}) {
 
   async function stopListening() {
     ctx.state.listening = false;
+    flushHeld();
     // Cato, PR #149 rounds 3-4: Stop is unambiguously "the meeting is over", so any lingering pause
     // state gets cleared here, as early as possible, rather than left for the next pause/resume
     // cycle to correct by accident. Two independent reasons this has to run BEFORE the flush below,
@@ -2576,6 +2789,8 @@ export function createRuntime(ctx, deps = {}) {
       await ctx.state.summarizeCallPromise;
     }
     await summarizeCurrentText(undefined, { settleMs: 0, maxRuns: FINAL_FLUSH_MAX_RUNS });
+    // The closing summary lands in the hold too; Stop must not leave it there.
+    flushHeld();
     ctx.state.summaryHistory = [];
     // After the flush above, not before -- whatever was still in the bucket must drain under the
     // speaker who was actually talking when it was said.
@@ -2942,9 +3157,20 @@ export function createRuntime(ctx, deps = {}) {
     ctx.state.lastSentText = '';
   }
 
+  // The TV window is a second screen, so whether one was attached decides what a `card` record
+  // means. The Ready check row stays green until a TV window has connected once: before that the
+  // display is this page.
+  function noteTvConnection(connected) {
+    ctx.state.tvConnected = Boolean(connected);
+    if (connected) ctx.state.tvEverConnected = true;
+    queueRecord(() => buildOutputConnectionRecord({ at: nowFn(), connected: Boolean(connected) }));
+    renderReadyCheck(ctx);
+  }
+
   // Operator-triggered drain of whatever is waiting, the same forced run Stop and a speaker change
   // use. force keeps it working while paused without touching `paused`.
   async function sendNow() {
+    flushHeld();
     if (!ctx.state.transcriptChunks.length) return;
     if (ctx.state.summarizeCallPromise) {
       await ctx.state.summarizeCallPromise;
@@ -2957,6 +3183,29 @@ export function createRuntime(ctx, deps = {}) {
     cancelClearArm,
     clearLines,
     sendNow,
+    sendHeldNow,
+    rejectHeld,
+    undoReject,
+    discardHeld,
+    flushHeld,
+    noteTvConnection,
+    commitHeldEdit,
+    beginHeldEdit: () => cardHold.beginEdit(),
+    cancelHeldEdit: () => cardHold.cancelEdit(),
+    setHoldSeconds: (seconds) => cardHold.setHoldMs(seconds * 1000),
+    setHoldTv: (on) => cardHold.setHeld(on),
+    holdState: () => ({
+      cards: cardHold.entries().map(heldText),
+      remainingMs: cardHold.headRemainingMs(),
+      editing: cardHold.isEditing(),
+      held: cardHold.isHeld(),
+      holdMs: cardHold.holdMs(),
+      editElapsedMs: cardHold.editElapsedMs(),
+      rejected: lastReject ? lastReject.text : null
+    }),
+    removeWaitingChunk,
+    editWaitingChunk,
+    discardAllWaiting,
     handleTranscriptEvent,
     setRecordingEnabled,
     setAudioProcessingPreset,
