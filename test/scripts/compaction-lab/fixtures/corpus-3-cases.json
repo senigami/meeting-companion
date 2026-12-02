@@ -1,0 +1,46 @@
+[
+  {
+    "id": "f01",
+    "recording": "fixture",
+    "at": "2026-09-20T16:51:26.863Z",
+    "mode": "speaker",
+    "speaker": "Dan Ellsworth",
+    "priorCards": ["Helping others teaches about the Lord's character.", "The Lord cares for everyone."],
+    "prevInputs": ["serving others and going out, and forgetting about ourselves for a little bit.", "It was reinforced to me again, and the message was loud and clear."],
+    "input": "It was the Lord saying to me and to the other guys I care about my children. I care about my children even if they're not yet ready to return to church or come and visit church. I care about them exactly where they are. If you will go out and serve, I will help you.",
+    "actualOutput": "The Lord cares for everyone, even those not ready for church, and helps those who serve.",
+    "why": "Long enough to trigger the two-stage clause.",
+    "group": "clean",
+    "tags": ["dense"],
+    "meta": { "maxWords": 14 }
+  },
+  {
+    "id": "f02",
+    "recording": "fixture",
+    "at": "2026-09-20T17:00:00.000Z",
+    "mode": "information",
+    "speaker": "Bishop Hale",
+    "priorCards": [],
+    "prevInputs": [],
+    "input": "Closing hymn three hundred one, and Sister Ellsworth will offer the benediction at 9:00 a.m.",
+    "actualOutput": "Closing hymn 301. Sister Ellsworth gives the benediction.",
+    "why": "Announcement with a hymn number and an assignment.",
+    "group": "announcement",
+    "tags": [],
+    "meta": { "maxWords": 11 }
+  },
+  {
+    "id": "f03",
+    "recording": "fixture",
+    "at": "2026-09-20T17:05:00.000Z",
+    "mode": "prayer",
+    "priorCards": ["Thanks for this day."],
+    "prevInputs": ["we are thankful for this day"],
+    "input": "Help us to remember John fourteen twenty six and feel peace.",
+    "actualOutput": "Help us remember John 14:26 and feel peace.",
+    "why": "Scripture said in words.",
+    "group": "scripture",
+    "tags": ["scripture"],
+    "meta": { "maxWords": 11 }
+  }
+]
