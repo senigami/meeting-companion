@@ -399,3 +399,13 @@ test('two chunks sharing a capture time are told apart by text, then by remember
   const ambiguous = [{ text: 'Same start. One', at: 5 }, { text: 'Same start. Two', at: 5 }];
   assert.equal(removeChunk(ambiguous, { at: 5, text: 'Same start.', index: 1 })[0].text, 'Same start. One');
 });
+
+test('endsWithAmen looks at the last word only, ignoring case and trailing punctuation', async () => {
+  const { endsWithAmen } = await import('../../../public/services/transcript-bucket.js');
+  for (const text of ['amen', 'Amen.', "in Jesus' name, amen", 'in the name of Jesus Christ AMEN!', 'Amen."', '  amen  ']) {
+    assert.equal(endsWithAmen(text), true, text);
+  }
+  for (const text of ['amen to that', 'amens', 'we said amen and then sat', '', undefined, null, 'men']) {
+    assert.equal(endsWithAmen(text), false, String(text));
+  }
+});

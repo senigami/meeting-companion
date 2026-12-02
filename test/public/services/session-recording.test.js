@@ -142,8 +142,11 @@ test('buildHeaderRecord never carries transcript text or any key material -- met
   // supposed to hurt -- an exact key set is the only thing standing between "add one useful field"
   // and transcript text arriving in a header nobody re-reads. Anything added here needs the same
   // question answered out loud: could this field ever hold a word somebody spoke?
-  assert.deepEqual(keys, ['appCommit', 'at', 'displayCap', 'intervalSeconds', 'maxWords', 'promptHash', 'provider', 't']);
+  // summaryStyle added with the simple summary style: one of two fixed words, clamped when built, so
+  // it cannot hold anything somebody said.
+  assert.deepEqual(keys, ['appCommit', 'at', 'displayCap', 'intervalSeconds', 'maxWords', 'promptHash', 'provider', 'summaryStyle', 't']);
   assert.equal(typeof record.displayCap, 'number', 'and it stays a number, never free text');
+  assert.match(record.summaryStyle, /^(standard|simple)$/);
 });
 
 test('an older recording with no display cap reports null, which a replay must not read as "no cap"', () => {
@@ -231,4 +234,28 @@ test('chunk-remove and chunk-edit tie back to the chunk record by its capture-ti
   assert.equal(edited.t, 'chunk-edit');
   assert.equal(edited.id, chunk.id);
   assert.equal(edited.after, 'Spoken, fixed.');
+});
+
+test('an interim-split record carries the count and the reason and no transcript text', async () => {
+  const { buildInterimSplitRecord } = await import('../../../public/services/session-recording.js');
+  const record = buildInterimSplitRecord({ at: 1000, words: 12, reason: 'filler' });
+  assert.deepEqual(record, { t: 'interim-split', at: new Date(1000).toISOString(), words: 12, reason: 'filler' });
+  assert.deepEqual(Object.keys(record).sort(), ['at', 'reason', 't', 'words']);
+  assert.equal(buildInterimSplitRecord({ at: 1, words: 6, reason: 'invented' }).reason, 'word');
+  assert.equal(buildInterimSplitRecord({ at: 1, words: 'x', reason: 'clause' }).words, 0);
+});
+
+test('video-show keeps the label only, and video-hide has no payload', async () => {
+  const { buildVideoShowRecord, buildVideoHideRecord } = await import('../../../public/services/session-recording.js');
+  const show = buildVideoShowRecord({ at: 2000, label: '  Sign   talk ', url: 'https://example.org/v?token=abc' });
+  assert.deepEqual(show, { t: 'video-show', at: new Date(2000).toISOString(), label: 'Sign talk' });
+  assert.doesNotMatch(JSON.stringify(show), /token|example\.org/);
+  assert.deepEqual(buildVideoHideRecord({ at: 3000 }), { t: 'video-hide', at: new Date(3000).toISOString() });
+});
+
+test('the header records the summary style, defaulting to standard', async () => {
+  const { buildHeaderRecord } = await import('../../../public/services/session-recording.js');
+  assert.equal(buildHeaderRecord({}).summaryStyle, 'standard');
+  assert.equal(buildHeaderRecord({ summaryStyle: 'simple' }).summaryStyle, 'simple');
+  assert.equal(buildHeaderRecord({ summaryStyle: 'other' }).summaryStyle, 'standard');
 });

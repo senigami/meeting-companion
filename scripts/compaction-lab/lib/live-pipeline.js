@@ -1,6 +1,6 @@
 // What the browser and server do for ONE bucket, rebuilt from the same production modules so the
 // baseline cannot drift. Nothing here edits or wraps a production function.
-import { buildMinimalSummarizeMessages, buildMinimalSummarizePrompt } from '../../../public/services/summary-prompt-minimal.js';
+import { buildMinimalSummarizeMessages } from '../../../public/services/summary-prompt-minimal.js';
 import { isSummaryLevel } from '../../../public/services/summary-level.js';
 import { clampSpeechLanguage } from '../../../public/services/view-settings.js';
 import { cleanModelLinesWithLoss, RUNAWAY_LINE_GUARD } from '../../../public/services/summary-prompt.js';
@@ -10,7 +10,6 @@ import { replyTokenBudget } from '../../../server/summarization.js';
 // server/summarization.js boundWords ceiling (400 wpm x 30 s); not exported there.
 const MAX_WORDS_CEILING = 200;
 const DISPLAY_LINE_MAX_CHARS = 140;
-const TWO_STAGE_WORD_THRESHOLD = 30;
 
 function liveArgs(c) {
   return {
@@ -26,24 +25,15 @@ function liveArgs(c) {
 
 export const liveMaxWords = (c) => liveArgs(c).maxWords;
 
-const wordCount = (text) => text.trim().split(/\s+/).filter(Boolean).length;
+// The long-input clause is part of production now, so the A/B runs the other way: dropTwoStage
+// removes it to show what production sent before it was reachable.
+const TWO_STAGE_CLAUSE = /\n\nWork in two internal steps[\s\S]*?Return only that final result\./;
 
-export function liveMessages(c, { restoreTwoStage = false } = {}) {
-  const args = liveArgs(c);
-  const messages = buildMinimalSummarizeMessages(args);
-  if (!restoreTwoStage || wordCount(args.recentTranscript) <= TWO_STAGE_WORD_THRESHOLD) return messages;
-
-  // Production builds its rules from an empty transcript, so the long-input clause never appears.
-  // Build the rules once with the real text (clause on), cut the text off again, and swap that in
-  // for the clause-less rules at the head of the system message.
-  const withoutText = buildMinimalSummarizePrompt({ ...args, recentTranscript: '' }).replace(/\n*Text:\n*$/, '').trim();
-  const full = buildMinimalSummarizePrompt(args);
-  const withClause = full.slice(0, full.lastIndexOf('\n\nText:\n')).trim();
+export function liveMessages(c, { dropTwoStage = false } = {}) {
+  const messages = buildMinimalSummarizeMessages(liveArgs(c));
+  if (!dropTwoStage) return messages;
   const [system, ...rest] = messages;
-  if (!system.content.startsWith(withoutText)) {
-    throw new Error('liveMessages: production system message no longer starts with its own rules; the two-stage splice is stale.');
-  }
-  return [{ ...system, content: withClause + system.content.slice(withoutText.length) }, ...rest];
+  return [{ ...system, content: system.content.replace(TWO_STAGE_CLAUSE, '') }, ...rest];
 }
 
 export function liveMaxTokens(c) {

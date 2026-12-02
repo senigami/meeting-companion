@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  MAX_SIGN_VIDEO_LINKS,
+  addVideoLink,
+  isDirectMediaUrl,
+  normalizeVideoLink,
+  parseHttpUrl,
+  parseStoredLinks,
+  recordingLabel,
+  removeVideoLink,
+  sanitizeMedia
+} from '../../../public/services/sign-video.js';
+
+test('only http and https addresses are accepted', () => {
+  assert.ok(parseHttpUrl('https://example.org/asl'));
+  assert.ok(parseHttpUrl('  http://example.org/asl  '));
+  for (const bad of ['javascript:alert(1)', 'data:text/html,hi', 'file:///etc/passwd', 'ftp://example.org/a', 'example.org', '', null, undefined]) {
+    assert.equal(parseHttpUrl(bad), null, `accepted ${bad}`);
+  }
+});
+
+test('a link needs a label and a usable address, and the label is tidied', () => {
+  assert.deepEqual(normalizeVideoLink({ label: '  Conference   talk ', url: 'https://example.org/v' }), {
+    label: 'Conference talk',
+    url: 'https://example.org/v'
+  });
+  assert.equal(normalizeVideoLink({ label: '', url: 'https://example.org/v' }), null);
+  assert.equal(normalizeVideoLink({ label: 'x', url: 'javascript:1' }), null);
+  assert.equal(normalizeVideoLink(null), null);
+  assert.equal(normalizeVideoLink({ label: 'a'.repeat(200), url: 'https://example.org' }).label.length, 60);
+});
+
+test('adding refuses bad, duplicate and too many links, with a plain reason', () => {
+  const first = addVideoLink([], { label: 'One', url: 'https://example.org/one' });
+  assert.equal(first.ok, true);
+  assert.equal(first.links.length, 1);
+
+  const bad = addVideoLink(first.links, { label: 'Two', url: 'javascript:1' });
+  assert.equal(bad.ok, false);
+  assert.match(bad.reason, /http/);
+  assert.equal(bad.links, first.links);
+
+  const duplicate = addVideoLink(first.links, { label: 'Again', url: 'https://example.org/one' });
+  assert.equal(duplicate.ok, false);
+
+  let full = [];
+  for (let i = 0; i < MAX_SIGN_VIDEO_LINKS; i += 1) full = addVideoLink(full, { label: `L${i}`, url: `https://example.org/${i}` }).links;
+  assert.equal(addVideoLink(full, { label: 'Extra', url: 'https://example.org/extra' }).ok, false);
+});
+
+test('removing takes out one link by position', () => {
+  const links = [{ label: 'A', url: 'https://a.example' }, { label: 'B', url: 'https://b.example' }];
+  assert.deepEqual(removeVideoLink(links, 0), [links[1]]);
+  assert.deepEqual(removeVideoLink(links, 5), links);
+});
+
+test('stored links survive a round trip and a damaged value gives an empty list', () => {
+  const links = [{ label: 'A', url: 'https://a.example/x' }];
+  assert.deepEqual(parseStoredLinks(JSON.stringify(links)), [{ label: 'A', url: 'https://a.example/x' }]);
+  assert.deepEqual(parseStoredLinks('not json'), []);
+  assert.deepEqual(parseStoredLinks(null), []);
+  assert.deepEqual(parseStoredLinks('{"a":1}'), []);
+  assert.deepEqual(parseStoredLinks(JSON.stringify([{ label: 'Bad', url: 'javascript:1' }, links[0]])), links);
+});
+
+test('only mp4, webm and m3u8 files count as direct media, whatever the query string says', () => {
+  assert.equal(isDirectMediaUrl('https://example.org/a.mp4'), true);
+  assert.equal(isDirectMediaUrl('https://example.org/a.WEBM?token=1'), true);
+  assert.equal(isDirectMediaUrl('https://example.org/live/a.m3u8'), true);
+  assert.equal(isDirectMediaUrl('https://example.org/watch?v=a.mp4'), false);
+  assert.equal(isDirectMediaUrl('https://example.org/page'), false);
+  assert.equal(isDirectMediaUrl('javascript:a.mp4'), false);
+});
+
+test('the snapshot media whitelist rebuilds a plain object and drops everything else', () => {
+  assert.deepEqual(
+    sanitizeMedia({ url: 'https://example.org/a.mp4', label: 'Talk', extra: 'x', onload: 'bad()' }),
+    { type: 'video', url: 'https://example.org/a.mp4', label: 'Talk' }
+  );
+  assert.equal(sanitizeMedia({ url: 'https://example.org/page', label: 'Talk' }), null);
+  assert.equal(sanitizeMedia({ url: 'javascript:a.mp4' }), null);
+  assert.equal(sanitizeMedia(null), null);
+  assert.equal(sanitizeMedia('https://example.org/a.mp4'), null);
+});
+
+test('the recording keeps a short label and nothing else', () => {
+  assert.equal(recordingLabel('  Sign   talk  '), 'Sign talk');
+  assert.equal(recordingLabel(undefined), '');
+  assert.equal(recordingLabel('x'.repeat(100)).length, 60);
+});

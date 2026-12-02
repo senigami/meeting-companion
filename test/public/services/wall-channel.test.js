@@ -36,7 +36,7 @@ test('the snapshot is a whitelist: planted fields never leave', () => {
   const snapshot = buildWallSnapshot(state, { sessionId: 's', rev: 1, now: 9 });
 
   assert.deepEqual(Object.keys(snapshot).sort(), [
-    'countdown', 'items', 'mode', 'rev', 'sentAt', 'sessionId', 'type', 'viewerSettings'
+    'countdown', 'items', 'media', 'mode', 'rev', 'sentAt', 'sessionId', 'type', 'viewerSettings'
   ]);
   assert.deepEqual(Object.keys(snapshot.items[0]).sort(), [
     'createdAt', 'id', 'isHeader', 'mode', 'source', 'speaker', 'text'
@@ -266,4 +266,20 @@ test('only the controller the TV follows reads as connected; the other one reads
   assert.equal(a.publisher.isConnected(), true);
   assert.equal(b.publisher.isConnected(), false);
   assert.deepEqual(b.log, []);
+});
+
+test('the snapshot media field carries only a plain http(s) media file and a label', () => {
+  const base = { transcriptItems: [], mode: 'speaker' };
+  assert.equal(buildWallSnapshot(base, { sessionId: 's', rev: 1 }).media, null);
+
+  const playing = buildWallSnapshot(
+    { ...base, wallMedia: { url: 'https://example.org/talk.mp4', label: 'Talk', onload: 'bad()', secret: 'sk-secret' } },
+    { sessionId: 's', rev: 2 }
+  );
+  assert.deepEqual(playing.media, { type: 'video', url: 'https://example.org/talk.mp4', label: 'Talk' });
+  assert.doesNotMatch(JSON.stringify(playing), /sk-secret|onload/);
+
+  for (const url of ['javascript:alert(1)', 'https://example.org/page', 'data:video/mp4;base64,AAAA']) {
+    assert.equal(buildWallSnapshot({ ...base, wallMedia: { url, label: 'x' } }, { sessionId: 's', rev: 3 }).media, null, url);
+  }
 });

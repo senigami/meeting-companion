@@ -3,6 +3,8 @@
 // recovery: wait for the next one. BroadcastChannel replays nothing to a late joiner, which is why
 // the output says hello and the controller answers from live state.
 
+import { sanitizeMedia } from './sign-video.js';
+
 export const WALL_CHANNEL_NAME = 'meeting-companion-wall';
 export const HEARTBEAT_MS = 2000;
 export const SILENT_AFTER_MS = 6000;
@@ -42,7 +44,9 @@ export function buildWallSnapshot(state, { sessionId, rev, now = Date.now() } = 
       state: countdown.state,
       durationSeconds: countdown.durationSeconds,
       startedAt: countdown.startedAt
-    }
+    },
+    // A direct video file the TV page plays instead of the cards. Rebuilt field by field.
+    media: sanitizeMedia(state?.wallMedia)
   };
 }
 

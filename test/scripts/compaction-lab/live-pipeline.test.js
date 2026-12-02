@@ -40,15 +40,15 @@ test('liveMaxTokens matches the server reply budget', () => {
   assert.equal(liveMaxTokens(cases[0]), replyTokenBudget({ level: 'condense', maxWords: 14 }));
 });
 
-test('two-stage restores the clause only above 30 words and changes nothing else', () => {
+test('dropTwoStage removes the long-input clause only and changes nothing else', () => {
   const [long, short] = [cases[0], cases[2]];
-  const plain = liveMessages(long);
-  const staged = liveMessages(long, { restoreTwoStage: true });
-  assert.equal(plain[0].content.includes('two internal steps'), false);
-  assert.equal(staged[0].content.includes('two internal steps'), true);
-  assert.equal(staged[0].content.replace(/\n\nWork in two internal steps[\s\S]*?Return only that final result\./, ''), plain[0].content);
-  assert.deepEqual(staged.slice(1), plain.slice(1));
-  assert.equal(JSON.stringify(liveMessages(short, { restoreTwoStage: true })), JSON.stringify(liveMessages(short)));
+  const production = liveMessages(long);
+  const dropped = liveMessages(long, { dropTwoStage: true });
+  assert.equal(production[0].content.includes('two internal steps'), true);
+  assert.equal(dropped[0].content.includes('two internal steps'), false);
+  assert.equal(production[0].content.replace(/\n\nWork in two internal steps[\s\S]*?Return only that final result\./, ''), dropped[0].content);
+  assert.deepEqual(dropped.slice(1), production.slice(1));
+  assert.equal(JSON.stringify(liveMessages(short, { dropTwoStage: true })), JSON.stringify(liveMessages(short)));
 });
 
 test('postProcessLikeServer joins accepted lines and caps at 140 characters', () => {
@@ -73,7 +73,7 @@ test('live and live-2stage send the expected messages through a fake callModel',
   const b = await live2stage.run(cases[0], env);
   assert.equal(a.card, 'The Lord cares about everyone.');
   assert.equal(JSON.stringify(sent[0].messages), JSON.stringify(liveMessages(cases[0])));
-  assert.equal(JSON.stringify(sent[1].messages), JSON.stringify(liveMessages(cases[0], { restoreTwoStage: true })));
+  assert.equal(JSON.stringify(sent[1].messages), JSON.stringify(liveMessages(cases[0], { dropTwoStage: true })));
   assert.equal(sent[0].maxTokens, liveMaxTokens(cases[0]));
   assert.equal(b.calls.length, 1);
 });
