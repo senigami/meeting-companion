@@ -75,7 +75,7 @@ function recorderSpy() {
 }
 
 test('saving a provider key is refused with 403 for a request from another machine, and stores nothing', async () => {
-  const app = createApp({});
+  const app = createApp({ openaiApiKey: '', anthropicApiKey: '' });
   const refused = await invoke(app, {
     method: 'POST', url: '/api/provider/key', headers: json, remoteAddress: REMOTE,
     body: JSON.stringify({ provider: 'openai', apiKey: 'sk-from-the-wifi' })
@@ -89,7 +89,7 @@ test('saving a provider key is refused with 403 for a request from another machi
 });
 
 test('removing a provider key is refused with 403 for a request from another machine, and keeps the key', async () => {
-  const app = createApp({});
+  const app = createApp({ openaiApiKey: '', anthropicApiKey: '' });
   const saved = await invoke(app, {
     method: 'POST', url: '/api/provider/key', headers: json,
     body: JSON.stringify({ provider: 'openai', apiKey: 'sk-local-key' })
@@ -150,7 +150,7 @@ test('loopback behaviour is unchanged on all three routes, including IPv6 and ma
 });
 
 test('a spoofed X-Forwarded-For does not get a remote machine past the gate', async () => {
-  const app = createApp({});
+  const app = createApp({ openaiApiKey: '', anthropicApiKey: '' });
   const refused = await invoke(app, {
     method: 'POST', url: '/api/provider/key', headers: { ...json, 'x-forwarded-for': '127.0.0.1' }, remoteAddress: REMOTE,
     body: JSON.stringify({ provider: 'openai', apiKey: 'sk-spoof' })
@@ -159,7 +159,7 @@ test('a spoofed X-Forwarded-For does not get a remote machine past the gate', as
 });
 
 test('a remote display can still read the config and use the other open routes', async () => {
-  const app = createApp({});
+  const app = createApp({ openaiApiKey: '', anthropicApiKey: '' });
   const config = await invoke(app, { url: '/api/config', remoteAddress: REMOTE });
   assert.equal(config.statusCode, 200);
 });
