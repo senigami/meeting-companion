@@ -17,6 +17,8 @@ function createRequest({ method = 'GET', url = '/', body = '', headers = {}, rem
   const req = new Readable({ read() {} });
   req.method = method;
   req.url = url;
+  // A fully received body. Newer Node versions abort and probe unset internals on destroy without it.
+  req.complete = true;
   req.headers = {
     connection: 'close',
     'content-length': String(Buffer.byteLength(bodyString)),
