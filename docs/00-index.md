@@ -49,20 +49,21 @@ The TV can also run in its own window (`public/output.html`), opened from the ra
 - Transient non-fatal browser transcription blips ("Speech recognition error: ..." while listening keeps running) must not raise the rail status to Problem; only fatal phrasing ("...stopped after...", "Microphone stopped...") does.
 - The operator rail itself can be collapsed to a narrow icon-only strip (desktop only); the choice persists locally and defaults to expanded.
 - A rail status indicator (dot + word: Listening/Paused/Manual/Problem) is always visible in the rail, in addition to the status line in Settings > Tools.
-- View options contains text size, margins, and update interval controls.
+- View options contains text size and margin controls. The update interval slider is disabled; the interval is derived from words per card and the reader's pace.
 - Display margins are percentage-based up to 40%, adjusted with a custom track-width slider, and they set the actual transcript text-flow width. Red guides show that same inset while the helper is dragging the margin control.
 - When the Display controls are open and no transcript cards exist yet, the display shows temporary sample text for typography tuning. Closing the Display controls removes the sample text.
 - Diagnostics is hidden behind Settings by default, inside the Tools section.
 - Manual lines always take effect immediately, even if AI is paused.
 - The TV window and the controller board are opt-in. With no TV window connected (and the "Controller board" toggle off) the controller behaves as before, and the hold time is always 0.
-- AI cards can be held for review (0 to 10 seconds, default 3 on the board). Manual lines and headers are never held.
+- AI cards can be held for review (0 to 10 seconds, default 3 on the board). Manual lines and headers are never held, and a header, speaker change, mode change, Stop or Send now delivers any held cards first. An open edit is dropped after 30 seconds, the last reject can be undone for 6 seconds, and turning the board off delivers everything held.
+- The TV follows one controller window only; a second controller page shows "Another controller window is open. Close it: the TV follows only one."
+- Demo and Replay are not restored from a previous session at boot; the rail note says so once.
 - Clearing the transcript requires a two-stage confirm (the button arms, then confirms within a few seconds) and a single Undo restores everything that was cleared.
 
 ## Open compliance items
 
-Specs and code are not fully aligned. Found by a drift audit; the first three were re-checked against the tree when this list was written, and the last only in part (the browser recognizer language). None is fixed here.
+Specs and code are not fully aligned. Found by a drift audit; the first two were re-checked against the tree when this list was written, and the last only in part (the browser recognizer language). The `H` shortcut lines were fixed in `wiki/Quick-Start.md`, `public/wiki/index.html` and `docs/06-test-strategy.md`; the README and this file no longer say the interval is adjustable.
 
-- The wiki's Quick Start (`wiki/Quick-Start.md`) and `public/wiki/index.html` say `H` hides the helper panel. No `H` shortcut exists in the code, and the README says no keypress hides the panel.
-- The Update interval slider (`#summaryInterval` in `public/index.html`) is rendered `disabled`, so the "update interval" controls named in the README, docs/07 and this file do not currently adjust anything.
+- The Update interval slider (`#summaryInterval` in `public/index.html`) is rendered `disabled`, so "update interval" controls still named in [docs/01-scope.md](01-scope.md), `wiki/Sunday-Runbook.md` and `wiki/Accessibility.md` do not adjust anything.
 - The prayer rule in [docs/07-ai-and-privacy.md](07-ai-and-privacy.md), [docs/01-scope.md](01-scope.md) and [docs/09-demo-scenarios.md](09-demo-scenarios.md) (start with "Heavenly Father", end with "Amen") no longer matches the prayer prompt in `public/services/summary-prompt-minimal.js`, which asks only that the card still read as a prayer being offered and not add an opening or closing that was not said.
 - The "Auto-detect" speech-language setting cannot receive non-English speech, because the browser recognizer is created with `en-US` (`public/services/transcription/browser.js`). The OpenAI transcription path was not re-checked.

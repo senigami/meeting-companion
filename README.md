@@ -20,7 +20,7 @@ It runs on a laptop connected to a TV and shows a large-print stack of digestibl
 - A reading-pace calibration ([`reading-pace.html`](public/reading-pace.html)) measures a specific viewer's actual reading speed and saves it as a named profile, so pacing is measured, not assumed.
 - The TV can run in its own window: press `O` or use "Open TV window" in the rail, then drag that window onto the TV and press `F` (or double-click it) for fullscreen. It only shows what the controller sends it and makes no network calls. A small dot appears in its corner if the controller goes quiet for a few seconds.
 - While a TV window is connected, the controller page becomes a board (at 901px wide or more, or turn it on with the "Controller board" toggle): the wall shown small, a "Next card" panel and a "Waiting to be sent" list, and the controls. AI cards are held for a few seconds (set on the board, 0 to 10, default 3) so you can Send, Edit or Reject them first; "Hold TV" stops them going out at all. Waiting transcript blocks can be edited, removed or all discarded before they are sent.
-- Helper can adjust text size, margins, and update interval.
+- Helper can adjust text size and margins. The update interval is worked out from the words-per-card setting and the reader's pace, so its slider is disabled.
 - Helper can undo, clear, and pause AI from the operator rail, and collapse the rail to icons-only to save space.
 - Quick controls stay visible.
 - The operator rail can show a small live transcript preview so the helper can see the raw stream coming in.
@@ -92,7 +92,17 @@ anything leaves your machine. Each gate runs separately, so a failure in one can
 9. Type a manual line and press Enter if something needs to appear immediately.
 10. Use `Undo` if the last line was wrong.
 11. Use `Pause AI` if summaries are getting noisy.
-12. Adjust `Text size`, `Margins`, or `Update interval` if the TV distance or pace changes.
+12. Adjust `Text size`, `Margins`, or `Words per card` if the TV distance or pace changes.
+
+## Two screens
+
+- Extend your display instead of mirroring it, so the TV can show something different from the laptop.
+- Press `O` or use "Open TV window". Drag the new window to the TV, then press `F` or double-click it for fullscreen.
+- The laptop page turns into a board. In "Next card", each AI card is held for a few seconds (the hold time, 0 to 10, default 3) so you can Send now (`Enter`), Edit (`E`) or Reject (`X`). A reject can be taken back for 6 seconds with Undo. An edit left open is dropped after 30 seconds and the original card goes out.
+- "Hold TV" keeps cards back until you turn it off. It shows how many are held, and "Discard held" throws them all away.
+- "Waiting to be sent" lists what was heard but not yet summarized. Edit or Remove a block, or "Discard all waiting". A block marked "sending" cannot be changed.
+- The small dot in the corner of the TV means the laptop page stopped talking to it.
+- Keep only one controller window open. The TV follows only one, and the board says so if it hears another. The browser asks before you reload or close the laptop page while the TV is showing cards.
 
 ## Keyboard shortcuts
 
@@ -102,7 +112,7 @@ anything leaves your machine. Each gate runs separately, so a failure in one can
 - `4` Prayer mode
 - `U` Undo
 - `O` open the TV window
-- On the board only: `S` send now, `Enter` send the held card, `E` edit it, `X` or `Backspace` reject it
+- On the board only: `S` send now, `Enter` send the held card, `E` edit it, `X` reject it (Undo shows for 6 seconds)
 - `P` Pause or resume AI
 - `/` focus the manual-entry field
 - `Escape` leave the manual-entry field, or close whichever panel is open (view, quick controls, or Settings), or cancel an armed Clear

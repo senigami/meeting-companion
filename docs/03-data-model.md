@@ -130,23 +130,28 @@ throws into the live transcription/summarize path.
 
 ## Operator edit records (hold and review, waiting blocks)
 
-Four more record types go into the same file when the operator acts on a card or a waiting block. Each is written with the ordinary `at` timestamp.
+More record types go into the same file when the operator acts on a card or a waiting block, or the TV window connects or disconnects. Each is written with the ordinary `at` timestamp.
 
 ```json
-{ "t": "card-reject", "at": "...", "text": "a held AI card the operator rejected" }
+{ "t": "card-reject", "at": "...", "text": "a held AI card the operator rejected", "via": "reject" }
+{ "t": "card-reject-undo", "at": "...", "text": "the card taken back" }
+{ "t": "output-connect", "at": "..." }
+{ "t": "output-disconnect", "at": "..." }
 { "t": "card-hold-edit", "at": "...", "before": "held text", "after": "edited text" }
 { "t": "chunk-remove", "at": "...", "id": "1710000000000", "text": "removed chunk", "via": "remove" }
 { "t": "chunk-edit", "at": "...", "id": "1710000000000", "before": "old", "after": "new" }
 ```
 
-- `card-reject`: a held card thrown away before the reader saw it. The normal `card` record is only written when a card is delivered, so a rejected card would otherwise leave no trace.
+- `card-reject`: a held card thrown away before the reader saw it. `via` is `reject` (the Reject button or `X`), `clear` (Clear dropped it) or `discard-held` (the Discard held button). The normal `card` record is only written when a card is delivered, so a rejected card would otherwise leave no trace.
+- `card-reject-undo`: the most recent reject was taken back within 6 seconds and the card is held again; it will get a `card` record when it is delivered.
+- `output-connect`, `output-disconnect`: the TV window's connection state changed. A `card` record means the card reached the wall in state; these say whether a TV window was attached at the time.
 - `card-hold-edit`: the card was edited while still held, so it has no card id yet. Written only when the text actually changed.
 - `chunk-remove`: `id` is the chunk's own capture time, the same id its `chunk` record carries. `via` is `remove` for one chunk or `discard-all` for the Discard button.
 - `chunk-edit`: same `id`. An edit to empty text is not recorded as an edit; it is refused (the Remove button is the way to delete).
 
 ## TV window snapshot and held-card state
 
-The controller sends the TV window one message type, `snapshot`, over the `meeting-companion-wall` `BroadcastChannel` (the TV window sends back `hello` and `ack`). The fields are a whitelist built in `buildWallSnapshot`:
+The controller sends the TV window one message type, `snapshot`, over the `meeting-companion-wall` `BroadcastChannel` (the TV window sends back `hello` and `ack`, and a controller posts `bye` on `pagehide` so the TV can follow another controller at once). The TV window latches to the first `sessionId` it hears and ignores other sessions until the latched one is silent for 6 seconds. The fields are a whitelist built in `buildWallSnapshot`:
 
 ```ts
 type WallSnapshot = {
@@ -163,7 +168,7 @@ type WallSnapshot = {
 
 Provider keys, transcript chunks, the undo buffer and status text are not in it.
 
-Held cards are not in `transcriptItems`. They live in the hold queue in `card-hold.js` as entries `{ items, paced, mode, speaker, historyTurn }`, first in first out, and only the first counts down. `runtime.holdState()` reports `{ cards, remainingMs, editing, held, holdMs }`. Related state: `ctx.state.wallCountdown` (the countdown above) and `ctx.state.boardMode` (whether the board is on). Hold time is 0 whenever the board is off.
+Held cards are not in `transcriptItems`. They live in the hold queue in `card-hold.js` as entries `{ items, paced, mode, speaker, historyTurn }`, first in first out, and only the first counts down. `runtime.holdState()` reports `{ cards, remainingMs, editing, held, holdMs, ... }`. `holdState()` also reports `editElapsedMs` and `rejected` (the text of the last reject while it can still be undone). Related state: `ctx.state.wallCountdown` (the countdown above), `ctx.state.tvConnected` and `tvEverConnected` (for the Ready check row) and `ctx.state.waitingEditAt` (the capture time of the waiting block being edited). Hold time is 0 whenever the board is off.
 
 ## API payload shapes
 
