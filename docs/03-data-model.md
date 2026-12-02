@@ -94,11 +94,13 @@ in `session-recording.js` and the review page reads them, but nothing in the run
 today.
 
 ```json
-{ "t": "header", "at": "2026-08-07T12:00:00.000Z", "appCommit": "a1b2c3d4...", "promptHash": "4b55c527", "maxWords": 15, "provider": "openai", "intervalSeconds": 20, "displayCap": 24, "summaryStyle": "standard" }
+{ "t": "header", "at": "2026-08-07T12:00:00.000Z", "appCommit": "a1b2c3d4...", "promptHash": "4b55c527", "maxWords": 15, "provider": "openai", "intervalSeconds": 20, "displayCap": 24, "summaryStyle": "standard", "summaryPipeline": "two-call-over-60" }
 ```
 
 `summaryStyle` is `standard` or `simple` and `promptHash` is the hash for that style, so a recording says
-which prompt it was made under. If the operator changes the style mid-session a second header is
+which prompt it was made under. The hash covers the rules text only, so `summaryPipeline` (always
+`two-call-over-60`) names the pipeline around it: input over 60 words is read in two calls, and up to
+60 words, or after a failed first call, the request is the one earlier builds sent. If the operator changes the style mid-session a second header is
 written; readers that take only the first header see the style the session began with.
 
 The header exists so a recording that outlives the prompt it was made under can be recognised as
@@ -206,6 +208,9 @@ type WallSnapshot = {
   countdown: { state: 'idle' | 'running' | 'overrun'; durationSeconds: number; startedAt: number | null };
   media: { type: 'video'; url: string; label: string } | null;   // a direct video file the TV page plays instead of the cards
 };
+
+// TV page -> controller, only while it follows that controller's session:
+type WallMediaStatus = { type: 'media'; sessionId: string; status: 'playing' | 'error' };
 ```
 
 Provider keys, transcript chunks, the undo buffer and status text are not in it. `media` is rebuilt field by
@@ -214,6 +219,14 @@ label of at most 60 characters, get through, and the TV page checks it again bef
 element. A link to any other page is not in the snapshot: the controller navigates the named TV window
 (`meeting-companion-tv`) to it, and Back to cards navigates it to `/output.html`, where it says `hello`
 and gets the current wall.
+
+A direct video can fail to play and the controller needs to hear about it: the TV page reports `error`
+when the player does, and the controller stops saying a video is showing, says it could not play, and
+releases the Hold TV the video itself turned on (never one the operator set). The same happens if the
+TV page stops answering while a direct video is up. The TV window is opened by name
+(`window.open(url, 'meeting-companion-tv', 'popup')`) without `noopener`, because the name is how a
+reloaded controller finds it again. The trade is that a page the operator saved as a link could reach
+back to the controller through `window.opener`; the links are operator-saved, and that is accepted.
 
 Held cards are not in `transcriptItems`. They live in the hold queue in `card-hold.js` as entries `{ items, paced, mode, speaker, historyTurn }`, first in first out, and only the first counts down. `runtime.holdState()` reports `{ cards, remainingMs, editing, held, holdMs, ... }`. `holdState()` also reports `editElapsedMs` and `rejected` (the text of the last reject while it can still be undone). Related state: `ctx.state.wallCountdown` (the countdown above), `ctx.state.tvConnected` and `tvEverConnected` (for the Ready check row) and `ctx.state.waitingEditAt` (the capture time of the waiting block being edited). Hold time is 0 whenever the board is off.
 
