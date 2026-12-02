@@ -1,5 +1,8 @@
+// How long the browser waits for any one call to this server. The two-call summarize path shares it.
+export const DEFAULT_FETCH_TIMEOUT_MS = 12000;
+
 export async function fetchWithTimeout(fetchImpl, url, options = {}, {
-  timeoutMs = 12000,
+  timeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
   setTimeoutFn = setTimeout,
   clearTimeoutFn = clearTimeout
 } = {}) {

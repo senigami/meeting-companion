@@ -105,3 +105,26 @@ test('the TV player is a video with controls and autoplay, built from the whitel
   assert.equal(createVideoElement(doc, { url: 'https://example.org/page' }), null);
   assert.equal(createVideoElement(doc, null), null);
 });
+
+test('a link that carries a password or runs to an absurd length is refused', () => {
+  assert.equal(parseHttpUrl('https://user:secret@example.org/a.mp4'), null);
+  assert.equal(parseHttpUrl('https://user@example.org/a.mp4'), null);
+  assert.equal(parseHttpUrl(`https://example.org/${'a'.repeat(2100)}`), null);
+  assert.ok(parseHttpUrl(`https://example.org/${'a'.repeat(1000)}`));
+  assert.equal(normalizeVideoLink({ label: 'x', url: 'https://u:p@example.org/' }), null);
+  assert.equal(sanitizeMedia({ url: 'https://u:p@example.org/a.mp4', label: 'x' }), null);
+});
+
+test('the TV player reports play and error through the callbacks it is given', () => {
+  const listeners = {};
+  const doc = { createElement: () => ({ attributes: {}, setAttribute() {}, addEventListener(type, fn) { listeners[type] = fn; } }) };
+  const events = [];
+  createVideoElement(doc, { url: 'https://example.org/a.mp4', label: 'x' }, { onPlaying: () => events.push('playing'), onError: () => events.push('error') });
+  listeners.playing();
+  listeners.error();
+  assert.deepEqual(events, ['playing', 'error']);
+  // With no callbacks it still builds, and listens to nothing.
+  const bare = {};
+  createVideoElement({ createElement: () => ({ attributes: {}, setAttribute() {}, addEventListener(type) { bare[type] = true; } }) }, { url: 'https://example.org/a.mp4' });
+  assert.deepEqual(bare, {});
+});

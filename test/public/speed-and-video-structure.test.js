@@ -74,3 +74,14 @@ test('summary style and the main interval keep today\'s defaults', async () => {
   assert.match(startApp, /summaryStyle: clampSummaryStyle\(localStorage\.getItem\(STORAGE\.summaryStyle\)\)/);
   assert.match(startApp, /speedOverrideSeconds: clampSpeedOverrideSeconds\(localStorage\.getItem\(STORAGE\.speedOverrideSeconds\)\)/);
 });
+
+test('the video failure paths are wired: the TV page reports back, and a quiet TV ends a direct video', async () => {
+  const [startApp, output] = await Promise.all([
+    read('../../public/controller/start-app.js'),
+    read('../../public/output/output.js')
+  ]);
+  assert.match(startApp, /onMediaStatus: \(status\) => \{\s*if \(status === 'error'\) runtime\.videoFailed\(/);
+  assert.match(startApp, /!connected && ctx\.state\.videoShowing\?\.direct[\s\S]*?runtime\.videoFailed\(/);
+  assert.match(output, /reportMedia\('error'\)/);
+  assert.match(output, /reportMedia\('playing'\)/);
+});

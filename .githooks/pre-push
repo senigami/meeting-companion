@@ -15,7 +15,7 @@ cd "$repo_root" || exit 1
 
 # git exports GIT_DIR and friends to hooks. Left in place they follow every child process into
 # the test suite, where a throwaway `git init` then writes into this repo's .git instead.
-for var in $(env | sed -n 's/^\(GIT_[A-Za-z_]*\)=.*/\1/p'); do
+for var in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do
   unset "$var"
 done
 

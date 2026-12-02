@@ -268,6 +268,36 @@ test('only the controller the TV follows reads as connected; the other one reads
   assert.deepEqual(b.log, []);
 });
 
+test('the TV page reports a video play or error back, and the controller hears only its own session and only those two words', () => {
+  const { a, b } = createChannelPair();
+  const heard = [];
+  createWallPublisher({ state: {} }, { createChannel: () => a, sessionId: 'mine', onMediaStatus: (status) => heard.push(status), ...noTimers });
+  const tv = createWallSubscriber({ onSnapshot() {}, createChannel: () => b, setTimeoutFn: () => 1, clearTimeoutFn() {} });
+  // Its hello made the controller answer with a snapshot, so the TV is latched to 'mine'.
+
+  tv.reportMedia('playing');
+  tv.reportMedia('error');
+  tv.reportMedia('<img src=x onerror=alert(1)>');
+  tv.reportMedia('https://example.org/a.mp4?token=secret');
+  assert.deepEqual(heard, ['playing', 'error']);
+  const fromTv = b.sent.filter((message) => message.type === 'media');
+  assert.deepEqual(fromTv, [
+    { type: 'media', sessionId: 'mine', status: 'playing' },
+    { type: 'media', sessionId: 'mine', status: 'error' }
+  ]);
+
+  b.postMessage({ type: 'media', sessionId: 'someone-else', status: 'error' });
+  b.postMessage({ type: 'media', sessionId: 'mine', status: 'drop table', url: 'https://example.org' });
+  assert.deepEqual(heard, ['playing', 'error']);
+});
+
+test('the TV page says nothing about media until it has a controller to say it to', () => {
+  const { b } = createChannelPair();
+  const tv = createWallSubscriber({ onSnapshot() {}, createChannel: () => b, setTimeoutFn: () => 1, clearTimeoutFn() {} });
+  tv.reportMedia('error');
+  assert.equal(b.sent.some((message) => message.type === 'media'), false);
+});
+
 test('the snapshot media field carries only a plain http(s) media file and a label', () => {
   const base = { transcriptItems: [], mode: 'speaker' };
   assert.equal(buildWallSnapshot(base, { sessionId: 's', rev: 1 }).media, null);

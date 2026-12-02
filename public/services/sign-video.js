@@ -3,13 +3,18 @@
 
 export const TV_WINDOW_NAME = 'meeting-companion-tv';
 export const MAX_SIGN_VIDEO_LINKS = 20;
+const URL_MAX_CHARS = 2048;
 const LABEL_MAX_CHARS = 60;
 const DIRECT_MEDIA = /\.(mp4|webm|m3u8)$/i;
 
 // http and https only: a javascript: or data: link must never reach a window the congregation sees.
 export function parseHttpUrl(value) {
   try {
-    const url = new URL(String(value || '').trim());
+    const text = String(value || '').trim();
+    if (text.length > URL_MAX_CHARS) return null;
+    const url = new URL(text);
+    // A saved link is shown in lists and kept in storage, so one that carries a password is refused.
+    if (url.username || url.password) return null;
     return url.protocol === 'http:' || url.protocol === 'https:' ? url : null;
   } catch {
     return null;
@@ -71,7 +76,7 @@ export function recordingLabel(label) {
 
 // The full-window player for a direct video file. Built here, with the document passed in, so the
 // TV page has nothing to get wrong and the whole thing can be tested without a browser.
-export function createVideoElement(documentImpl, rawMedia) {
+export function createVideoElement(documentImpl, rawMedia, { onPlaying, onError } = {}) {
   const media = sanitizeMedia(rawMedia);
   if (!media) return null;
   const video = documentImpl.createElement('video');
@@ -82,5 +87,7 @@ export function createVideoElement(documentImpl, rawMedia) {
   video.playsInline = true;
   video.setAttribute('aria-label', media.label || 'Sign video');
   video.src = media.url;
+  if (onPlaying) video.addEventListener?.('playing', onPlaying);
+  if (onError) video.addEventListener?.('error', onError);
   return video;
 }

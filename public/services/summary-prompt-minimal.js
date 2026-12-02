@@ -404,12 +404,26 @@ export function buildExtractFactsMessages(recentTranscript = '') {
   ];
 }
 
-// An empty result means "no usable list", and the caller makes one ordinary call instead.
-export function cleanFacts(rawText = '') {
+// The model's reply is untrusted and ends up in the system message, so a line survives only if
+// everything it says is in the input: refusals, preambles, JSON and injected instructions use words
+// the speaker never said and are dropped. An empty result means "no usable list", and the caller
+// makes one ordinary call instead.
+const FACT_FILLER = new Set(['a', 'an', 'the', 'of', 'to', 'and', 'in', 'on', 'at', 'for', 'is', 'are', 'was', 'will', 'by', 'with']);
+
+function factTokens(text) {
+  return String(text).toLowerCase().split(/[^\p{Letter}\p{Number}]+/u).filter(Boolean);
+}
+
+export function cleanFacts(rawText = '', inputText = '') {
+  const heard = new Set(factTokens(inputText));
   const lines = String(rawText)
     .split(/\r?\n/)
     .map((line) => line.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s*/, '').trim())
-    .filter((line) => line && !/^none\.?$/i.test(line));
+    .filter((line) => line && !/^none\.?$/i.test(line))
+    .filter((line) => {
+      const words = factTokens(line).filter((word) => !FACT_FILLER.has(word));
+      return words.length > 0 && words.every((word) => heard.has(word));
+    });
   return lines.slice(0, MAX_FACT_LINES).join('\n').slice(0, MAX_FACT_CHARS).trim();
 }
 
@@ -428,15 +442,15 @@ export function buildMinimalSummarizeMessages({
 } = {}) {
   const text = String(recentTranscript).trim();
   // Reuse the single-message builder for the rules, then strip the transcript it appends: the text
-  // belongs in its own final turn, not inside the instructions. The real word count is passed in
-  // because the rules are built with the text left out, which used to leave the long-input clause
-  // unreachable. A call that already has a facts list got its two steps from the extra call instead.
+  // belongs in its own final turn, not inside the instructions. The rules are built with the text
+  // left out on purpose, exactly as before: the in-prompt two-step clause stays out of the live
+  // request, so the standard request for 60 words or fewer is the one main sent. Long input gets its
+  // second step from the extra call in server/summarization.js instead.
   const facts = String(keepFacts || '').trim();
   const baseRules = style === 'simple'
     ? buildSimpleSystemPrompt({ maxWords, languageText: languageRule(language) })
-    : buildMinimalSummarizePrompt({
-      recentTranscript: '', mode, maxWords, level, language, inputWords: facts ? 0 : wordCount(text)
-    }).replace(/\n*Text:\n*$/, '').trim();
+    : buildMinimalSummarizePrompt({ recentTranscript: '', mode, maxWords, level, language })
+      .replace(/\n*Text:\n*$/, '').trim();
   const rules = facts ? `${baseRules}\n\n${factsClause(facts)}` : baseRules;
 
   // Folded into the system message as data, not more user/assistant turns -- see the block comment

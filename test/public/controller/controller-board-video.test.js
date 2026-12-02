@@ -210,3 +210,18 @@ test('the board stays on while a video shows, even though the TV window stops an
   board.setTvConnected(false);
   assert.equal(elements.root.classList.contains('is-board'), false);
 });
+
+test('a video that failed leaves its notice on the board, and a direct video the TV stopped answering for is not claimed', () => {
+  const { board, elements, ctx } = page();
+  board.setTvConnected(true);
+  ctx.state.videoNotice = 'The video could not play on the TV.';
+  ctx.onBoardChange();
+  assert.equal(elements.boardSignVideoState.textContent, 'The video could not play on the TV.');
+  assert.equal(elements.boardSignVideoBack.hidden, true);
+
+  ctx.state.videoNotice = '';
+  ctx.state.videoShowing = { label: 'Direct file', turnedOnHold: true, direct: true };
+  board.setTvConnected(false);
+  assert.equal(elements.boardTvStatus.textContent, 'TV window: not connected', 'a direct video does not excuse a TV that is gone');
+  assert.equal(elements.boardTvStatus.dataset.problem, 'false', 'the board is already off, so it does not shout');
+});

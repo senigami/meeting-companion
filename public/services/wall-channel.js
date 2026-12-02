@@ -11,6 +11,9 @@ export const SILENT_AFTER_MS = 6000;
 // Three missed heartbeats before the rail stops claiming a TV window is attached.
 export const ACK_STALE_MS = 6500;
 
+// What the TV page may report about a video, and nothing else. A word, never a URL or an error text.
+export const MEDIA_STATUSES = ['playing', 'error'];
+
 const IDLE_COUNTDOWN = { state: 'idle', durationSeconds: 0, startedAt: null };
 
 // Whitelist, never a spread of ctx.state: everything else there (transcript chunks, provider keys,
@@ -72,7 +75,8 @@ export function createWallPublisher(ctx, {
   nowFn = Date.now,
   sessionId = defaultSessionId(),
   onConnectionChange = () => {},
-  onOtherControllerChange = () => {}
+  onOtherControllerChange = () => {},
+  onMediaStatus = () => {}
 } = {}) {
   const channel = createChannel();
   let rev = 0;
@@ -111,6 +115,12 @@ export function createWallPublisher(ctx, {
           lastOtherAt = nowFn();
           setOtherActive(true);
         }
+        return;
+      }
+      // The TV page says whether the video it was given plays. Only for this controller's session,
+      // and only a whitelisted word.
+      if (type === 'media') {
+        if (event.data.sessionId === sessionId && MEDIA_STATUSES.includes(event.data.status)) onMediaStatus(event.data.status);
         return;
       }
       if (type !== 'hello' && type !== 'ack') return;
@@ -207,6 +217,11 @@ export function createWallSubscriber({
   armSilentTimer();
 
   return {
+    // Whitelisted on the way out as well: one of two words, addressed to the controller being followed.
+    reportMedia(status) {
+      if (!channel || sessionId === null || !MEDIA_STATUSES.includes(status)) return;
+      channel.postMessage({ type: 'media', sessionId, status });
+    },
     close() {
       clearTimeoutFn(silentTimer);
       channel?.close();

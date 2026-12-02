@@ -71,7 +71,10 @@ function applyMedia(rawMedia) {
   document.getElementById('outputVideo')?.remove();
   ctx.dom.display.hidden = Boolean(media);
   if (!media) return;
-  document.getElementById('root').appendChild(createVideoElement(document, media));
+  document.getElementById('root').appendChild(createVideoElement(document, media, {
+    onPlaying: () => wall.reportMedia('playing'),
+    onError: () => wall.reportMedia('error')
+  }));
 }
 
 function applySnapshot(snapshot) {
@@ -93,7 +96,7 @@ function applySnapshot(snapshot) {
 }
 
 bindTranscriptViewport(ctx);
-createWallSubscriber({
+const wall = createWallSubscriber({
   onSnapshot: applySnapshot,
   onSilent: () => {
     silentDot.hidden = false;

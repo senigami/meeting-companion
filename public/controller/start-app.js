@@ -379,7 +379,15 @@ export function startApp() {
     shouldGuard: () => ctx.state.tvConnected && ctx.state.transcriptItems.length > 0
   });
   const wallPublisher = createWallPublisher(ctx, {
+    onMediaStatus: (status) => {
+      if (status === 'error') runtime.videoFailed('The video could not play on the TV.');
+    },
     onConnectionChange: (connected) => {
+      // A direct video plays inside the TV page, which keeps answering. If it stops, the video went
+      // with it, so do not keep saying one is showing.
+      if (!connected && ctx.state.videoShowing?.direct) {
+        runtime.videoFailed('The TV window stopped answering, so the video was stopped.');
+      }
       renderOutputStatus(ctx, connected);
       runtime.noteTvConnection(connected);
       board.setTvConnected(connected);
@@ -1053,7 +1061,7 @@ function renderOtherController(open) {
 function renderOutputStatus(ctx, connected) {
   const line = ctx.dom.outputStatus;
   if (!line) return;
-  const video = Boolean(ctx.state.videoShowing);
+  const video = Boolean(ctx.state.videoShowing) && (!ctx.state.videoShowing.direct || connected);
   line.textContent = video ? 'TV is showing a video' : connected ? 'TV window: connected' : 'TV window: not connected';
   line.dataset.connected = String(connected || video);
 }

@@ -59,8 +59,14 @@ export function describeSpeed(state) {
   return `Cards every ${seconds}s (${why})`;
 }
 
+// A page link takes the TV window off this app, so its silence is expected. A direct video file plays
+// inside the TV page, which keeps answering: there the connection is real and decides.
+export function tvIsShowingVideo({ connected, videoShowing }) {
+  return Boolean(videoShowing) && (!videoShowing.direct || Boolean(connected));
+}
+
 export function describeTvStatus({ connected, videoShowing }) {
-  if (videoShowing) return 'TV is showing a video';
+  if (tvIsShowingVideo({ connected, videoShowing })) return 'TV is showing a video';
   return connected ? 'TV window: connected' : 'TV window: not connected';
 }
 
@@ -151,8 +157,8 @@ export function bindControllerBoard(ctx, runtime, {
   }
 
   function renderStatusBar() {
-    const videoShowing = Boolean(ctx.state.videoShowing);
-    setText(el.tvStatus, describeTvStatus({ connected: tvConnected, videoShowing }));
+    const videoShowing = tvIsShowingVideo({ connected: tvConnected, videoShowing: ctx.state.videoShowing });
+    setText(el.tvStatus, describeTvStatus({ connected: tvConnected, videoShowing: ctx.state.videoShowing }));
     if (el.tvStatus) el.tvStatus.dataset.connected = String(tvConnected || videoShowing);
     setText(el.speed, describeSpeed(ctx.state));
     setText(el.nextSend, describeNextSend(ctx.state, nowFn()));
@@ -355,7 +361,7 @@ export function bindControllerBoard(ctx, runtime, {
     el.videoShow.hidden = Boolean(showing);
     el.videoShow.disabled = links.length === 0;
     el.videoBack.hidden = !showing;
-    setText(el.videoState, videoMessage || (showing ? `TV is showing a video: ${showing.label}` : ''));
+    setText(el.videoState, videoMessage || (showing ? `TV is showing a video: ${showing.label}` : ctx.state.videoNotice || ''));
   }
 
   function showSelectedVideo() {
@@ -476,7 +482,7 @@ export function bindControllerBoard(ctx, runtime, {
 
   // While a video shows the TV window is on another page on purpose and stops answering, so the board
   // must not read that silence as the TV being gone and switch itself off under the operator.
-  const tvPresent = () => tvConnected || Boolean(ctx.state.videoShowing);
+  const tvPresent = () => tvConnected || tvIsShowingVideo({ connected: tvConnected, videoShowing: ctx.state.videoShowing });
 
   function applyBoard() {
     const next = isBoardActive(preference, tvPresent()) && isWide();

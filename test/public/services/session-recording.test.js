@@ -144,9 +144,10 @@ test('buildHeaderRecord never carries transcript text or any key material -- met
   // question answered out loud: could this field ever hold a word somebody spoke?
   // summaryStyle added with the simple summary style: one of two fixed words, clamped when built, so
   // it cannot hold anything somebody said.
-  assert.deepEqual(keys, ['appCommit', 'at', 'displayCap', 'intervalSeconds', 'maxWords', 'promptHash', 'provider', 'summaryStyle', 't']);
+  assert.deepEqual(keys, ['appCommit', 'at', 'displayCap', 'intervalSeconds', 'maxWords', 'promptHash', 'provider', 'summaryPipeline', 'summaryStyle', 't']);
   assert.equal(typeof record.displayCap, 'number', 'and it stays a number, never free text');
   assert.match(record.summaryStyle, /^(standard|simple)$/);
+  assert.equal(record.summaryPipeline, 'two-call-over-60', 'a fixed word naming the pipeline, never free text');
 });
 
 test('an older recording with no display cap reports null, which a replay must not read as "no cap"', () => {

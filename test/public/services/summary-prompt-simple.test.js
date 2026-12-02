@@ -77,13 +77,14 @@ test('the prompt hash differs between styles and is stable within one', () => {
   assert.equal(computeSummaryPromptHash(), standard);
 });
 
-test('the long-input two-step clause is reachable through the messages builder in the standard style', () => {
-  const short = buildMinimalSummarizeMessages({ recentTranscript: words(30), mode: 'speaker', maxWords: 10 });
-  assert.doesNotMatch(short[0].content, /two internal steps/i);
-  const long = buildMinimalSummarizeMessages({ recentTranscript: words(31), mode: 'speaker', maxWords: 10 });
-  assert.match(long[0].content, /two internal steps/i);
-  // The text stays out of the rules.
-  assert.doesNotMatch(long[0].content, /word word word word/);
+test('the in-prompt two-step clause is not in the live request at any length', () => {
+  for (const n of [1, 30, 31, 60, 61, 200]) {
+    for (const style of ['standard', 'simple']) {
+      const messages = buildMinimalSummarizeMessages({ recentTranscript: words(n), mode: 'speaker', maxWords: 10, style });
+      assert.doesNotMatch(messages[0].content, /two internal steps/i, `${style} at ${n} words`);
+      assert.equal(messages[1].content, words(n));
+    }
+  }
 });
 
 test('a facts list is added to either style and replaces the two-step clause', () => {

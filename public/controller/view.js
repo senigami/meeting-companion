@@ -1165,10 +1165,17 @@ export function renderReadyCheck(ctx) {
 
   // Green while no TV window has ever connected (the display is this page); once one has, it is the
   // real link state, so a closed or dark TV window cannot read as ready.
-  const displayReady = !ctx.state.tvEverConnected || Boolean(ctx.state.tvConnected);
+  // While a sign video is on the TV the window has left this app on purpose (a page link) or is
+  // playing it (a file), so "not connected, open it again" would send the operator to undo it.
+  const videoShowing = Boolean(ctx.state.videoShowing);
+  const displayReady = !ctx.state.tvEverConnected || Boolean(ctx.state.tvConnected) || videoShowing;
   renderReadyCheckRow(ctx.dom.readyCheckDisplayDot, ctx.dom.readyCheckDisplayFix, displayReady, {
     fix: 'TV window not connected. Open it again with Open TV window.'
   });
+  if (videoShowing && ctx.dom.readyCheckDisplayFix) {
+    ctx.dom.readyCheckDisplayFix.textContent = 'TV is showing a video';
+    ctx.dom.readyCheckDisplayFix.hidden = false;
+  }
 }
 
 // Real state, not a feature-detect: both the browser-speech and OpenAI transcription paths open

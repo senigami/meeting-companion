@@ -188,6 +188,27 @@ test('every response carries a CSP that would stop injected markup from loading 
   assert.equal(response.headers['x-content-type-options'], 'nosniff');
 });
 
+test('the CSP lets the TV page play a video from another https host, and nothing wider', async () => {
+  const app = keylessApp();
+  // One middleware sets the header on every response, the TV page's included.
+  const response = await invoke(app, { url: '/api/config' });
+  const csp = response.headers['content-security-policy'];
+  const directives = new Map(csp.split(';').map((d) => d.trim()).filter(Boolean).map((d) => {
+    const [name, ...tokens] = d.split(/\s+/);
+    return [name, tokens];
+  }));
+
+  assert.deepEqual(directives.get('media-src'), ["'self'", 'https:', 'blob:']);
+  for (const wide of ['*', 'http:', 'data:', 'filesystem:']) {
+    assert.equal(directives.get('media-src').includes(wide), false, `media-src must not allow ${wide}`);
+  }
+  // Nothing else was opened up with it.
+  assert.deepEqual(directives.get('script-src'), ["'self'", "'wasm-unsafe-eval'"]);
+  assert.equal(directives.has('connect-src'), false);
+  assert.deepEqual(directives.get('default-src'), ["'self'"]);
+  assert.deepEqual(directives.get('object-src'), ["'none'"]);
+});
+
 test('the CSP permits WebAssembly, or live transcription silently breaks', async () => {
   // Silero VAD (public/services/transcription/vad-loader.js) loads ONNX Runtime's WASM build and
   // calls WebAssembly.instantiate. CSP gates that independently of 'self' -- fetching the .wasm

@@ -975,10 +975,21 @@ export function createRuntime(ctx, deps = {}) {
   mediaDevicesImpl?.addEventListener?.('devicechange', refreshMicReadiness);
 
   function handleTranscriptEvent(event) {
+    // The recognizer ended or restarted: whatever interim result it held will never get a final.
+    if (event?.type === 'restart') {
+      resetInterimSplit();
+      return;
+    }
     if (!event?.text) return;
     noteTranscriptActivity();
 
     if (event.type === 'final') {
+      // Words already committed from this utterance by an interim split are not sent again. The final
+      // ends the utterance, so the tracking resets whether or not anything was committed, and before
+      // the language filter below can return: a dropped final is still the end of that utterance.
+      const prefix = liveConsumed();
+      const trimmed = prefix.length ? stripConsumedPrefix(event.text, prefix) : { text: event.text };
+      resetInterimSplit();
       // The English-only setting drops foreign-script chunks before they can reach the bucket, where
       // the summarizer would translate or gloss them into a card.
       if (ctx.state.speechLanguage !== 'auto' && hasNonLatinLetter(event.text)) {
@@ -992,10 +1003,7 @@ export function createRuntime(ctx, deps = {}) {
       // summarized. Reading ctx.state.mode at summarize time let backlogged Information-mode
       // announcements drain and get labelled as Speaker once the operator had since switched modes.
       const capturedAt = nowFn();
-      // Words already committed from this utterance by an interim split are not sent again. The
-      // final ends the utterance, so the tracking resets whether or not anything was committed.
-      const finalText = consumedWords.length ? stripConsumedPrefix(event.text, consumedWords).text : event.text;
-      resetInterimSplit();
+      const finalText = trimmed.text;
       if (!finalText) {
         ctx.state.transcriptPreview = '';
         showRecentTranscript();
@@ -1026,6 +1034,16 @@ export function createRuntime(ctx, deps = {}) {
       }
     } else if (event.type === 'partial') {
       const raw = normalizeText(event.text);
+      const prefix = liveConsumed();
+      if (prefix.length) {
+        // A partial that no longer starts like the committed head is a new utterance: forget the head.
+        if (stripConsumedPrefix(raw, prefix).how === 'mismatch') {
+          consumedWords = [];
+          interim.startedAt = null;
+        } else {
+          consumedSeenAt = nowFn();
+        }
+      }
       noteInterim(raw);
       ctx.state.transcriptPreview = previewWithoutCommitted(raw);
     }
@@ -1045,13 +1063,30 @@ export function createRuntime(ctx, deps = {}) {
   // sent twice. interim-split.js owns the choices; this owns the clock and the bucket.
   let interim = { text: '', changedAt: 0, startedAt: null };
   let consumedWords = [];
+  let consumedSeenAt = 0;
   let splitTimer = null;
+  // Chrome keeps sending partials while it hears speech, so a committed head that has seen none for
+  // this long belongs to an utterance whose final was lost.
+  const CONSUMED_MAX_AGE_MS = 20000;
+
+  function cancelSplitTimer() {
+    clearTimeoutFn(splitTimer);
+    splitTimer = null;
+  }
 
   function resetInterimSplit() {
     interim = { text: '', changedAt: 0, startedAt: null };
     consumedWords = [];
-    clearTimeoutFn(splitTimer);
-    splitTimer = null;
+    cancelSplitTimer();
+  }
+
+  // The committed head still worth trimming, or nothing. A final that arrives after Stop, a speaker
+  // change or a mode change is still the end of the same utterance and must not resend its head, so
+  // those paths keep the head and it goes when that final arrives, when a different utterance shows
+  // it no longer matches, or when it has gone quiet for too long.
+  function liveConsumed() {
+    if (consumedWords.length && nowFn() - consumedSeenAt > CONSUMED_MAX_AGE_MS) consumedWords = [];
+    return consumedWords;
   }
 
   function noteInterim(raw) {
@@ -1068,7 +1103,8 @@ export function createRuntime(ctx, deps = {}) {
   }
 
   function uncommittedInterim() {
-    return consumedWords.length ? stripConsumedPrefix(interim.text, consumedWords).text : interim.text;
+    const prefix = liveConsumed();
+    return prefix.length ? stripConsumedPrefix(interim.text, prefix).text : interim.text;
   }
 
   // True when it committed a head and started the drain itself, so the tick must not start another.
@@ -1112,7 +1148,8 @@ export function createRuntime(ctx, deps = {}) {
     if (ctx.state.transcriptChunks.length === beforeLength) return false;
     queueRecord(() => buildChunkRecord({ at: capturedAt, mode: capturedMode, speaker: capturedSpeaker, text: head }));
     queueRecord(() => buildInterimSplitRecord({ at: capturedAt, words: point.count, reason: point.reason }));
-    consumedWords = consumedWords.concat(head.split(' ').filter(Boolean));
+    consumedWords = liveConsumed().concat(head.split(' ').filter(Boolean));
+    consumedSeenAt = capturedAt;
     ctx.state.transcriptPreview = tail;
     interim.startedAt = capturedAt;
     showRecentTranscript();
@@ -2763,14 +2800,10 @@ export function createRuntime(ctx, deps = {}) {
     updateStatus(ctx, `Words per card set to ${clamped}.`);
   }
 
-  // Internal only now (#56): the update-interval slider is read-only in the UI, driven entirely by
-  // recomputeSummaryInterval above. Kept as a plain setter -- rather than folded into that function --
-  // because tests and internal callers still need a way to force a specific interval directly, without
-  // going through the words/pace arithmetic. Deliberately unclamped by any pace-derived floor (that
-  // floor was removed with usableIntervalFloor, reading-pace.js, #56 review) -- only the control's own
-  // MIN/MAX range still applies, via clampSummaryIntervalSeconds below. Nothing persists this value any
-  // more (#56 review): the interval is fully re-derived from summaryMaxWords and the pace at every
-  // boot, so a stored number here was a write with no read path.
+  // Internal only: the slider goes through setSpeedOverride (above), which is persisted and owns the
+  // word limit that goes with an interval. This plain setter stays for tests and internal callers that
+  // need to force a specific interval directly, without the words/pace arithmetic or any storage.
+  // Only the control's own MIN/MAX range applies, via clampSummaryIntervalSeconds below.
   function setSummaryInterval(nextInterval) {
     const next = clampSummaryIntervalSeconds(nextInterval, ctx.state.summaryIntervalSeconds);
     if (next === ctx.state.summaryIntervalSeconds) return;
@@ -2973,7 +3006,9 @@ export function createRuntime(ctx, deps = {}) {
 
   async function stopListening() {
     ctx.state.listening = false;
-    resetInterimSplit();
+    // Only the timer goes: Chrome delivers the final for a pending utterance after stop(), and it has
+    // to be trimmed against the head already sent. The next Start clears the rest.
+    cancelSplitTimer();
     flushHeld();
     // Cato, PR #149 rounds 3-4: Stop is unambiguously "the meeting is over", so any lingering pause
     // state gets cleared here, as early as possible, rather than left for the next pause/resume
@@ -3356,7 +3391,8 @@ export function createRuntime(ctx, deps = {}) {
   // clear. settleMs 0 is the same forced drain stopListening uses, for the same reason: nothing else
   // will ever come along to flush that tail.
   async function startNewSpeaker() {
-    resetInterimSplit();
+    // The outgoing speaker's final can still arrive; see liveConsumed.
+    cancelSplitTimer();
     // Wait out any call already in flight FIRST, exactly as stopListening does a few lines below,
     // and for a sharper reason here. summarizeCurrentText returns early while summarizeInFlight
     // is set, so without this the drain is silently skipped while the history is cleared anyway.
@@ -3394,9 +3430,11 @@ export function createRuntime(ctx, deps = {}) {
     const turnedOnHold = alreadyShowing ? alreadyShowing.turnedOnHold : !cardHold.isHeld();
     if (turnedOnHold) cardHold.setHeld(true);
     const direct = isDirectMediaUrl(url);
+    ctx.state.videoNotice = '';
     ctx.state.videoShowing = { label, turnedOnHold, direct };
     ctx.state.wallMedia = direct ? { url, label } : null;
     queueRecord(() => buildVideoShowRecord({ at: nowFn(), label }));
+    renderReadyCheck(ctx);
     ctx.onWallChange?.(ctx);
     ctx.onVideoChange?.();
     ctx.onBoardChange?.();
@@ -3407,10 +3445,22 @@ export function createRuntime(ctx, deps = {}) {
     if (!showing) return false;
     ctx.state.videoShowing = null;
     ctx.state.wallMedia = null;
+    ctx.state.videoNotice = '';
     if (showing.turnedOnHold) cardHold.setHeld(false);
     queueRecord(() => buildVideoHideRecord({ at: nowFn() }));
+    renderReadyCheck(ctx);
     ctx.onWallChange?.(ctx);
     ctx.onVideoChange?.();
+    ctx.onBoardChange?.();
+    return true;
+  }
+
+  // The TV could not play the video, or the TV window went quiet while a direct video was on it.
+  // Stop claiming a video is showing, say so, and give back a hold the video itself set (never one
+  // the operator set).
+  function videoFailed(notice = 'The video could not play on the TV.') {
+    if (!hideVideo()) return false;
+    ctx.state.videoNotice = notice;
     ctx.onBoardChange?.();
     return true;
   }
@@ -3495,6 +3545,7 @@ export function createRuntime(ctx, deps = {}) {
     pacingForMode,
     showVideo,
     hideVideo,
+    videoFailed,
     videoState: () => ctx.state.videoShowing || null,
     setWordsPerCard,
     applyReadingPaceProfile,
