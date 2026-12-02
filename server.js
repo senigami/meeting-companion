@@ -7,6 +7,7 @@ import { toFile } from 'openai';
 import { getProviderKeyState } from './public/services/provider-credentials.js';
 import { listAvailableSources } from './public/services/registry.js';
 import { normalizeText } from './public/services/text.js';
+import { clampSpeechLanguage } from './public/services/view-settings.js';
 import { summarizeWithSource } from './server/summarization.js';
 import { DEFAULT_OPENAI_MODEL, DEFAULT_ANTHROPIC_MODEL } from './server/model-config.js';
 import { createSessionRecorder } from './server/session-recorder.js';
@@ -101,6 +102,17 @@ export function createApp({
 
   app.use(express.static('public'));
 
+  // Reads `req.socket.remoteAddress` -- the raw connection peer -- rather than `req.ip`, because
+  // `req.ip` can become header-derived if `trust proxy` is ever enabled, and a header-spoofable
+  // privacy guard is worse than none: it reads as protection while offering none. Defined above the
+  // routes that use it: a `const` is not usable before its line runs.
+  const loopbackOnly = (message) => (req, res, next) => {
+    if (!isLoopbackAddress(req.socket?.remoteAddress)) {
+      return res.status(403).json({ error: message });
+    }
+    next();
+  };
+
   app.get('/api/config', (req, res) => {
     res.json({
       hasOpenAIKey: Boolean(resolveOpenAIClient({ openaiApiKey, createOpenAIClientFn, providerKeyStore })),
@@ -122,7 +134,7 @@ export function createApp({
     });
   });
 
-  app.post('/api/provider/key', (req, res) => {
+  app.post('/api/provider/key', loopbackOnly('Saving a provider key is disabled for requests not originating from this machine.'), (req, res) => {
     const { provider = '', apiKey = '' } = req.body || {};
     if (!isSupportedProvider(provider)) {
       return res.status(400).json({ error: 'Unsupported provider.' });
@@ -141,7 +153,7 @@ export function createApp({
     });
   });
 
-  app.delete('/api/provider/key', (req, res) => {
+  app.delete('/api/provider/key', loopbackOnly('Removing a provider key is disabled for requests not originating from this machine.'), (req, res) => {
     const { provider = '' } = req.body || {};
     if (!isSupportedProvider(provider)) {
       return res.status(400).json({ error: 'Unsupported provider.' });
@@ -159,7 +171,7 @@ export function createApp({
     try {
       // No `mode`: transcription returns the words that were said, and everything about what kind
       // of meeting this is belongs to summarization. See issues #27 and #29.
-      const { apiKey = '', audioBase64 = '', mimeType = 'audio/webm', filename = 'meeting-companion.webm' } = req.body || {};
+      const { apiKey = '', audioBase64 = '', mimeType = 'audio/webm', filename = 'meeting-companion.webm', language = 'en' } = req.body || {};
       const client = resolveOpenAIClient({ apiKey, openaiApiKey, createOpenAIClientFn, providerKeyStore });
       if (!client) {
         return res.status(400).json({ error: 'OPENAI_API_KEY is not set.' });
@@ -183,10 +195,11 @@ export function createApp({
       // example." and got back "Church meeting audio", "Capture the specific story," and
       // "Invitation." on chunks where nothing was said (issue #27). Vocabulary hints are no safer;
       // a glossary prompt has been reported coming back verbatim the same way.
+      // Auto leaves `language` out so the model detects it; English pins it. Anything else is English.
       const transcription = await client.audio.transcriptions.create({
         file,
         model: 'gpt-4o-transcribe',
-        language: 'en'
+        ...(clampSpeechLanguage(language) === 'auto' ? {} : { language: 'en' })
       });
 
       res.json({ text: normalizeText(transcription.text || '') });
@@ -200,7 +213,7 @@ export function createApp({
 
   app.post('/api/summarize', async (req, res) => {
     try {
-      const { source = 'openai', apiKey = '', mode = 'speaker', recentTranscript = '', visibleLines = [], maxWords, level, language, history = [] } = req.body || {};
+      const { source = 'openai', apiKey = '', mode = 'speaker', recentTranscript = '', visibleLines = [], maxWords, level, language, summaryStyle, history = [] } = req.body || {};
       const result = await summarizeWithSource({
         source,
         mode,
@@ -209,6 +222,7 @@ export function createApp({
         maxWords,
         level,
         language,
+        summaryStyle,
         history: sanitizeSummaryHistory(history),
         openaiApiKey: source === 'openai'
           ? resolveOpenAIApiKey({ apiKey, openaiApiKey, providerKeyStore })
@@ -279,11 +293,9 @@ export function createApp({
   // is not a new external network surface. A write failure degrades to { ok: false } and is never
   // thrown -- the client is expected to treat that as "recording stopped," never as a reason to
   // interrupt transcription or summarization.
-  // ORDERING MATTERS: this route must stay registered ABOVE refuseUnlessLoopback. That middleware is
-  // mounted on the `/api/recording/:id` prefix, which also matches this path, so moving this handler
-  // below it would silently start refusing appends from any non-local client. Appends are deliberately
-  // not loopback-gated (see the guard's own comment); only readback is.
-  app.post('/api/recording/append', async (req, res) => {
+  // Loopback-gated like readback: recorded text is as sensitive as a key (INV-12), and a machine on
+  // the venue's wifi has no reason to write into the operator's session file.
+  app.post('/api/recording/append', loopbackOnly('Recording is disabled for requests not originating from this machine.'), async (req, res) => {
     try {
       const { sessionId = '', records = [] } = req.body || {};
       const result = await sessionRecorder.appendRecords(sessionId, records);
@@ -308,18 +320,8 @@ export function createApp({
   // losing it to a cleared browser or an unmovable localStorage entry loses the only copy. Same
   // discipline as /api/recording/append: a write failure degrades to { ok: false } and is never
   // thrown, and the measured cards/timings never appear in the response.
-  // Defined here rather than beside the recording routes because the reading-pace POST below is the
-  // first user of it. Reads `req.socket.remoteAddress` -- the raw connection peer -- rather than
-  // `req.ip`, because `req.ip` can become header-derived if `trust proxy` is ever enabled, and a
-  // header-spoofable privacy guard is worse than none: it reads as protection while offering none.
-  const loopbackOnly = (message) => (req, res, next) => {
-    if (!isLoopbackAddress(req.socket?.remoteAddress)) {
-      return res.status(403).json({ error: message });
-    }
-    next();
-  };
 
-  // ORDERING MATTERS, same reason as /api/recording/append above: this route must stay registered
+  // ORDERING MATTERS: this route must stay registered
   // ABOVE the refuseUnlessLoopback USE-mounts (further down), which sit on the
   // `/api/reading-pace/:name` prefix that also matches this path.
   //

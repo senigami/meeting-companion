@@ -33,6 +33,19 @@ test('openai summarizer never forwards previousBlock, even if a caller still pas
   assert.ok(!('previousBlock' in JSON.parse(request.options.body)));
 });
 
+test('openai summarizer sends the summary style so the server can pick the prompt', async () => {
+  let body = null;
+  const summarizer = createOpenAISummarizer({
+    fetchImpl: async (url, options) => {
+      body = JSON.parse(options.body);
+      return { ok: true, json: async () => ({ line: '' }) };
+    }
+  });
+  await summarizer.summarize({ recentTranscript: 'Some words.', summaryStyle: 'simple', maxWords: 9 });
+  assert.equal(body.summaryStyle, 'simple');
+  assert.equal(body.maxWords, 9);
+});
+
 // #177: `unanswered` is passed straight through from the server response. The server is the only
 // place that ever sees the raw reply before cleanModelLinesWithLoss rejects it -- by the time
 // `data.line` reaches this driver, a refusal/non-answer is already filtered out of it, so

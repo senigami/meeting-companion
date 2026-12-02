@@ -179,6 +179,31 @@ test('transcription call carries no prompt at all, in any mode', async () => {
   }
 });
 
+test('Auto-detect omits the language parameter from the transcription call, and English pins it', async () => {
+  const seen = [];
+  const transcriptionClient = {
+    audio: { transcriptions: { create: async (params) => { seen.push(params); return { text: 'hola' }; } } }
+  };
+  const app = createApp({ openaiApiKey: 'openai-key', createOpenAIClientFn: () => transcriptionClient });
+  const audioBase64 = Buffer.from('fake-audio').toString('base64');
+
+  for (const language of ['auto', 'en', undefined, 'fr', 'AUTO']) {
+    await invoke(app, {
+      method: 'POST',
+      url: '/api/transcribe',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ audioBase64, language })
+    });
+  }
+
+  assert.equal(seen.length, 5);
+  assert.equal('language' in seen[0], false, 'auto must not send a language');
+  assert.equal(seen[1].language, 'en');
+  assert.equal(seen[2].language, 'en', 'no language in the request still means English');
+  assert.equal(seen[3].language, 'en', 'an unknown value is English, never passed through');
+  assert.equal(seen[4].language, 'en');
+});
+
 test('transcription call is not made with stream: true', async () => {
   let receivedParams = null;
   const transcriptionClient = {

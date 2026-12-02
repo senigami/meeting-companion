@@ -11,7 +11,7 @@ export function createOpenAISummarizer({
   return {
     id: 'openai',
     label: 'OpenAI',
-    async summarize({ mode = 'speaker', recentTranscript = '', visibleLines = [], maxWords, level, language, history = [] } = {}) {
+    async summarize({ mode = 'speaker', recentTranscript = '', visibleLines = [], maxWords, level, language, summaryStyle, history = [] } = {}) {
       const text = String(recentTranscript).trim();
       if (!text) return { line: '' };
 
@@ -25,6 +25,7 @@ export function createOpenAISummarizer({
           maxWords,
           level,
           language,
+          summaryStyle,
           history
         })
       }, { setTimeoutFn, clearTimeoutFn });

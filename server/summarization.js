@@ -1,6 +1,11 @@
 import { cleanModelLinesWithLoss, RUNAWAY_LINE_GUARD, SUMMARY_MAX_WORDS } from '../public/services/summary-prompt.js';
-import { SUMMARY_INTERVAL_MAX_SECONDS, clampSpeechLanguage } from '../public/services/view-settings.js';
-import { buildMinimalSummarizeMessages } from '../public/services/summary-prompt-minimal.js';
+import { SUMMARY_INTERVAL_MAX_SECONDS, clampSpeechLanguage, clampSummaryStyle } from '../public/services/view-settings.js';
+import {
+  buildExtractFactsMessages,
+  buildMinimalSummarizeMessages,
+  cleanFacts,
+  needsTwoPass
+} from '../public/services/summary-prompt-minimal.js';
 import { isSummaryLevel } from '../public/services/summary-level.js';
 import { responseErrorMessage } from '../public/services/response.js';
 import { shortenToLimit } from '../public/services/text.js';
@@ -70,6 +75,20 @@ export function replyTokenBudget({ level, maxWords }) {
   return lines * maxWords * TOKENS_PER_WORD + TOKEN_SLACK;
 }
 
+// The fact list is at most a dozen short lines (cleanFacts bounds it), so a fixed ceiling is enough.
+const FACTS_MAX_TOKENS = 300;
+
+// First of the two calls for long input. Any failure, or an empty list, returns '' and the caller
+// makes its one ordinary call: a card is never lost because the helper call went wrong.
+async function gatherFacts(text, callOnce) {
+  if (!needsTwoPass(text)) return '';
+  try {
+    return cleanFacts(await callOnce(buildExtractFactsMessages(text), FACTS_MAX_TOKENS));
+  } catch {
+    return '';
+  }
+}
+
 export async function summarizeWithSource({
   source = 'openai',
   mode = 'speaker',
@@ -79,6 +98,7 @@ export async function summarizeWithSource({
   level = 'condense',
   language = 'en',
   history = [],
+  summaryStyle = 'standard',
   openaiApiKey = process.env.OPENAI_API_KEY || '',
   anthropicApiKey = process.env.ANTHROPIC_API_KEY || '',
   anthropicModel = DEFAULT_ANTHROPIC_MODEL,
@@ -99,6 +119,7 @@ export async function summarizeWithSource({
   const words = boundWords(maxWords);
   // Untrusted request input, like maxWords: anything but an allowed value becomes English-only.
   const speechLanguage = clampSpeechLanguage(language);
+  const style = clampSummaryStyle(summaryStyle);
 
   switch (source || 'openai') {
     case 'openai':
@@ -116,7 +137,8 @@ export async function summarizeWithSource({
         // this is where an untrusted request body arrives.
         level: mode === 'information' ? 'condense' : (isSummaryLevel(level) ? level : 'condense'),
         language: speechLanguage,
-        history
+        history,
+        style
       });
     case 'claude':
       return summarizeWithClaude({
@@ -131,14 +153,15 @@ export async function summarizeWithSource({
         // line, so an announcements round would lose every fact after the first.
         level: mode === 'information' ? 'condense' : (isSummaryLevel(level) ? level : 'condense'),
         language: speechLanguage,
-        history
+        history,
+        style
       });
     default:
       throw new Error(`Unsupported summarization source: ${source}`);
   }
 }
 
-async function summarizeWithOpenAI({ apiKey, fetchImpl, mode, recentTranscript, visibleLines, maxWords, level = 'condense', language = 'en', history = [] }) {
+async function summarizeWithOpenAI({ apiKey, fetchImpl, mode, recentTranscript, visibleLines, maxWords, level = 'condense', language = 'en', history = [], style = 'standard' }) {
   if (!apiKey) {
     return { line: '', reason: 'OPENAI_API_KEY is not set. Manual mode still works.' };
   }
@@ -146,7 +169,11 @@ async function summarizeWithOpenAI({ apiKey, fetchImpl, mode, recentTranscript, 
   // buildMinimalSummarizeMessages is the conversational-turns prompt proven in
   // scripts/simulate-meeting.js (real user/assistant turns instead of prior context pasted into
   // one message). The Claude path below also uses it (#47) -- both providers share one prompt now.
-  const messages = buildMinimalSummarizeMessages({ recentTranscript, mode, maxWords, level, language, history });
+  const callOpenAI = async (messages, maxTokens) => (await callProvider({
+    provider: 'openai', apiKey, messages, maxTokens, model: DEFAULT_OPENAI_MODEL, fetchImpl
+  })).text;
+  const keepFacts = await gatherFacts(recentTranscript, callOpenAI);
+  const messages = buildMinimalSummarizeMessages({ recentTranscript, mode, maxWords, level, language, history, style, keepFacts });
   // The request/response adapter (building the call, parsing the reply text, classifying failure)
   // lives in packages/ai-provider -- see issue #9. Everything above and below this call is
   // calibrated to THIS app's reading-load model and stays here.
@@ -234,7 +261,8 @@ async function summarizeWithClaude({
   maxWords,
   level = 'condense',
   language = 'en',
-  history = []
+  history = [],
+  style = 'standard'
 }) {
   if (!anthropicApiKey) {
     return { line: '', reason: 'ANTHROPIC_API_KEY is not set. Manual mode still works.' };
@@ -252,7 +280,11 @@ async function summarizeWithClaude({
   // buildMinimalSummarizeMessages returns [system, ...history turns, user]. Splitting the system
   // message into Anthropic's top-level `system` field is now the package's job (packages/ai-provider,
   // issue #9) -- one canonical messages array goes in for both providers.
-  const messages = buildMinimalSummarizeMessages({ recentTranscript, mode, maxWords, level, language, history });
+  const callClaude = async (messages, maxTokens) => (await callProvider({
+    provider: 'claude', apiKey: anthropicApiKey, messages, maxTokens, model: anthropicModel, fetchImpl
+  })).text;
+  const keepFacts = await gatherFacts(recentTranscript, callClaude);
+  const messages = buildMinimalSummarizeMessages({ recentTranscript, mode, maxWords, level, language, history, style, keepFacts });
 
   let rawText;
   try {
