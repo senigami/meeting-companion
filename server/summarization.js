@@ -9,6 +9,7 @@ import {
 import { isSummaryLevel } from '../public/services/summary-level.js';
 import { responseErrorMessage } from '../public/services/response.js';
 import { shortenToLimit } from '../public/services/text.js';
+import { DEFAULT_FETCH_TIMEOUT_MS } from '../public/services/fetch-timeout.js';
 import { DEFAULT_OPENAI_MODEL, DEFAULT_ANTHROPIC_MODEL } from './model-config.js';
 import { callProvider, ProviderError, PROVIDER_ERROR_TYPES } from '../packages/ai-provider/index.js';
 
@@ -78,15 +79,28 @@ export function replyTokenBudget({ level, maxWords }) {
 // The fact list is at most a dozen short lines (cleanFacts bounds it), so a fixed ceiling is enough.
 const FACTS_MAX_TOKENS = 300;
 
-// First of the two calls for long input. Any failure, or an empty list, returns '' and the caller
-// makes its one ordinary call: a card is never lost because the helper call went wrong.
-async function gatherFacts(text, callOnce) {
-  if (!needsTwoPass(text)) return '';
+// The helper call gets its own short bound, and the second call gets what is left of the time the
+// browser waits for this whole request, so the two together never outlast it (a call the browser has
+// given up on is paid for and thrown away).
+const FACTS_TIMEOUT_MS = 4000;
+const MIN_SECOND_CALL_MS = 2000;
+const BUDGET_MARGIN_MS = 500;
+
+// First of the two calls for long input. Any failure, a timeout, or a list with nothing in it that
+// the speaker said returns '' and the caller makes its one ordinary call, which is main's request:
+// a card is never lost because the helper call went wrong. `timeoutMs` is the bound for the second
+// call, or undefined (the provider default) when no helper call was made.
+async function gatherFacts(text, callOnce, nowFn = Date.now) {
+  if (!needsTwoPass(text)) return { facts: '', timeoutMs: undefined };
+  const startedAt = nowFn();
+  let facts = '';
   try {
-    return cleanFacts(await callOnce(buildExtractFactsMessages(text), FACTS_MAX_TOKENS));
+    facts = cleanFacts(await callOnce(buildExtractFactsMessages(text), FACTS_MAX_TOKENS, FACTS_TIMEOUT_MS), text);
   } catch {
-    return '';
+    facts = '';
   }
+  const left = DEFAULT_FETCH_TIMEOUT_MS - (nowFn() - startedAt) - BUDGET_MARGIN_MS;
+  return { facts, timeoutMs: Math.max(MIN_SECOND_CALL_MS, left) };
 }
 
 export async function summarizeWithSource({
@@ -169,10 +183,10 @@ async function summarizeWithOpenAI({ apiKey, fetchImpl, mode, recentTranscript, 
   // buildMinimalSummarizeMessages is the conversational-turns prompt proven in
   // scripts/simulate-meeting.js (real user/assistant turns instead of prior context pasted into
   // one message). The Claude path below also uses it (#47) -- both providers share one prompt now.
-  const callOpenAI = async (messages, maxTokens) => (await callProvider({
-    provider: 'openai', apiKey, messages, maxTokens, model: DEFAULT_OPENAI_MODEL, fetchImpl
+  const callOpenAI = async (messages, maxTokens, timeoutMs) => (await callProvider({
+    provider: 'openai', apiKey, messages, maxTokens, model: DEFAULT_OPENAI_MODEL, fetchImpl, timeoutMs
   })).text;
-  const keepFacts = await gatherFacts(recentTranscript, callOpenAI);
+  const { facts: keepFacts, timeoutMs: secondCallMs } = await gatherFacts(recentTranscript, callOpenAI);
   const messages = buildMinimalSummarizeMessages({ recentTranscript, mode, maxWords, level, language, history, style, keepFacts });
   // The request/response adapter (building the call, parsing the reply text, classifying failure)
   // lives in packages/ai-provider -- see issue #9. Everything above and below this call is
@@ -185,7 +199,8 @@ async function summarizeWithOpenAI({ apiKey, fetchImpl, mode, recentTranscript, 
       messages,
       maxTokens: replyTokenBudget({ level, maxWords }),
       model: DEFAULT_OPENAI_MODEL,
-      fetchImpl
+      fetchImpl,
+      timeoutMs: secondCallMs
     }));
   } catch (error) {
     rawText = emptyReplyOrRethrow(error);
@@ -280,10 +295,10 @@ async function summarizeWithClaude({
   // buildMinimalSummarizeMessages returns [system, ...history turns, user]. Splitting the system
   // message into Anthropic's top-level `system` field is now the package's job (packages/ai-provider,
   // issue #9) -- one canonical messages array goes in for both providers.
-  const callClaude = async (messages, maxTokens) => (await callProvider({
-    provider: 'claude', apiKey: anthropicApiKey, messages, maxTokens, model: anthropicModel, fetchImpl
+  const callClaude = async (messages, maxTokens, timeoutMs) => (await callProvider({
+    provider: 'claude', apiKey: anthropicApiKey, messages, maxTokens, model: anthropicModel, fetchImpl, timeoutMs
   })).text;
-  const keepFacts = await gatherFacts(recentTranscript, callClaude);
+  const { facts: keepFacts, timeoutMs: secondCallMs } = await gatherFacts(recentTranscript, callClaude);
   const messages = buildMinimalSummarizeMessages({ recentTranscript, mode, maxWords, level, language, history, style, keepFacts });
 
   let rawText;
@@ -294,7 +309,8 @@ async function summarizeWithClaude({
       messages,
       maxTokens: replyTokenBudget({ level, maxWords }),
       model: anthropicModel,
-      fetchImpl
+      fetchImpl,
+      timeoutMs: secondCallMs
     }));
   } catch (error) {
     // A 200 with no usable content was an empty reply before the extraction, not a failure -- see
