@@ -198,3 +198,18 @@ test('restoreHead puts a rejected card back at the front with a fresh hold time'
   clock.advance(3000);
   assert.deepEqual(released, ['a', 'b']);
 });
+
+test('undoing a reject with a hold time of zero delivers the card without further action', () => {
+  const { released, hold } = harness(0);
+  hold.setHeld(true);
+  hold.hold('a');
+  const rejected = hold.rejectHead();
+  hold.setHeld(false);
+  hold.setHeld(true);
+  hold.restoreHead(rejected);
+  hold.setHeld(false);
+  assert.deepEqual(released, ['a']);
+  const second = harness(0);
+  second.hold.restoreHead('b');
+  assert.deepEqual(second.released, ['b'], 'restoring with nothing to wait for goes straight out');
+});

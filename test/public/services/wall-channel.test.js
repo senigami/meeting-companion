@@ -75,6 +75,8 @@ test('rev rises on every publish and the connection flips on hello', () => {
   assert.equal(publisher.isConnected(), false);
 
   b.postMessage({ type: 'hello' });
+  assert.equal(publisher.isConnected(), false, 'a hello alone is not proof, the ack that follows is');
+  b.postMessage({ type: 'ack', sessionId: 's1', rev: 1 });
   assert.equal(publisher.isConnected(), true);
   assert.deepEqual(changes, [true]);
 });
@@ -243,4 +245,25 @@ test('only changes that reflow the cards count as a viewer-settings change', () 
   assert.equal(didViewerSettingsChange(base, { ...base, showDisplayCountdown: false }), false);
   assert.equal(didViewerSettingsChange(base, { ...base, fontSize: 90 }), true);
   assert.equal(didViewerSettingsChange(base, { ...base, displayMargin: 10 }), true);
+});
+
+test('only the controller the TV follows reads as connected; the other one reads not connected', () => {
+  const hub = createHub();
+  const ctx = { state: { transcriptItems: [] } };
+  const make = (id) => {
+    const log = [];
+    const publisher = createWallPublisher(ctx, {
+      createChannel: hub.end.bind(hub), sessionId: id, setIntervalFn: () => 1, clearIntervalFn() {},
+      onConnectionChange: (c) => log.push(c)
+    });
+    return { publisher, log };
+  };
+  const a = make('A');
+  const b = make('B');
+  createWallSubscriber({ createChannel: hub.end.bind(hub), onSnapshot() {}, setTimeoutFn: () => 1, clearTimeoutFn() {} });
+  a.publisher.publish();
+  b.publisher.publish();
+  assert.equal(a.publisher.isConnected(), true);
+  assert.equal(b.publisher.isConnected(), false);
+  assert.deepEqual(b.log, []);
 });

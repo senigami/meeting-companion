@@ -98,7 +98,7 @@ export function createCardHold({
     restoreHead(entry) {
       entries.unshift(entry);
       endEditState();
-      arm();
+      settle();
       onChange();
     },
     // Lets every held card go, in order, whatever Hold TV or an open edit says. For the moments a

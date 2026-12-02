@@ -110,9 +110,16 @@ export function createWallPublisher(ctx, {
         return;
       }
       if (type !== 'hello' && type !== 'ack') return;
+      // An ack names the controller it answers; one for another session is not ours.
+      if (type === 'ack' && event.data.sessionId !== undefined && event.data.sessionId !== sessionId) return;
+      // A hello goes to every controller page; only the ack the TV sends back to the one it follows
+      // proves a connection.
+      if (type === 'hello') {
+        publish();
+        return;
+      }
       lastAckAt = nowFn();
       setConnected(true);
-      if (type === 'hello') publish();
     };
   }
 
