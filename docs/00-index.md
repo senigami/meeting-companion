@@ -49,7 +49,7 @@ The TV can also run in its own window (`public/output.html`), opened from the ra
 - Transient non-fatal browser transcription blips ("Speech recognition error: ..." while listening keeps running) must not raise the rail status to Problem; only fatal phrasing ("...stopped after...", "Microphone stopped...") does.
 - The operator rail itself can be collapsed to a narrow icon-only strip (desktop only); the choice persists locally and defaults to expanded.
 - A rail status indicator (dot + word: Listening/Paused/Manual/Problem) is always visible in the rail, in addition to the status line in Settings > Tools.
-- View options contains text size and margin controls. The update interval slider is disabled; the interval is derived from words per card and the reader's pace.
+- View options contains text size and margin controls. The update speed slider is live: on Auto it follows words per card and the reader's pace, and moving it sets the interval by hand with the word limit following (`public/services/pacing.js`). Prayer has its own speed slider.
 - Display margins are percentage-based up to 40%, adjusted with a custom track-width slider, and they set the actual transcript text-flow width. Red guides show that same inset while the helper is dragging the margin control.
 - When the Display controls are open and no transcript cards exist yet, the display shows temporary sample text for typography tuning. Closing the Display controls removes the sample text.
 - Diagnostics is hidden behind Settings by default, inside the Tools section.

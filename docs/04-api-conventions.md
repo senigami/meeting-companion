@@ -50,6 +50,9 @@ All request and response bodies are JSON except the static asset routes. The cli
 - `/api/transcribe` must keep using `gpt-4o-transcribe` unless the provider wrapper is updated everywhere.
 - `/api/summarize` must keep the prompt policy centralized in `public/services/summary-prompt.js`.
 - `/api/summarize` accepts an optional `language` (`en` or `auto`); anything else is clamped to `en` server-side.
+- `/api/summarize` accepts an optional `summaryStyle` (`standard` or `simple`); anything else is clamped to `standard`. For input over 60 words it makes two provider calls (a list of the facts to keep, then the compression with that list) and falls back to one call if the first fails or finds nothing.
+- `/api/transcribe` accepts an optional `language`: `auto` leaves the OpenAI `language` parameter out, anything else sends `language: 'en'`.
+- `POST` and `DELETE /api/provider/key` and `POST /api/recording/append` return 403 for a request that does not come from this machine.
 - `/api/provider/test` must stay lightweight and must not echo the key value back in logs or responses.
 - The server must not save audio or transcripts by default.
 

@@ -32,7 +32,13 @@ Provider keys are treated as server-managed configuration when the helper saves 
 | `listening` | `boolean` | Whether transcription is active. |
 | `transcriptionSource` | `browser` \| `openai` | Which transcription driver is active. |
 | `showDisplayCountdown` | `boolean` | Persisted (`localStorage` key `showDisplayCountdown`, default on). Shows or hides the display countdown bar; the Settings checkbox is "Show next-card countdown on the display". |
-| `speechLanguage` | `en` \| `auto` | Persisted (`localStorage` key `speechLanguage`), default `en`. `en` drops any final chunk containing a non-Latin-script letter before it enters the bucket and tells the summarizer to return nothing for non-English text; `auto` keeps those chunks and lets the summarizer translate them into English. |
+| `speechLanguage` | `en` \| `auto` | Persisted (`localStorage` key `speechLanguage`), default `en`. `en` drops any final chunk containing a non-Latin-script letter before it enters the bucket and tells the summarizer to return nothing for non-English text; `auto` keeps those chunks and lets the summarizer translate them into English. With the browser recognizer the Auto option is disabled (Chrome hears English only) and the select shows English; with OpenAI transcription `auto` is sent as `language: 'auto'` and the server leaves the `language` parameter out, while `en` sends `language: 'en'`. |
+| `speedOverrideSeconds` | `number \| null` | Persisted setting (`localStorage` key `speedOverrideSeconds`, empty means Auto), 2 to 30. `null` is Auto: the interval is words per card divided by the reader's pace. A number sets the interval by hand and the word limit follows (`pacing.js`). Applies to every mode except prayer. |
+| `prayerIntervalSeconds` | `number` | Persisted setting (`localStorage` key `prayerIntervalSeconds`), 5 to 20, default 8. Prayer mode uses it for its interval, with the word limit that interval allows. |
+| `summaryStyle` | `standard` \| `simple` | Persisted setting (`localStorage` key `summaryStyle`), default `standard`. Sent with every summarize call. |
+| `signVideoLinks` | `{ label: string, url: string }[]` | Persisted setting (`localStorage` key `signVideoLinks`), at most 20, http and https only. Managed in Settings (Program) and listed on the board. |
+| `pacing` | `{ intervalSeconds, maxWords, source: 'auto' \| 'override' \| 'prayer' }` | Not persisted. What `pacingFor` says for the active mode. `summaryIntervalSeconds` is always the interval in force; `autoIntervalSeconds` keeps the reading-pace value so Auto can return to it. The word limit sent with a summarize call is read from the pacing for the bucket's own mode at drain time. |
+| `videoShowing` | `{ label, turnedOnHold, direct } \| null` | Not persisted. Set while a sign video is on the TV window. `turnedOnHold` records whether the video itself switched Hold TV on, so Back to cards releases only that hold. |
 | `summarizationSource` | `openai` \| `claude` | Which summarization driver is active. The runtime falls back to an available provider when the selected one is not configured. |
 | `openAiReady` | `boolean` | Whether the server reported an OpenAI key. |
 | `anthropicReady` | `boolean` | Whether the server reported an Anthropic key. |
@@ -77,12 +83,23 @@ Only recent chunks are used to build the summary input. Old chunks are pruned op
 `server/session-recorder.js` appends one line of JSON per record to `recordings/<sessionId>.ndjson`
 (gitignored, never in the repo). This is a debugging/tuning instrument, not a durable business
 record: it has no viewer, is not human-facing, and audio is never written to it (ADR-0003 still
-governs audio). Three record shapes share the file. The header appears once, first; the other two
-are correlated by chunk `id`:
+governs audio). The header appears first and the `chunk` and `summary` records are correlated by chunk
+`id`. Every record type the recorder writes is listed below, so nothing on disk is undocumented
+(issue #145): `header`, `chunk`, `summary`, `manual`, `card`, `card-edit`, `card-remove`,
+`card-restore`, `card-reject`, `card-reject-undo`, `card-hold-edit`, `output-connect`,
+`output-disconnect`, `chunk-remove`, `chunk-edit`, `interim-split`, `video-show` and `video-hide`.
+Only the ones that carry words someone said hold transcript text (`chunk`, `summary`, `manual`, `card`,
+the edit and remove records, and the held-card records). `correction` and `speaker-break` have builders
+in `session-recording.js` and the review page reads them, but nothing in the running app writes them
+today.
 
 ```json
-{ "t": "header", "at": "2026-08-07T12:00:00.000Z", "appCommit": "a1b2c3d4...", "promptHash": "4b55c527", "maxWords": 15, "provider": "openai", "intervalSeconds": 20 }
+{ "t": "header", "at": "2026-08-07T12:00:00.000Z", "appCommit": "a1b2c3d4...", "promptHash": "4b55c527", "maxWords": 15, "provider": "openai", "intervalSeconds": 20, "displayCap": 24, "summaryStyle": "standard" }
 ```
+
+`summaryStyle` is `standard` or `simple` and `promptHash` is the hash for that style, so a recording says
+which prompt it was made under. If the operator changes the style mid-session a second header is
+written; readers that take only the first header see the style the session began with.
 
 The header exists so a recording that outlives the prompt it was made under can be recognised as
 stale by reading it, rather than by remembering which meeting used which build (issue #4, and the
@@ -124,9 +141,33 @@ disagree about how many lines may survive.
 recordings written before it mean the old one-slot rolling window, and ones after it mean
 `history` was non-empty. The field name is kept so old and new recordings still line up.
 
+`chunk` also carries `inferred: true` on the second record the sentence-end timer writes when it adds a
+period to the newest chunk, and a `speaker` field. The `sent` text of a `summary` record is what went to
+the model; for input over 60 words the app makes a first call that lists the facts to keep and a second
+that compresses with that list, and the record describes the second.
+
 `consumedIds` is how a summary record ties back to the exact chunk record(s) it drained. A write
 failure (full disk, bad path, missing directory) degrades to `{ ok: false, error }` and never
 throws into the live transcription/summarize path.
+
+## Other records
+
+```json
+{ "t": "manual", "at": "...", "mode": "speaker", "speaker": null, "text": "a line the operator typed", "isHeader": false }
+{ "t": "card", "at": "...", "cardId": "...", "mode": "speaker", "speaker": null, "source": "ai", "text": "the card the reader saw", "isHeader": false }
+{ "t": "card-edit", "at": "...", "cardId": "...", "before": "old", "after": "new" }
+{ "t": "card-remove", "at": "...", "cardId": "...", "text": "removed card", "via": "delete" }
+{ "t": "card-restore", "at": "...", "cardIds": ["..."] }
+{ "t": "interim-split", "at": "...", "words": 10, "reason": "filler" }
+{ "t": "video-show", "at": "...", "label": "Sign talk" }
+{ "t": "video-hide", "at": "..." }
+```
+
+- `manual`: a line the operator typed or pasted. It is shown at once and never summarized.
+- `card`: a card that reached the wall, with the exact text the reader saw. `source` is `ai` or `manual`.
+- `card-edit`, `card-remove`, `card-restore`: a card on the wall was edited, removed or put back (Undo, or Clear undone). `card-remove` has `via` `delete` (the card's own delete button), `undo` or `clear`. Replaying them in order rebuilds the wall (`replayCardWall`).
+- `interim-split`: the end of a timer period cut a long interim result (browser recognizer only). `words` is how many words went into the head chunk and `reason` is `filler`, `sentence`, `clause` or `word`. It carries no transcript text: the head's words are in the `chunk` record written at the same moment, and the final result that follows is trimmed to what was not sent.
+- `video-show`, `video-hide`: a sign video went onto the TV window and came off. Only the label the operator gave the link is kept. The address is never written, since a link can carry a token in its query string.
 
 ## Operator edit records (hold and review, waiting blocks)
 
@@ -163,10 +204,16 @@ type WallSnapshot = {
   mode: 'speaker' | 'information' | 'song' | 'prayer';
   viewerSettings: { fontSize; displayMargin; fontFamily; fontWeight; showDisplayCountdown };
   countdown: { state: 'idle' | 'running' | 'overrun'; durationSeconds: number; startedAt: number | null };
+  media: { type: 'video'; url: string; label: string } | null;   // a direct video file the TV page plays instead of the cards
 };
 ```
 
-Provider keys, transcript chunks, the undo buffer and status text are not in it.
+Provider keys, transcript chunks, the undo buffer and status text are not in it. `media` is rebuilt field by
+field by `sanitizeMedia` (`sign-video.js`): only a plain http or https address ending in `.mp4`, `.webm` or `.m3u8`, and a
+label of at most 60 characters, get through, and the TV page checks it again before it builds a video
+element. A link to any other page is not in the snapshot: the controller navigates the named TV window
+(`meeting-companion-tv`) to it, and Back to cards navigates it to `/output.html`, where it says `hello`
+and gets the current wall.
 
 Held cards are not in `transcriptItems`. They live in the hold queue in `card-hold.js` as entries `{ items, paced, mode, speaker, historyTurn }`, first in first out, and only the first counts down. `runtime.holdState()` reports `{ cards, remainingMs, editing, held, holdMs, ... }`. `holdState()` also reports `editElapsedMs` and `rejected` (the text of the last reject while it can still be undone). Related state: `ctx.state.wallCountdown` (the countdown above), `ctx.state.tvConnected` and `tvEverConnected` (for the Ready check row) and `ctx.state.waitingEditAt` (the capture time of the waiting block being edited). Hold time is 0 whenever the board is off.
 
@@ -176,8 +223,8 @@ The server accepts and returns these JSON shapes:
 
 | Route | Request | Response |
 | --- | --- | --- |
-| `POST /api/transcribe` | `{ audioBase64, mimeType, filename, mode }` | `{ text }` |
-| `POST /api/summarize` | `{ source, mode, recentTranscript, visibleLines, maxWords, level, language, history }` | `{ line, reason?, wasShortened?, discardedByCap? }` |
+| `POST /api/transcribe` | `{ audioBase64, mimeType, filename, language }` | `{ text }` |
+| `POST /api/summarize` | `{ source, mode, recentTranscript, visibleLines, maxWords, level, language, summaryStyle, history }` | `{ line, reason?, wasShortened?, discardedByCap? }` |
 | `GET /api/config` | none | `{ hasOpenAIKey, hasAnthropicKey, model, sources, providerKeys }` |
 | `POST /api/provider/key` | `{ provider, apiKey }` | `{ ok: true, provider, providerKeys }` |
 | `DELETE /api/provider/key` | `{ provider }` | `{ ok: true, provider, providerKeys }` |
@@ -187,10 +234,12 @@ The server accepts and returns these JSON shapes:
 | `GET /api/reading-pace/list` | none | `{ profiles }` |
 | `GET /api/reading-pace/:name` | none | the saved profile payload |
 
-`/api/reading-pace` (write) is loopback-only, unlike `/api/recording/append`. That is deliberate and
-the reasoning is worth keeping: an append writes into a session file the operator already started,
-while this creates a NAMED file about an identifiable person, and a machine on the same network
-should not be able to do that.
+`/api/reading-pace` (write), `/api/provider/key` (save and delete) and `/api/recording/append` are
+loopback-only: a request from another machine gets 403 with a plain message and changes nothing. A key
+or a session file is the operator's own, and a machine on the venue's wifi has no reason to touch it.
+`/api/reading-pace` in particular creates a NAMED file about an identifiable person. The display itself
+(`/`, `/output.html`, `/api/config`, `/api/summarize`) stays reachable for a second screen when
+`ALLOW_REMOTE_HOST=true`.
 
 This table has drifted twice now (#48), both times the same way: a field was added to the summarize
 payload and the doc was one field's worth of "too small to bother" behind. It reached five --

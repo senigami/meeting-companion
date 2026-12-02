@@ -26,6 +26,8 @@ Generic UI icons are not part of the AI pipeline. They can come from Lucide or t
 - Speaker mode must summarize the specific story, event, teaching, feeling, invitation, or example.
 - Information mode must prioritize exact dates, times, places, hymn numbers, assignments, and announcements.
 - Song mode must only describe hymn or song status.
+- The summary style is a choice: Standard keeps every rule on this list; Simple sends meeting context and a word limit with the English-only (or translate) rule and a clause to keep names, numbers, dates, scripture references and assignments as said. Neither persists anything.
+- Input over 60 words is read in two calls in both styles. The first call only lists the facts to keep, and a failed or empty first call falls back to one ordinary call, never to an empty card.
 - Prayer mode must compress the prayer into a short prayer-shaped line, starting with a simple opening like "Heavenly Father" and ending with "Amen", without going line by line.
 - The model must not emit vague filler like "He is talking about faith."
 
@@ -58,7 +60,10 @@ for the full decision.
   indicator in Settings whenever it is active -- see `#recordingIndicator` in `public/index.html` and
   `updateRecordingIndicator`/`setRecordingEnabled` in `public/controller/runtime.js`.
 - Each file opens with one `header` record (issue #4): app commit, a hash of the summary prompt, the
-  word limit, the provider name and the interval. Metadata only, and deliberately so, since this is
+  word limit, the provider name, the interval and the summary style (`standard` or `simple`).
+- New records for fast-speech splitting and sign video add no transcript text of their own:
+  `interim-split` is a word count and a reason, and `video-show` and `video-hide` keep only the label
+  the operator gave the link, never the address. Metadata only, and deliberately so, since this is
   the one place where "what was on disk" must stay enumerable: the prompt is hashed rather than
   stored, `provider` is only ever `openai`/`claude`/`demo`, and no field carries transcript text or
   any part of a key (INV-8, INV-12). Shape in
