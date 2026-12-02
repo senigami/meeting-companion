@@ -4,6 +4,13 @@
 //
 // Entries are opaque to this module; runtime.js decides what one carries.
 
+// An open edit freezes the TV (every later card queues behind it), so it is bounded: a warning
+// from 10s, and at 30s the edit is dropped and the original text goes out. Typing never extends it.
+export const EDIT_WARN_MS = 10000;
+export const EDIT_LIMIT_MS = 30000;
+// How long the last reject can be taken back.
+export const REJECT_UNDO_MS = 6000;
+
 export function createCardHold({
   onRelease = () => {},
   onChange = () => {},
@@ -19,6 +26,16 @@ export function createCardHold({
   let editing = false;
   // Time left on the head when an edit began, so cancelling the edit resumes rather than restarts.
   let remainingAtEdit = null;
+  let editTimer = null;
+  let editStartedAt = null;
+
+  function endEditState() {
+    editing = false;
+    remainingAtEdit = null;
+    editStartedAt = null;
+    clearTimeoutFn(editTimer);
+    editTimer = null;
+  }
 
   function stopTimer() {
     clearTimeoutFn(timer);
@@ -51,8 +68,7 @@ export function createCardHold({
   function releaseHead({ flush = false } = {}) {
     const entry = entries.shift();
     if (entry === undefined) return null;
-    editing = false;
-    remainingAtEdit = null;
+    endEditState();
     arm();
     onRelease(entry, { flush });
     onChange();
@@ -72,11 +88,25 @@ export function createCardHold({
     rejectHead() {
       const entry = entries.shift();
       if (entry === undefined) return null;
-      editing = false;
-      remainingAtEdit = null;
+      endEditState();
       arm();
       onChange();
       return entry;
+    },
+    // Puts a rejected card back at the front with a fresh hold time.
+    restoreHead(entry) {
+      entries.unshift(entry);
+      endEditState();
+      arm();
+      onChange();
+    },
+    // Lets every held card go, in order, whatever Hold TV or an open edit says. For the moments a
+    // later line must not overtake them (a header, a speaker or mode change, Stop).
+    flushAll() {
+      endEditState();
+      while (entries.length) releaseHead({ flush: true });
+      arm();
+      onChange();
     },
     replaceHead(entry) {
       if (!entries.length) return;
@@ -87,20 +117,31 @@ export function createCardHold({
       if (!entries.length || editing) return false;
       remainingAtEdit = deadline === null ? holdMs : Math.max(0, deadline - nowFn());
       editing = true;
+      editStartedAt = nowFn();
       stopTimer();
+      clearTimeoutFn(editTimer);
+      editTimer = setTimeoutFn(() => {
+        editTimer = null;
+        endEditState();
+        // The original text goes out as if never edited, unless the operator has Hold TV on.
+        if (!held) releaseHead();
+        else onChange();
+      }, EDIT_LIMIT_MS);
       onChange();
       return true;
     },
     cancelEdit() {
       if (!editing) return;
-      editing = false;
       const remaining = remainingAtEdit;
-      remainingAtEdit = null;
+      endEditState();
       settle(remaining ?? holdMs);
       onChange();
     },
     setHoldMs(ms) {
       holdMs = Number.isFinite(ms) && ms > 0 ? ms : 0;
+      // A zero hold time means everything goes out, so an open edit cannot be allowed to block it
+      // while the board that owns the edit box is going away.
+      if (holdMs <= 0) endEditState();
       settle();
       onChange();
     },
@@ -111,14 +152,14 @@ export function createCardHold({
     },
     clear() {
       entries = [];
-      editing = false;
-      remainingAtEdit = null;
+      endEditState();
       stopTimer();
       onChange();
     },
     entries: () => [...entries],
     count: () => entries.length,
     isEditing: () => editing,
+    editElapsedMs: () => (editStartedAt === null ? null : nowFn() - editStartedAt),
     isHeld: () => held,
     holdMs: () => holdMs,
     // Null when nothing is counting down (empty, Hold TV on, or being edited).

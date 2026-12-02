@@ -5,6 +5,7 @@ import {
   buildWallSnapshot,
   createWallPublisher,
   createWallSubscriber,
+  didViewerSettingsChange,
   SILENT_AFTER_MS
 } from '../../../public/services/wall-channel.js';
 
@@ -128,12 +129,12 @@ test('a lower rev from the same session is ignored', () => {
   assert.deepEqual(h.applied.map((s) => s.rev), [5, 6]);
 });
 
-test('a new controller session id is accepted even with a lower rev', () => {
+test('the TV latches to the first controller and ignores a second one while the first is alive', () => {
   const h = createSubscriberHarness();
   h.controller.postMessage(snap('s1', 50));
   h.controller.postMessage(snap('s2', 1));
 
-  assert.deepEqual(h.applied.map((s) => `${s.sessionId}:${s.rev}`), ['s1:50', 's2:1']);
+  assert.deepEqual(h.applied.map((s) => `${s.sessionId}:${s.rev}`), ['s1:50']);
 });
 
 test('silence is armed at start and re-armed by each snapshot', () => {
@@ -144,4 +145,102 @@ test('silence is armed at start and re-armed by each snapshot', () => {
   assert.equal(h.timers.length, 2);
   h.timers.at(-1).fn();
   assert.equal(h.silentCount(), 1);
+});
+
+// A real BroadcastChannel delivers to every other end; the pair above cannot express two controllers.
+function createHub() {
+  const ends = [];
+  return {
+    end() {
+      const end = { onmessage: null, close() {} };
+      end.postMessage = (data) => { for (const other of ends) if (other !== end) other.onmessage?.({ data }); };
+      ends.push(end);
+      return end;
+    }
+  };
+}
+
+function twoControllersOneTv() {
+  const hub = createHub();
+  let now = 1000;
+  const applied = [];
+  const ctxA = { state: { transcriptItems: [{ id: 'a', text: 'AAAA' }] } };
+  const ctxB = { state: { transcriptItems: [] } };
+  const noticesA = [];
+  const noticesB = [];
+  let tickA;
+  let tickB;
+  const a = createWallPublisher(ctxA, {
+    createChannel: hub.end.bind(hub), sessionId: 'A', nowFn: () => now,
+    setIntervalFn: (fn) => { tickA = fn; return 1; }, clearIntervalFn() {},
+    onOtherControllerChange: (open) => noticesA.push(open)
+  });
+  const b = createWallPublisher(ctxB, {
+    createChannel: hub.end.bind(hub), sessionId: 'B', nowFn: () => now,
+    setIntervalFn: (fn) => { tickB = fn; return 1; }, clearIntervalFn() {},
+    onOtherControllerChange: (open) => noticesB.push(open)
+  });
+  createWallSubscriber({
+    createChannel: hub.end.bind(hub), nowFn: () => now,
+    onSnapshot: (snapshot) => applied.push(`${snapshot.sessionId}:${snapshot.items.map((i) => i.text).join(',')}`),
+    setTimeoutFn: () => 1, clearTimeoutFn() {}
+  });
+  return { a, b, applied, noticesA, noticesB, advance: (ms) => { now += ms; }, tickA: () => tickA(), tickB: () => tickB() };
+}
+
+test('two controller pages and one TV: the TV shows one session only, with no alternation', () => {
+  const h = twoControllersOneTv();
+  h.a.publish();
+  h.b.publish();
+  for (let i = 0; i < 5; i += 1) {
+    h.advance(2000);
+    h.tickA();
+    h.tickB();
+  }
+  assert.ok(h.applied.length > 0);
+  assert.deepEqual([...new Set(h.applied)], ['A:AAAA']);
+});
+
+test('a controller that closes says bye, so the TV follows the other one at once', () => {
+  const h = twoControllersOneTv();
+  h.a.publish();
+  h.b.publish();
+  h.a.bye();
+  h.b.publish();
+  assert.equal(h.applied.at(-1), 'B:');
+});
+
+test('the TV switches controllers once the latched one has been silent for the silence window', () => {
+  const h = twoControllersOneTv();
+  h.a.publish();
+  h.advance(SILENT_AFTER_MS - 1);
+  h.b.publish();
+  assert.equal(h.applied.at(-1), 'A:AAAA');
+  h.advance(2);
+  h.b.publish();
+  assert.equal(h.applied.at(-1), 'B:');
+});
+
+test('a controller hearing another one raises a notice, and clears it on bye or after silence', () => {
+  const h = twoControllersOneTv();
+  h.a.publish();
+  assert.deepEqual(h.noticesB, [true]);
+  assert.equal(h.b.isOtherControllerOpen(), true);
+  h.a.bye();
+  assert.deepEqual(h.noticesB, [true, false]);
+
+  h.a.publish();
+  assert.equal(h.b.isOtherControllerOpen(), true);
+  h.advance(SILENT_AFTER_MS + 1);
+  h.tickB();
+  assert.equal(h.b.isOtherControllerOpen(), false);
+});
+
+test('only changes that reflow the cards count as a viewer-settings change', () => {
+  const base = { fontSize: 84, displayMargin: 4.5, fontFamily: 'a', fontWeight: 600, showDisplayCountdown: true };
+  assert.equal(didViewerSettingsChange(null, base), false, 'the first snapshot has nothing to compare');
+  assert.equal(didViewerSettingsChange(base, { ...base }), false, 'a heartbeat repeats the same settings');
+  assert.equal(didViewerSettingsChange(base, { ...base, showDisplayCountdown: false }), false);
+  assert.equal(didViewerSettingsChange(base, { ...base, fontSize: 90 }), true);
+  assert.equal(didViewerSettingsChange(base, { ...base, displayMargin: 10 }), true);
 });

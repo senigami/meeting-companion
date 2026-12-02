@@ -11,6 +11,7 @@
     <header id="boardStatusBar" class="boardStatusBar boardOnly" aria-label="Controller status">
       <div id="boardStatusSlot" class="boardStatusSlot"></div>
       <span id="boardTvStatus" class="boardTvStatus" data-connected="false">TV window: not connected</span>
+      <span id="boardOtherController" class="boardOtherController" role="status" hidden></span>
       <span id="boardNextSend" class="boardNextSend" role="timer" aria-live="off">Not running</span>
       <button id="boardSendNow" type="button" class="boardSendNow primary" aria-keyshortcuts="s" title="Send now: summarize everything waiting (S)" disabled>Send now (S)</button>
     </header>
@@ -20,7 +21,9 @@
       <label class="boardCheck" for="holdTv">
         <input id="holdTv" type="checkbox" />
         Hold TV
+        <span id="holdTvCount" class="boardCount" aria-live="polite"></span>
       </label>
+      <button id="boardDiscardHeld" type="button" class="boardDiscard" disabled>Discard held</button>
     </div>
 
     <main id="display" class="display-panel displayPanel" tabindex="-1" aria-label="Large print meeting summary">
@@ -51,9 +54,13 @@
           <div class="boardActions">
             <button id="boardNextSendButton" type="button" class="primary" aria-keyshortcuts="Enter">Send now (Enter)</button>
             <button id="boardNextEditButton" type="button" aria-keyshortcuts="e">Edit (E)</button>
-            <button id="boardNextRejectButton" type="button" aria-keyshortcuts="x Backspace">Reject (X)</button>
+            <button id="boardNextRejectButton" type="button" aria-keyshortcuts="x">Reject (X)</button>
           </div>
         </div>
+        <p id="boardRejected" class="boardRejected" role="status" hidden>
+          <span id="boardRejectedText"></span>
+          <button id="boardRejectUndo" type="button" class="boardRowButton">Undo</button>
+        </p>
         <div class="boardHoldRow">
           <label for="holdSecondsInput">Hold each card for <output id="holdSecondsValue" for="holdSecondsInput">3s</output></label>
           <input id="holdSecondsInput" type="range" min="0" max="10" step="1" value="3" />
@@ -224,6 +231,7 @@
                 <span class="buttonLabel">Controller board</span>
               </button>
               <p id="outputStatus" class="outputStatus" data-connected="false">TV window: not connected</p>
+              <p id="otherControllerNotice" class="outputStatus otherControllerNotice" role="status" hidden></p>
             </section>
 
             <section class="railSection railTranscriptSection" id="railTranscriptSection">

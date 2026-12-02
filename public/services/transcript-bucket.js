@@ -213,10 +213,22 @@ export function isChunkInFlight(chunk, inFlight = []) {
   );
 }
 
-// `at` + exact text, first match: two chunks can share `at` (#157), and the text tells them apart
-// unless they are identical, in which case removing either is the same outcome.
+// By capture time, not text: the sentence-end timer appends a period to the newest chunk, so a
+// chunk can grow while the operator is typing. It never shrinks, so a live text that no longer starts
+// with the remembered one means part of it was already sent and the match is refused. Two chunks can
+// share `at` (#157); then exact text wins, then the one nearest the remembered position `index`.
 function findChunkIndex(chunks, target) {
-  return chunks.findIndex((chunk) => chunk.at === target?.at && chunk.text === target?.text);
+  const matches = [];
+  chunks.forEach((chunk, position) => {
+    if (chunk.at === target?.at && chunk.text.startsWith(target?.text ?? '')) matches.push(position);
+  });
+  if (matches.length <= 1) return matches.length ? matches[0] : -1;
+  const exact = matches.find((position) => chunks[position].text === target.text);
+  if (exact !== undefined) return exact;
+  if (!Number.isInteger(target.index)) return matches[0];
+  return matches.reduce((best, position) => (
+    Math.abs(position - target.index) < Math.abs(best - target.index) ? position : best
+  ));
 }
 
 export function removeChunk(chunks = [], target, inFlight = []) {
@@ -231,8 +243,12 @@ export function editChunk(chunks = [], target, text, inFlight = []) {
   const clean = normalizeText(text);
   const index = findChunkIndex(list, target);
   // An empty edit is a removal; the operator has a Remove button for that and it is recorded as one.
-  if (!clean || index === -1 || isChunkInFlight(list[index], inFlight) || clean === list[index].text) return list;
-  return list.map((chunk, position) => (position === index ? { ...chunk, text: clean } : chunk));
+  if (!clean || index === -1 || isChunkInFlight(list[index], inFlight)) return list;
+  // Keeps a period the silence timer added while the operator was typing.
+  const suffix = list[index].text.slice(target.text.length);
+  const next = suffix && !TERMINAL_END.test(clean) ? normalizeText(`${clean}${suffix}`) : clean;
+  if (next === list[index].text) return list;
+  return list.map((chunk, position) => (position === index ? { ...chunk, text: next } : chunk));
 }
 
 export function discardWaiting(chunks = [], inFlight = []) {

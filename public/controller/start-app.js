@@ -28,8 +28,10 @@ import {
 import { bindQuickPanelSheet, loadQuickPanelSnap } from './quick-panel-sheet.js';
 import { createWallPublisher } from '../services/wall-channel.js';
 import { bindControllerBoard } from './controller-board.js';
+import { createUnloadGuard } from './unload-guard.js';
 import { applyPersistedTranscriptHeight, bindTranscriptResize } from './transcript-resize.js';
 import {
+  flashRailNote,
   renderDisplay,
   bindTranscriptViewport,
   setSettingsOpen,
@@ -169,8 +171,8 @@ export function startApp() {
       panelOpen: false,
       pendingProviderSelection: null,
       registrationProvider: 'openai',
-      transcriptionSource: localStorage.getItem(STORAGE.transcriptionSource) || 'browser',
-      summarizationSource: localStorage.getItem(STORAGE.summarizationSource) || 'openai',
+      transcriptionSource: restorableSource(STORAGE.transcriptionSource, ['demo', 'replay'], 'browser'),
+      summarizationSource: restorableSource(STORAGE.summarizationSource, ['demo'], 'openai'),
       summarizationSourceChosen: localStorage.getItem(STORAGE.summarizationSourceChosen) === 'true',
       openAiReady: false,
       anthropicReady: false,
@@ -346,13 +348,24 @@ export function startApp() {
   // One-way: the output window only reads this page's state through whitelisted snapshots. Every
   // path that changes the wall already calls ctx.onWallChange (renderDisplay and the runtime).
   const board = bindControllerBoard(ctx, runtime);
+  const unloadGuard = createUnloadGuard({
+    shouldGuard: () => ctx.state.tvConnected && ctx.state.transcriptItems.length > 0
+  });
   const wallPublisher = createWallPublisher(ctx, {
     onConnectionChange: (connected) => {
       renderOutputStatus(ctx, connected);
+      runtime.noteTvConnection(connected);
       board.setTvConnected(connected);
-    }
+      unloadGuard.sync();
+    },
+    onOtherControllerChange: (open) => renderOtherController(open)
   });
-  ctx.onWallChange = wallPublisher.publish;
+  ctx.onWallChange = () => {
+    wallPublisher.publish();
+    unloadGuard.sync();
+  };
+  // Frees the TV's latch at once, so a reloaded page is followed without waiting out the silence.
+  globalThis.addEventListener?.('pagehide', () => wallPublisher.bye());
 
   function bindEvents() {
     bindTranscriptViewport(ctx);
@@ -410,6 +423,11 @@ export function startApp() {
   ticker.unref?.();
   setViewPanelOpen(ctx, false);
   setQuickPanelOpen(ctx, false);
+  if (droppedSources.length) {
+    const names = [...new Set(droppedSources)].map((id) => id[0].toUpperCase() + id.slice(1));
+    droppedSources.length = 0;
+    flashRailNote(ctx, `${names.join(' and ')} ${names.length > 1 ? 'were' : 'was'} not restored. Pick ${names.length > 1 ? 'them' : 'it'} again to rehearse.`);
+  }
 }
 
 function bindManualEntry(ctx, runtime) {
@@ -973,6 +991,17 @@ function openOutputWindow() {
   window.open('output.html', 'meeting-companion-output', 'popup');
 }
 
+const OTHER_CONTROLLER_NOTE = 'Another controller window is open. Close it: the TV follows only one.';
+
+function renderOtherController(open) {
+  for (const id of ['otherControllerNotice', 'boardOtherController']) {
+    const node = $(id);
+    if (!node) continue;
+    node.textContent = open ? OTHER_CONTROLLER_NOTE : '';
+    node.hidden = !open;
+  }
+}
+
 function renderOutputStatus(ctx, connected) {
   const line = ctx.dom.outputStatus;
   if (!line) return;
@@ -982,4 +1011,16 @@ function renderOutputStatus(ctx, connected) {
 
 function $(id) {
   return document.getElementById(id);
+}
+
+// Demo and Replay are rehearsal sources: restoring one from a past session would put scripted or
+// recorded text on the wall in a live meeting with nothing on the rail saying so. The stale value is
+// dropped so the notice shows once.
+export const droppedSources = [];
+export function restorableSource(key, rehearsal, fallback) {
+  const stored = localStorage.getItem(key);
+  if (!rehearsal.includes(stored)) return stored || fallback;
+  droppedSources.push(stored);
+  localStorage.removeItem?.(key);
+  return fallback;
 }

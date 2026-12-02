@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createCardHold } from '../../../public/services/card-hold.js';
+import { EDIT_LIMIT_MS, EDIT_WARN_MS, createCardHold } from '../../../public/services/card-hold.js';
 
 // Hand-driven clock: the point of the gate is WHEN a card goes out, so time is something the test moves.
 function fakeClock() {
@@ -87,7 +87,7 @@ test('editing pauses the countdown, and cancelling resumes with the time that wa
   clock.advance(1000);
   hold.beginEdit();
   assert.equal(hold.headRemainingMs(), null);
-  clock.advance(60000);
+  clock.advance(20000);
   assert.deepEqual(released, []);
   hold.cancelEdit();
   assert.equal(hold.headRemainingMs(), 2000);
@@ -137,4 +137,64 @@ test('clear drops every held card and stops the timer', () => {
   clock.advance(60000);
   assert.deepEqual(released, []);
   assert.equal(hold.count(), 0);
+});
+
+test('an open edit is dropped at the limit and the original goes out; typing cannot extend it', () => {
+  const { clock, released, hold } = harness(3000);
+  hold.hold('a');
+  hold.beginEdit();
+  clock.advance(EDIT_WARN_MS);
+  assert.equal(hold.editElapsedMs(), EDIT_WARN_MS);
+  assert.deepEqual(released, []);
+  clock.advance(EDIT_LIMIT_MS - EDIT_WARN_MS - 1);
+  assert.deepEqual(released, []);
+  clock.advance(1);
+  assert.deepEqual(released, ['a']);
+  assert.equal(hold.isEditing(), false);
+});
+
+test('with Hold TV on, an expired edit ends but the card stays held', () => {
+  const { clock, released, hold } = harness(3000);
+  hold.setHeld(true);
+  hold.hold('a');
+  hold.beginEdit();
+  clock.advance(EDIT_LIMIT_MS);
+  assert.deepEqual(released, []);
+  assert.equal(hold.isEditing(), false);
+  assert.equal(hold.count(), 1);
+});
+
+test('a hold time of zero ends an open edit and releases the held card', () => {
+  const { released, hold } = harness(3000);
+  hold.hold('a');
+  hold.hold('b');
+  hold.beginEdit();
+  hold.setHoldMs(0);
+  assert.deepEqual(released, ['a', 'b']);
+  assert.equal(hold.isEditing(), false);
+});
+
+test('flushAll lets everything go in order even under Hold TV and an open edit', () => {
+  const { released, hold } = harness(3000);
+  hold.setHeld(true);
+  hold.hold('a');
+  hold.hold('b');
+  hold.beginEdit();
+  hold.flushAll();
+  assert.deepEqual(released, ['a', 'b']);
+  assert.equal(hold.isActive(), true, 'Hold TV is still on for the next card');
+});
+
+test('restoreHead puts a rejected card back at the front with a fresh hold time', () => {
+  const { clock, released, hold } = harness(3000);
+  hold.hold('a');
+  hold.hold('b');
+  const rejected = hold.rejectHead();
+  clock.advance(2000);
+  hold.restoreHead(rejected);
+  assert.equal(hold.headRemainingMs(), 3000);
+  clock.advance(3000);
+  assert.deepEqual(released, ['a']);
+  clock.advance(3000);
+  assert.deepEqual(released, ['a', 'b']);
 });

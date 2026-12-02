@@ -212,8 +212,9 @@ test('a header send is marked as one, so a replay can tell a program header from
 test('hold-and-review records carry what a reconciliation needs and nothing else', () => {
   const at = Date.UTC(2026, 11, 1, 9, 0, 0);
   assert.deepEqual(buildCardRejectRecord({ at, text: 'Bad card.' }), {
-    t: 'card-reject', at: '2026-12-01T09:00:00.000Z', text: 'Bad card.'
+    t: 'card-reject', at: '2026-12-01T09:00:00.000Z', text: 'Bad card.', via: ''
   });
+  assert.equal(buildCardRejectRecord({ at, text: 'x', via: 'discard-held' }).via, 'discard-held');
   assert.deepEqual(buildCardHoldEditRecord({ at, before: 'Old.', after: 'New.' }), {
     t: 'card-hold-edit', at: '2026-12-01T09:00:00.000Z', before: 'Old.', after: 'New.'
   });

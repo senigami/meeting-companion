@@ -271,11 +271,29 @@ export function buildCardRestoreRecord({ at = Date.now(), cardIds = [] }) {
 
 // Hold-and-review: a held AI card the operator threw away before the reader saw it. The `card`
 // record is only written at delivery, so without this a rejected card would leave no trace anywhere.
-export function buildCardRejectRecord({ at = Date.now(), text = '' }) {
+export function buildCardRejectRecord({ at = Date.now(), text = '', via = '' }) {
   return {
     t: 'card-reject',
     at: new Date(at).toISOString(),
+    text,
+    via: via || ''
+  };
+}
+
+// The operator took the most recent reject back, so the card is held again.
+export function buildCardRejectUndoRecord({ at = Date.now(), text = '' }) {
+  return {
+    t: 'card-reject-undo',
+    at: new Date(at).toISOString(),
     text
+  };
+}
+
+// Whether a TV window was attached decides what a `card` record means: on a screen, or only in state.
+export function buildOutputConnectionRecord({ at = Date.now(), connected = false }) {
+  return {
+    t: connected ? 'output-connect' : 'output-disconnect',
+    at: new Date(at).toISOString()
   };
 }
 

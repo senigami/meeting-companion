@@ -43,6 +43,44 @@
   color: var(--chrome-text-secondary);
 }
 
+.boardTvStatus[data-problem="true"] {
+  color: #ffb4a8;
+  font-weight: 600;
+}
+
+.boardOtherController,
+.otherControllerNotice {
+  color: #ffd27a;
+  font-weight: 600;
+}
+
+.boardOtherController[hidden],
+.otherControllerNotice[hidden] {
+  display: none;
+}
+
+.boardCount {
+  color: var(--chrome-text-secondary);
+}
+
+.boardRejected {
+  display: flex;
+  align-items: center;
+  gap: var(--chrome-space-2);
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--chrome-text-secondary);
+}
+
+.boardRejected[hidden] {
+  display: none;
+}
+
+#boardNext[data-warning="true"] {
+  border-color: #ffd27a;
+  background: rgba(128, 78, 18, 0.28);
+}
+
 .boardNextSend {
   margin-left: auto;
   font-variant-numeric: tabular-nums;

@@ -1,3 +1,4 @@
+import { EDIT_LIMIT_MS, EDIT_WARN_MS } from '../services/card-hold.js';
 import { isChunkInFlight } from '../services/transcript-bucket.js';
 import { normalizeText } from '../services/text.js';
 
@@ -47,8 +48,15 @@ export function describeNextSend(state, now = Date.now()) {
   return 'Not running';
 }
 
-export function describeHoldCountdown({ remainingMs, editing, held }) {
-  if (editing) return 'Editing: countdown paused';
+export function describeHoldCountdown({ remainingMs, editing, held, editElapsedMs }) {
+  if (editing) {
+    const seconds = Math.floor((editElapsedMs || 0) / 1000);
+    if ((editElapsedMs || 0) >= EDIT_WARN_MS) {
+      const left = Math.max(0, Math.ceil((EDIT_LIMIT_MS - editElapsedMs) / 1000));
+      return `The TV is waiting on this edit (${seconds}s). The original goes out in ${left}s.`;
+    }
+    return `Editing for ${seconds}s: countdown paused`;
+  }
   if (held) return 'Holding the TV: will not go out';
   if (remainingMs === null || remainingMs === undefined) return '';
   return `goes out in ${Math.ceil(remainingMs / 1000)}s`;
@@ -75,6 +83,12 @@ export function bindControllerBoard(ctx, runtime, {
     nextSend: $('boardNextSend'),
     sendNow: $('boardSendNow'),
     holdTv: $('holdTv'),
+    holdTvCount: $('holdTvCount'),
+    discardHeld: $('boardDiscardHeld'),
+    nextPanel: $('boardNext'),
+    rejected: $('boardRejected'),
+    rejectedText: $('boardRejectedText'),
+    rejectUndo: $('boardRejectUndo'),
     nextEmpty: $('boardNextEmpty'),
     nextCard: $('boardNextCard'),
     nextText: $('boardNextText'),
@@ -115,12 +129,15 @@ export function bindControllerBoard(ctx, runtime, {
     setText(el.tvStatus, tvConnected ? 'TV window: connected' : 'TV window: not connected');
     if (el.tvStatus) el.tvStatus.dataset.connected = String(tvConnected);
     setText(el.nextSend, describeNextSend(ctx.state, nowFn()));
+    // A board the operator forced on with no TV window behind it would otherwise look fine.
+    if (el.tvStatus) el.tvStatus.dataset.problem = String(active && !tvConnected);
     if (el.sendNow) el.sendNow.disabled = !ctx.state.transcriptChunks.length;
   }
 
   function renderNextCountdown() {
     const hold = runtime.holdState();
     setText(el.nextCountdown, describeHoldCountdown(hold));
+    if (el.nextPanel) el.nextPanel.dataset.warning = String(hold.editing && hold.editElapsedMs >= EDIT_WARN_MS);
   }
 
   function renderNextCard() {
@@ -129,6 +146,15 @@ export function bindControllerBoard(ctx, runtime, {
     el.nextEmpty.hidden = hasCard;
     el.nextCard.hidden = !hasCard;
     if (el.holdTv) el.holdTv.checked = hold.held;
+    setText(el.holdTvCount, hold.cards.length ? `${hold.cards.length} held` : '');
+    if (el.discardHeld) {
+      el.discardHeld.disabled = !hold.cards.length;
+      if (!hold.cards.length) disarmDiscardHeld();
+    }
+    if (el.rejected) {
+      el.rejected.hidden = hold.rejected === null;
+      if (hold.rejected !== null) setText(el.rejectedText, `Rejected: ${hold.rejected.slice(0, 40)}`);
+    }
     if (!hasCard) return;
     el.nextText.hidden = hold.editing;
     el.nextEdit.hidden = !hold.editing;
@@ -201,6 +227,9 @@ export function bindControllerBoard(ctx, runtime, {
 
   function beginChunkEdit(chunk, row) {
     editingChunk = chunk;
+    // The remembered position lets the edit still find its chunk if the text grew while typing.
+    const target = { at: chunk.at, text: chunk.text, index: ctx.state.transcriptChunks.indexOf(chunk) };
+    ctx.state.waitingEditAt = chunk.at;
     const input = documentImpl.createElement('input');
     input.type = 'text';
     input.className = 'boardChunkInput';
@@ -209,7 +238,8 @@ export function bindControllerBoard(ctx, runtime, {
     const finish = (save) => {
       if (editingChunk !== chunk) return;
       editingChunk = null;
-      if (save) runtime.editWaitingChunk(chunk, input.value);
+      ctx.state.waitingEditAt = null;
+      if (save) runtime.editWaitingChunk(target, input.value);
       renderWaiting();
     };
     input.addEventListener('keydown', (event) => {
@@ -234,6 +264,29 @@ export function bindControllerBoard(ctx, runtime, {
     if (!discardArmed) return;
     discardArmed = false;
     el.discard.textContent = 'Discard all waiting';
+  }
+
+  let discardHeldArmed = false;
+  let discardHeldTimer = null;
+
+  function disarmDiscardHeld() {
+    clearTimeoutFn(discardHeldTimer);
+    discardHeldTimer = null;
+    if (!discardHeldArmed) return;
+    discardHeldArmed = false;
+    if (el.discardHeld) el.discardHeld.textContent = 'Discard held';
+  }
+
+  function pressDiscardHeld() {
+    if (!discardHeldArmed) {
+      discardHeldArmed = true;
+      el.discardHeld.textContent = 'Press again to discard';
+      clearTimeoutFn(discardHeldTimer);
+      discardHeldTimer = setTimeoutFn(disarmDiscardHeld, CLEAR_ARM_TIMEOUT_MS);
+      return;
+    }
+    disarmDiscardHeld();
+    runtime.discardHeld();
   }
 
   function pressDiscard() {
@@ -283,6 +336,9 @@ export function bindControllerBoard(ctx, runtime, {
   el.nextRejectButton.addEventListener('click', () => runtime.rejectHeld());
   el.sendNow?.addEventListener('click', () => runtime.sendNow());
   el.discard.addEventListener('click', pressDiscard);
+  el.discardHeld?.addEventListener('click', pressDiscardHeld);
+  el.discardHeld?.addEventListener('blur', disarmDiscardHeld);
+  el.rejectUndo?.addEventListener('click', () => runtime.undoReject());
   el.discard.addEventListener('blur', disarmDiscard);
   el.holdTv?.addEventListener('change', () => runtime.setHoldTv(el.holdTv.checked));
 
@@ -316,7 +372,7 @@ export function bindControllerBoard(ctx, runtime, {
     } else if (key === 'e' && hold.cards.length) {
       event.preventDefault();
       beginHeldEdit();
-    } else if ((key === 'x' || key === 'backspace') && hold.cards.length) {
+    } else if (key === 'x' && hold.cards.length) {
       event.preventDefault();
       runtime.rejectHeld();
     }
@@ -328,7 +384,6 @@ export function bindControllerBoard(ctx, runtime, {
     el.toggle?.setAttribute('aria-pressed', String(next));
     if (next === active) return;
     active = next;
-    ctx.state.boardMode = next;
     // The rail's status word belongs in the board's top bar; same element, so nothing duplicates.
     if (railStatus && el.statusSlot && railStatusHome?.parent) {
       if (next) el.statusSlot.appendChild(railStatus);

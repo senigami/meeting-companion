@@ -397,6 +397,16 @@ export function renderDisplay(ctx) {
   ctx.onWallChange?.(ctx);
 }
 
+// A size, margin, typeface or weight change reflows every card, which leaves the newest one below
+// the fold unless the wall is pinned again. Snaps rather than animates: the reader is not meant to
+// watch the wall travel while the operator tunes it.
+export function repinWallToBottom(ctx) {
+  const viewport = ctx.dom.transcriptViewport;
+  if (!viewport) return;
+  ctx.state.stickToBottom = true;
+  viewport.scrollTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+}
+
 // Every exit from this function trims, including the two that do no animation at all. Trimming only
 // on the animated path would let the overflow grow without bound under reduced motion, which is the
 // setting a reader most likely to be hurt by a long card list is using.
@@ -1105,7 +1115,12 @@ export function renderReadyCheck(ctx) {
       : 'OpenAI key is missing. Add one in AI services, or switch to Claude.'
   });
 
-  renderReadyCheckRow(ctx.dom.readyCheckDisplayDot, ctx.dom.readyCheckDisplayFix, true, { fix: '' });
+  // Green while no TV window has ever connected (the display is this page); once one has, it is the
+  // real link state, so a closed or dark TV window cannot read as ready.
+  const displayReady = !ctx.state.tvEverConnected || Boolean(ctx.state.tvConnected);
+  renderReadyCheckRow(ctx.dom.readyCheckDisplayDot, ctx.dom.readyCheckDisplayFix, displayReady, {
+    fix: 'TV window not connected. Open it again with Open TV window.'
+  });
 }
 
 // Real state, not a feature-detect: both the browser-speech and OpenAI transcription paths open

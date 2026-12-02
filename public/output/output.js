@@ -1,5 +1,5 @@
-import { applyViewerSettings, bindTranscriptViewport, renderDisplay } from '../controller/view.js';
-import { createWallSubscriber } from '../services/wall-channel.js';
+import { applyViewerSettings, bindTranscriptViewport, renderDisplay, repinWallToBottom } from '../controller/view.js';
+import { createWallSubscriber, didViewerSettingsChange } from '../services/wall-channel.js';
 
 // Only what renderDisplay and applyViewerSettings read. No rail DOM, no network: this window must
 // never call an API.
@@ -28,6 +28,7 @@ const ctx = {
 };
 const silentDot = document.getElementById('silentDot');
 let appliedCountdownKey = '';
+let appliedSettings = null;
 
 // renderDisplay skips ids it already drew, so an edit has to be written into the existing card.
 function patchEditedText(items) {
@@ -58,6 +59,8 @@ function applyCountdown(countdown, now = Date.now()) {
 }
 
 function applySnapshot(snapshot) {
+  const settingsChanged = didViewerSettingsChange(appliedSettings, snapshot.viewerSettings);
+  appliedSettings = { ...snapshot.viewerSettings };
   Object.assign(ctx.state, snapshot.viewerSettings);
   ctx.state.mode = snapshot.mode;
   ctx.state.transcriptItems = snapshot.items.map((item) => ({ ...item }));
@@ -67,6 +70,7 @@ function applySnapshot(snapshot) {
   // The shared renderer always adds a delete button to a card; nothing here can be deleted.
   for (const button of ctx.dom.transcriptStack.querySelectorAll('.transcript-delete')) button.remove();
   patchEditedText(snapshot.items);
+  if (settingsChanged) repinWallToBottom(ctx);
   applyCountdown(snapshot.countdown);
   silentDot.hidden = true;
 }

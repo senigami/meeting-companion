@@ -377,3 +377,25 @@ test('the edit helpers leave partitionBucket and removeConsumed semantics alone'
   assert.equal(consumable[0].text, 'First, edited.');
   assert.deepEqual(removeConsumed(chunks, [consumable[0]]).map((chunk) => chunk.at), [200, 300]);
 });
+
+test('an edit still finds its chunk after the silence timer appended a period while typing', () => {
+  const chunks = [{ text: 'Brother Ashcrof spoke', at: 100 }];
+  const target = { at: 100, text: 'Brother Ashcrof spoke', index: 0 };
+  const grown = [{ text: 'Brother Ashcrof spoke.', at: 100 }];
+  const next = editChunk(grown, target, 'Brother Ashcroft spoke');
+  assert.equal(next[0].text, 'Brother Ashcroft spoke.', 'the inferred period is kept');
+  assert.equal(editChunk(chunks, target, 'Brother Ashcroft spoke')[0].text, 'Brother Ashcroft spoke');
+});
+
+test('an edit is refused once part of the chunk was sent (the live text no longer starts with it)', () => {
+  const live = [{ text: 'Tail only.', at: 100 }];
+  assert.equal(editChunk(live, { at: 100, text: 'Sent part. Tail only.' }, 'Changed.'), live);
+  assert.equal(removeChunk(live, { at: 100, text: 'Sent part. Tail only.' }), live);
+});
+
+test('two chunks sharing a capture time are told apart by text, then by remembered position', () => {
+  const chunks = [{ text: 'Same start. One', at: 5 }, { text: 'Same start. Two', at: 5 }];
+  assert.equal(removeChunk(chunks, { at: 5, text: 'Same start. Two' })[0].text, 'Same start. One');
+  const ambiguous = [{ text: 'Same start. One', at: 5 }, { text: 'Same start. Two', at: 5 }];
+  assert.equal(removeChunk(ambiguous, { at: 5, text: 'Same start.', index: 1 })[0].text, 'Same start. One');
+});

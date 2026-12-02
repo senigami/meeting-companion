@@ -46,6 +46,13 @@ export function buildWallSnapshot(state, { sessionId, rev, now = Date.now() } = 
   };
 }
 
+// The TV only re-pins to the newest card when the settings that reflow the cards actually changed;
+// heartbeats repeat the same ones and must not fight a reader who scrolled.
+export function didViewerSettingsChange(previous, next) {
+  if (!previous) return false;
+  return ['fontSize', 'displayMargin', 'fontFamily', 'fontWeight'].some((key) => previous[key] !== next?.[key]);
+}
+
 function defaultCreateChannel() {
   return typeof BroadcastChannel === 'function' ? new BroadcastChannel(WALL_CHANNEL_NAME) : null;
 }
@@ -60,12 +67,21 @@ export function createWallPublisher(ctx, {
   clearIntervalFn = clearInterval,
   nowFn = Date.now,
   sessionId = defaultSessionId(),
-  onConnectionChange = () => {}
+  onConnectionChange = () => {},
+  onOtherControllerChange = () => {}
 } = {}) {
   const channel = createChannel();
   let rev = 0;
   let lastAckAt = null;
   let connected = false;
+  let lastOtherAt = null;
+  let otherActive = false;
+
+  function setOtherActive(next) {
+    if (next === otherActive) return;
+    otherActive = next;
+    onOtherControllerChange(otherActive);
+  }
 
   function setConnected(next) {
     if (next === connected) return;
@@ -82,6 +98,17 @@ export function createWallPublisher(ctx, {
   if (channel) {
     channel.onmessage = (event) => {
       const type = event?.data?.type;
+      // Another controller page on this origin: the TV follows only one, so say so out loud.
+      if ((type === 'snapshot' || type === 'bye') && event.data.sessionId !== sessionId) {
+        if (type === 'bye') {
+          lastOtherAt = null;
+          setOtherActive(false);
+        } else {
+          lastOtherAt = nowFn();
+          setOtherActive(true);
+        }
+        return;
+      }
       if (type !== 'hello' && type !== 'ack') return;
       lastAckAt = nowFn();
       setConnected(true);
@@ -93,6 +120,7 @@ export function createWallPublisher(ctx, {
     ? setIntervalFn(() => {
       publish();
       if (lastAckAt !== null && nowFn() - lastAckAt > ACK_STALE_MS) setConnected(false);
+      if (otherActive && lastOtherAt !== null && nowFn() - lastOtherAt > SILENT_AFTER_MS) setOtherActive(false);
     }, HEARTBEAT_MS)
     : null;
   // Keeps a Node test process from hanging on the open channel and timer; no effect in a browser.
@@ -102,6 +130,12 @@ export function createWallPublisher(ctx, {
   return {
     publish,
     isConnected: () => connected,
+    isOtherControllerOpen: () => otherActive,
+    // Posted on pagehide so a reloaded or closed controller frees the TV's latch at once instead of
+    // making it wait out the silence window.
+    bye() {
+      channel?.postMessage({ type: 'bye', sessionId });
+    },
     close() {
       if (heartbeat !== null) clearIntervalFn(heartbeat);
       channel?.close();
@@ -114,11 +148,13 @@ export function createWallSubscriber({
   onSilent = () => {},
   createChannel = defaultCreateChannel,
   setTimeoutFn = setTimeout,
-  clearTimeoutFn = clearTimeout
+  clearTimeoutFn = clearTimeout,
+  nowFn = Date.now
 } = {}) {
   const channel = createChannel();
   let sessionId = null;
   let lastRev = -1;
+  let lastHeardAt = 0;
   let silentTimer = null;
 
   function armSilentTimer() {
@@ -129,12 +165,27 @@ export function createWallSubscriber({
   if (channel) {
     channel.onmessage = (event) => {
       const data = event?.data;
+      if (data?.type === 'bye') {
+        if (data.sessionId === sessionId) {
+          sessionId = null;
+          lastRev = -1;
+        }
+        return;
+      }
       if (data?.type !== 'snapshot') return;
+      // Latched to the first controller heard: two controller pages would otherwise make the TV
+      // alternate between their walls. Another session is taken only once the latched one has gone
+      // quiet, or said bye.
+      if (sessionId !== null && data.sessionId !== sessionId) {
+        if (nowFn() - lastHeardAt < SILENT_AFTER_MS) return;
+        lastRev = -1;
+      }
       // A reloaded controller restarts rev at 1 under a new session id; only an older message from
       // the same session is stale.
       if (data.sessionId === sessionId && data.rev < lastRev) return;
       sessionId = data.sessionId;
       lastRev = data.rev;
+      lastHeardAt = nowFn();
       armSilentTimer();
       channel.postMessage({ type: 'ack', sessionId, rev: lastRev });
       onSnapshot(data);
