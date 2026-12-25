@@ -71,7 +71,7 @@ function fakeElement(extra = {}) {
   };
 }
 
-function boardPage(preference = null, extraElements = {}) {
+function boardPage(preference = null, extraElements = {}, runtimeExtra = {}) {
   const ids = [
     'root', 'boardToggle', 'boardStatusSlot', 'boardTvStatus', 'boardNextSend', 'boardSendNow', 'holdTv',
     'boardNextEmpty', 'boardNextCard', 'boardNextText', 'boardNextEdit', 'boardNextCountdown', 'boardNextQueue',
@@ -86,11 +86,13 @@ function boardPage(preference = null, extraElements = {}) {
     setHoldSeconds: (seconds) => calls.push(['seconds', seconds]),
     setHoldTv: (on) => calls.push(['holdTv', on]),
     isTypingTarget: () => false,
-    addProgramEntry: (entry) => calls.push(['addProgramEntry', entry])
+    addProgramEntry: (entry) => calls.push(['addProgramEntry', entry]),
+    ...runtimeExtra
   };
+  const docHandlers = {};
   const ctx = { state: { transcriptChunks: [], inFlightChunks: [], transcriptPreview: '', paused: false } };
   const board = bindControllerBoard(ctx, runtime, {
-    documentImpl: { getElementById: (id) => elements[id] || null, addEventListener() {} },
+    documentImpl: { getElementById: (id) => elements[id] || null, addEventListener(type, fn) { docHandlers[type] = fn; } },
     storage: {
       getItem: (key) => stored[key] ?? null,
       setItem: (key, value) => { stored[key] = value; },
@@ -98,7 +100,7 @@ function boardPage(preference = null, extraElements = {}) {
     },
     setIntervalFn: () => 0
   });
-  return { board, elements, stored, calls, ctx };
+  return { board, elements, stored, calls, ctx, docHandlers };
 }
 
 test('the board class follows the TV connection, and Hold goes back to off with it', () => {
@@ -151,6 +153,35 @@ test('Enter in the speaker Name field adds the entry like the Add button, and ot
   assert.deepEqual(calls.find((call) => call[0] === 'addProgramEntry'), ['addProgramEntry', { name: 'Pastor Lee', mode: 'prayer' }]);
   assert.equal(prevented, true);
   assert.equal(name.value, '');
+});
+
+function shortcutPage() {
+  const calls = [];
+  const page = boardPage('on', {}, {
+    holdState: () => ({ cards: [{}], remainingMs: null, editing: false, held: false, holdMs: 0 }),
+    sendHeldNow: () => calls.push('sendHeldNow'),
+    rejectHeld: () => calls.push('rejectHeld'),
+    sendNow: () => calls.push('sendNow')
+  });
+  return { ...page, shortcutCalls: calls };
+}
+
+test('a held key fires a board shortcut once, not on every repeat', () => {
+  const { docHandlers, shortcutCalls } = shortcutPage();
+  for (const key of ['x', 'Enter', 's']) {
+    docHandlers.keydown({ key, repeat: false, target: { tagName: 'BODY', tabIndex: -1 }, preventDefault() {} });
+    docHandlers.keydown({ key, repeat: true, target: { tagName: 'BODY', tabIndex: -1 }, preventDefault() {} });
+  }
+  assert.deepEqual(shortcutCalls, ['rejectHeld', 'sendHeldNow', 'sendNow']);
+});
+
+test('Enter on a focused column divider does not release the head card, Enter on the page does', () => {
+  const { docHandlers, shortcutCalls } = shortcutPage();
+  const divider = { tagName: 'DIV', tabIndex: 0, getAttribute: () => 'separator' };
+  docHandlers.keydown({ key: 'Enter', target: divider, preventDefault() {} });
+  assert.deepEqual(shortcutCalls, []);
+  docHandlers.keydown({ key: 'Enter', target: { tagName: 'BODY', tabIndex: -1 }, preventDefault() {} });
+  assert.deepEqual(shortcutCalls, ['sendHeldNow']);
 });
 
 test('a page without the board markup gets an inert board', () => {

@@ -937,10 +937,13 @@ export function bindControllerBoard(ctx, runtime, {
   // Keys work on the board only, and never while typing or when a control already owns the key.
   documentImpl.addEventListener?.('keydown', (event) => {
     if (!active || event.ctrlKey || event.metaKey || event.altKey) return;
+    // A held key must act once: repeats would reject or release every card while the undo keeps only the last.
+    if (event.repeat) return;
     if (runtime.isTypingTarget(event.target)) return;
     if (ctx.state.settingsOpen || ctx.state.viewPanelOpen) return;
     const key = event.key.toLowerCase();
-    const onControl = ['BUTTON', 'A', 'SUMMARY'].includes(event.target?.tagName);
+    // Any focusable target keeps Enter for itself (buttons, links, summaries, dividers); the page body has tabIndex -1.
+    const onControl = ['BUTTON', 'A', 'SUMMARY'].includes(event.target?.tagName) || event.target?.tabIndex >= 0;
     const hold = runtime.holdState();
     if (key === 's') {
       event.preventDefault();
