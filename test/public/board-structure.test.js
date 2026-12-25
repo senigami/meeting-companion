@@ -131,7 +131,9 @@ test('Settings rows keep their natural height in the fixed dialog, and the Timin
 
 test('the composer and speaker field placeholders say what the line does', async () => {
   const html = await read('../../public/index.html');
-  assert.match(html, /id="manualInput" type="text" placeholder="Type a line for the TV\. It goes out at once\."/);
+  assert.match(html, /id="manualInput" type="text" placeholder="Type a line to show immediately"/);
+  const board = await read('../../public/controller/controller-board.js');
+  assert.match(board, /next \? 'Type a line for the TV\. It goes out at once\.' : 'Type a line to show immediately'/);
   assert.match(html, /id="speakerNameInput"[^>]*placeholder="Who is speaking"/);
 });
 

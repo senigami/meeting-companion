@@ -794,6 +794,9 @@
 }
 
 #root.is-board .boardPanel button.boardChunkEdit {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   height: auto;
   min-height: 0;
   padding: 0;

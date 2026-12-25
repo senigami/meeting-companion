@@ -1478,6 +1478,8 @@ export function bindControllerBoard(ctx, runtime, {
       }
     }
     renderTvSlot();
+    // The board's composer says where the line goes; the single window's says what it does.
+    el.composer?.setAttribute?.('placeholder', next ? 'Type a line for the TV. It goes out at once.' : 'Type a line to show immediately');
     if (next) {
       renderFullscreenButton();
     } else {
