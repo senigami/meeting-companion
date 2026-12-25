@@ -43,6 +43,11 @@
     background-color: #5a4a1c !important;
   }
 
+  body .alertMessage {
+    background: #3a2c14 !important;
+    border: 2px solid #ffc173 !important;
+  }
+
   /* Every translucent fill becomes its solid equivalent. */
   body :is(.keyCap, .boardRowButton, .boardBigButton, .boardIconButton, .programRowMode, .boardTvDot) {
     background-color: #48484a !important;
