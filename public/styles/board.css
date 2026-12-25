@@ -1199,7 +1199,7 @@
     gap: var(--chrome-space-2);
   }
 
-  #root.is-board .boardStatusBar .railButton:not(#boardToolSlot .railButton) .buttonLabel,
+  #root.is-board .boardStatusBar .railButton:not(#boardToolSlot .railButton):not([popover] .railButton) .buttonLabel,
   #root.is-board .boardStatusBar .modeGrid .mode .mode-label {
     display: none;
   }

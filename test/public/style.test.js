@@ -464,3 +464,12 @@ test('the display countdown bar steps coarsely under reduced motion and stays ou
   assert.match(css, /prefers-reduced-motion: reduce\)[\s\S]*\.displayCountdownFill[\s\S]*steps\(8, jump-end\)/);
   assert.match(css, /\.displayCountdown\[data-state="idle"\][\s\S]*\.displayCountdownFill[\s\S]*opacity:\s*0;/);
 });
+
+test('the compact board bar keeps the TV popover buttons labelled', async () => {
+  const css = await readFile(new URL('../../public/styles/board.css', import.meta.url), 'utf8');
+  const media = css.slice(css.indexOf('@media (max-width: 1439px)'));
+  const body = media.slice(media.indexOf('{') + 1);
+  const rule = body.split('}').map((r) => r.slice(0, r.indexOf('{'))).find((sel) => sel.includes('.buttonLabel')) || '';
+  assert.match(rule, /\.buttonLabel/);
+  assert.match(rule, /:not\(\[popover\] \.railButton\)/, 'icon-only rule must skip buttons inside the TV popover');
+});
