@@ -1946,6 +1946,10 @@
   margin-top: auto;
 }
 
+.boardSpeakersHint {
+  order: 1;
+}
+
 #root.is-board #boardSpeakers .boardEditList {
   flex: 0 1 auto;
 }

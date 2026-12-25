@@ -188,8 +188,9 @@
           <button id="boardSpeakerAddSubmit" type="button">Add</button>
         </div>
       </div>
+      <p id="boardSpeakersHint" class="boardEmpty boardSpeakersHint">Tap a row to switch. The mode goes with the name.</p>
     </section>
-    <section id="boardDeck" class="boardPanel boardOnly" data-open="false">
+    <section id="boardDeck" class="boardPanel boardOnly" data-open="false" aria-labelledby="boardDeckTitle">
       <button id="boardDeckToggle" type="button" class="boardDeckToggle" aria-expanded="false" aria-controls="boardDeckBody">
         <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sliders-horizontal"></use></svg>
         <span class="boardDeckText">
