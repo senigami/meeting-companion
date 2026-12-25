@@ -152,6 +152,18 @@ export function buildSpeakerBreakRecord({ at = Date.now(), targetAt }) {
   };
 }
 
+// The operator switched mode (#127). A switch to Music flushes the bucket and pauses capture, so it
+// can leave no chunk or summary behind and the review page had nothing to draw a break from. The
+// mode is one of the four generic buckets, so this carries no transcript text and no speaker name
+// (ADR-0003).
+export function buildModeChangeRecord({ at = Date.now(), mode }) {
+  return {
+    t: 'mode-change',
+    at: new Date(at).toISOString(),
+    mode: mode || null
+  };
+}
+
 // A line the operator typed rather than one the app heard: "Show now", a program header send, and
 // the fixed "Music is playing." line all land here. Until #135 these left no trace in the recording
 // at all -- not logged imperfectly, logged nowhere -- so a session review or a replay showed only

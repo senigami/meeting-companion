@@ -261,3 +261,10 @@ test('the header records the summary style, defaulting to standard', async () =>
   assert.equal(buildHeaderRecord({ summaryStyle: 'simple' }).summaryStyle, 'simple');
   assert.equal(buildHeaderRecord({ summaryStyle: 'other' }).summaryStyle, 'standard');
 });
+
+test('mode-change carries the mode only, no text and no speaker name', async () => {
+  const { buildModeChangeRecord } = await import('../../../public/services/session-recording.js');
+  const record = buildModeChangeRecord({ at: 4000, mode: 'song', text: 'never kept', speaker: 'Bro. Ashcroft' });
+  assert.deepEqual(record, { t: 'mode-change', at: new Date(4000).toISOString(), mode: 'song' });
+  assert.deepEqual(Object.keys(record).sort(), ['at', 'mode', 't']);
+});

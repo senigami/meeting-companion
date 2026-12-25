@@ -158,6 +158,16 @@ test('removeConsumed does not let a second same-`at` chunk re-match an already-c
   assert.deepEqual(remaining.map((chunk) => chunk.text), ['History lesson']);
 });
 
+// #163: the same pair in either list order. Consumed 'Hi' claims the chunk that is exactly 'Hi'
+// before any prefix match, so 'History lesson' is never sliced.
+test('removeConsumed gives the same result whichever order an exact chunk and its longer sibling arrive in', () => {
+  const consumed = [{ text: 'Hi', at: 2000 }];
+  const hi = { text: 'Hi', at: 2000 };
+  const history = { text: 'History lesson', at: 2000 };
+  assert.deepEqual(removeConsumed([history, hi], consumed), [history]);
+  assert.deepEqual(removeConsumed([hi, history], consumed), [history]);
+});
+
 test('bucketText joins chunks with the interim preview and caps length from the end', () => {
   const chunks = [{ text: 'first part', at: NOW }];
   assert.equal(bucketText(chunks, 'still speaking'), 'first part still speaking');

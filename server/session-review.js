@@ -121,6 +121,17 @@ export function buildSessionReviewHtml(id, ndjsonText, { showCorrections = false
   const correctedAts = new Set(corrections.map((c) => c.targetAt).filter(Boolean));
   const visibleSummaries = showCorrections ? summaries : summaries.filter((s) => !correctedAts.has(s.at));
 
+  // A mode-change record (#127) is folded into the forced-break set the way a speaker-break is: the
+  // first visible row at or after it gets the border, even when no summary sits between two modes
+  // (Music flushes the bucket and pauses capture, so nothing is logged for that span). Rows are
+  // matched by position, since two rows can share an `at`.
+  const modeChangeBreakIndexes = new Set();
+  for (const record of records.filter((r) => r.t === 'mode-change')) {
+    // Mode must match too: the last old-mode summary can share the switch's millisecond.
+    const index = visibleSummaries.findIndex((s) => s.mode === record.mode && String(s.at).localeCompare(String(record.at)) >= 0);
+    if (index !== -1) modeChangeBreakIndexes.add(index);
+  }
+
   const noteRows = [];
   if (!header) {
     noteRows.push('<p>No header record (recorded before this field existed) -- commit/prompt/settings unknown.</p>');
@@ -149,11 +160,11 @@ export function buildSessionReviewHtml(id, ndjsonText, { showCorrections = false
     const correctedClass = corrected ? ' corrected' : '';
     // A row gets the mode-change break when its mode actually differs from the row right above it
     // in the SAME visible set -- a row hidden by default must not leave a phantom break in the
-    // sequence a reader actually sees -- OR when a speaker-break record marks it directly: the
+    // sequence a reader actually sees -- OR when a speaker-break or mode-change record marks it directly: the
     // recorded mode is one of four generic buckets, never who is talking, so a handoff between two
     // people inside one long "speaker" block needs a human-placed marker, not a data comparison.
     const modeChanged = index === 0 || summary.mode !== visibleSummaries[index - 1]?.mode;
-    const forcedBreak = speakerBreakAts.has(summary.at);
+    const forcedBreak = speakerBreakAts.has(summary.at) || modeChangeBreakIndexes.has(index);
     const rowClass = `${failedClass}${manualClass}${(modeChanged || forcedBreak) && !corrected ? ' mode-change' : ''}${correctedClass}`.trim();
     const trAttr = rowClass ? ` class="${rowClass}"` : '';
     const errorLine = isManual || summary.ok ? '' : `<br><em>FAILED: ${escapeHtml(summary.error || 'unknown error')}</em>`;

@@ -63,7 +63,7 @@ for the full decision.
 - Each file opens with one `header` record (issue #4): app commit, a hash of the summary prompt, the
   word limit, the provider name, the interval and the summary style (`standard` or `simple`).
 - New records for fast-speech splitting and sign video add no transcript text of their own:
-  `interim-split` is a word count and a reason, and `video-show` and `video-hide` keep only the label
+  `interim-split` is a word count and a reason, `mode-change` is a timestamp and one of four mode names, and `video-show` and `video-hide` keep only the label
   the operator gave the link, never the address. Metadata only, and deliberately so, since this is
   the one place where "what was on disk" must stay enumerable: the prompt is hashed rather than
   stored, `provider` is only ever `openai`/`claude`/`demo`, and no field carries transcript text or

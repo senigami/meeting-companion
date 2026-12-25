@@ -90,7 +90,7 @@ governs audio). The header appears first and the `chunk` and `summary` records a
 `id`. Every record type the recorder writes is listed below, so nothing on disk is undocumented
 (issue #145): `header`, `chunk`, `summary`, `manual`, `card`, `card-edit`, `card-remove`,
 `card-restore`, `card-reject`, `card-reject-undo`, `card-hold-edit`, `output-connect`,
-`output-disconnect`, `chunk-remove`, `chunk-edit`, `interim-split`, `video-show` and `video-hide`.
+`output-disconnect`, `chunk-remove`, `chunk-edit`, `interim-split`, `video-show`, `video-hide` and `mode-change`.
 Only the ones that carry words someone said hold transcript text (`chunk`, `summary`, `manual`, `card`,
 the edit and remove records, and the held-card records). `correction` and `speaker-break` have builders
 in `session-recording.js` and the review page reads them, but nothing in the running app writes them
@@ -167,6 +167,7 @@ throws into the live transcription/summarize path.
 { "t": "interim-split", "at": "...", "words": 10, "reason": "filler" }
 { "t": "video-show", "at": "...", "label": "Sign talk" }
 { "t": "video-hide", "at": "..." }
+{ "t": "mode-change", "at": "...", "mode": "song" }
 ```
 
 - `manual`: a line the operator typed or pasted. It is shown at once and never summarized.
@@ -174,6 +175,8 @@ throws into the live transcription/summarize path.
 - `card-edit`, `card-remove`, `card-restore`: a card on the wall was edited, removed or put back (Undo, or Clear undone). `card-remove` has `via` `delete` (the card's own delete button), `undo` or `clear`. Replaying them in order rebuilds the wall (`replayCardWall`).
 - `interim-split`: the end of a timer period cut a long interim result (browser recognizer only). `words` is how many words went into the head chunk and `reason` is `filler`, `sentence`, `clause`, `word` or `send-now` (the operator pressed Send now while text was held: the whole held text is the head). It carries no transcript text: the head's words are in the `chunk` record written at the same moment, and the final result that follows is trimmed to what was not sent.
 - `video-show`, `video-hide`: a sign video went onto the TV window and came off. Only the label the operator gave the link is kept. The address is never written, since a link can carry a token in its query string.
+
+- `mode-change`: the operator switched mode, including into and out of Music. `mode` is one of `speaker`, `information`, `song` or `prayer`. It carries no transcript text and no speaker name. Pressing the mode you are already on writes nothing. The review page draws the mode-change border on the first row after it, so a switch that left no chunk or summary behind still shows.
 
 ## Operator edit records (hold and review, waiting blocks)
 
