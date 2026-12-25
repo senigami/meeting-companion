@@ -60,7 +60,7 @@ The browser UI still needs manual verification because the TV display, helper pa
 - Browser transcription fallback and OpenAI disabled state when `OPENAI_API_KEY` is missing.
 - Summarization fallback to Claude when OpenAI is unavailable but Anthropic is configured.
 - The warning banner when OpenAI is unavailable.
-- Two real windows: opening the TV window with the button and the `O` key, the connected and not-connected lines, the corner dot after the controller goes quiet, and a reloaded controller or TV window recovering. Unit tests fake the channel; they do not open two windows.
+- Two real windows: opening the TV window with the button and the `O` key, the connected and not-connected lines, the words "Paused. Please wait." after the controller goes quiet, and a reloaded controller or TV window recovering. Unit tests fake the channel; they do not open two windows.
 - The TV window on an extended display, and fullscreen (`F` or a double click in the TV window). Fullscreen needs a gesture inside that window and is not tested.
 - The board at 901px and wider: the three columns, that the wall looks right when small, and that the board keys (S, Enter, E, X) work without clicking first, that the edit warning shows from 10 seconds, that closing the TV window with an edit open releases the held cards, and that reloading the laptop page with the TV showing cards asks first.
 - Claude source availability when `ANTHROPIC_API_KEY` is missing.

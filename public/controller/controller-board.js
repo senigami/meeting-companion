@@ -374,7 +374,6 @@ export function bindControllerBoard(ctx, runtime, {
   planMove($('programList'), $('boardSpeakersList'), $('boardSpeakerAdd'));
   const fullscreenLabel = el.fullscreen?.querySelector?.('.buttonLabel') || null;
   const startLabel = el.startLabel;
-  let listeningSince = null;
   let tvConnected = false;
   let preference = storage?.getItem?.(STORAGE.board) || null;
   let active = false;
@@ -443,13 +442,13 @@ export function bindControllerBoard(ctx, runtime, {
 
   function renderElapsed() {
     if (!el.statusElapsed) return;
-    if (!ctx.state.listening) {
-      listeningSince = null;
+    // The runtime stamps when listening actually began; with no stamp there is no honest clock to show.
+    const since = ctx.state.listeningSince;
+    if (!ctx.state.listening || !Number.isFinite(since)) {
       setText(el.statusElapsed, '');
       return;
     }
-    listeningSince ??= nowFn();
-    setText(el.statusElapsed, formatElapsed(nowFn() - listeningSince));
+    setText(el.statusElapsed, formatElapsed(nowFn() - since));
   }
 
   // One reason at a time, one button each. The buttons reuse what the board already does.
@@ -890,9 +889,8 @@ export function bindControllerBoard(ctx, runtime, {
     const send = index === current
       ? textButton('Showing', 'boardSiteShow', backToCards)
       : textButton('Show', 'boardSiteShow', () => showLink(index));
-    send.setAttribute('aria-label', index === current ? 'Back to cards' : `Show ${link.label} on the TV`);
+    send.setAttribute('aria-label', index === current ? `Showing ${link.label}: back to cards` : `Show ${link.label} on the TV`);
     send.title = index === current ? 'Back to cards' : `Show ${link.label} on the TV`;
-    if (index === current) send.setAttribute('aria-pressed', 'true');
     // One website at a time: another row waits until this one is taken off the TV.
     send.disabled = Boolean(showing) && index !== current;
     // A link saved before https was required still loads, but the TV cannot frame it.
@@ -1290,6 +1288,8 @@ export function bindControllerBoard(ctx, runtime, {
       applySpeakerState();
       return;
     }
+    // A press on the Use button itself already switches speakers; re-clicking it would loop.
+    if (target?.closest?.('button')) return;
     row?.querySelector?.('.programRowUse')?.click?.();
   });
   el.speakersList?.addEventListener('keydown', (event) => {
@@ -1490,8 +1490,9 @@ export function bindControllerBoard(ctx, runtime, {
       el.fullscreen?.setAttribute?.('aria-label', 'Enter fullscreen');
       el.fullscreen?.setAttribute?.('aria-pressed', String(Boolean(globalThis.document?.fullscreenElement)));
     }
-    // A draft cannot outlive the board that shows it.
+    // A draft cannot outlive the board that shows it; neither can the TV popover.
     if (!next) {
+      try { el.tvPopover?.hidePopover?.(); } catch { /* Not open. */ }
       el.nextEdit.value = '';
       runtime.endDraft?.();
       closeNewCard();

@@ -1,5 +1,6 @@
 import { applyViewerSettings, bindTranscriptViewport, renderDisplay, repinWallToBottom, setDisplayMarginGuidesVisible } from '../controller/view.js';
 import { createWallSubscriber, didViewerSettingsChange } from '../services/wall-channel.js';
+import { clippedCardFlags } from '../services/transcript-display.js';
 import { createVideoElement, sanitizeFrame, sanitizeMedia } from '../services/sign-video.js';
 
 // Only what renderDisplay and applyViewerSettings read. No rail DOM, no network: this window must
@@ -143,14 +144,15 @@ function applySnapshot(snapshot) {
 
 // Whole cards only. A card whose top edge has gone past the viewport's top is hidden, so the reader
 // never meets half a card cut mid-sentence; it is judged on every scroll frame, so it also holds while
-// the stack is still sliding into place.
+// the stack is still sliding into place. The newest card is never hidden, even if it is taller than the
+// viewport (clippedCardFlags).
 function hideClippedTopCard() {
   const viewport = ctx.dom.transcriptViewport;
   if (!viewport) return;
   const top = viewport.getBoundingClientRect().top;
-  for (const card of ctx.dom.transcriptStack.querySelectorAll('.transcript-item')) {
-    card.classList.toggle('isClipped', card.getBoundingClientRect().top < top - 0.5);
-  }
+  const cards = [...ctx.dom.transcriptStack.querySelectorAll('.transcript-item')];
+  const flags = clippedCardFlags(cards, top);
+  cards.forEach((card, index) => card.classList.toggle('isClipped', flags[index]));
 }
 ctx.dom.transcriptViewport?.addEventListener('scroll', hideClippedTopCard, { passive: true });
 window.addEventListener('resize', hideClippedTopCard);

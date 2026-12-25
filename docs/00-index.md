@@ -60,7 +60,7 @@ The TV can also run in its own window (`public/output.html`), opened from the ra
 - Demo and Replay are not restored from a previous session at boot; the rail note says so once.
 - Clearing the transcript requires a two-stage confirm (the button arms and reads "Clear all?" as a red fill, then confirms within 3 seconds) and a single Undo restores everything that was cleared.
 - The board's amber banner shows exactly one reason at a time, in this order: the TV window is not connected (Open TV window), the TV is showing a website or video (Back to cards), Hold TV is on (Resume cards), an edit has been open for 10 seconds or more (Send now). It never shows for microphone silence; 45 seconds of silence reads "No speech heard" quietly in the status capsule, because a quiet room is normal in prayer.
-- The TV shows card words only: no clock time and no mode label (a speaker name stays, and the mode stays as the colour edge), never a half-clipped top card, a dark frame and a short title card for a website, and the words "Paused. Please wait." when the controller goes quiet.
+- The TV shows card words only: no clock time and no mode label (a speaker name stays, and the mode stays as the colour edge), never a half-clipped older card (the newest card always shows), a dark frame and a short title card for a website, and the words "Paused. Please wait." when the controller goes quiet.
 
 ## Open compliance items
 

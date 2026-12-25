@@ -18,7 +18,7 @@ It runs on a laptop connected to a TV and shows a large-print stack of digestibl
 - Controls that would silently change what the pipeline is doing (source, provider keys, mic device, the recording checkbox) lock while a real microphone is live, with a reason shown on hover. They unlock on Pause, since nothing is capturing at that point, and always on Stop. Text size, margins, and pace controls stay live throughout, since adjusting for the room is the point of having them.
 - Helper can keep a list of speakers (name and mode for each), which powers speaker-name suggestions and lets an entry be sent as a header card. The list survives a refresh; it holds names only.
 - A reading-pace calibration ([`reading-pace.html`](public/reading-pace.html)) measures a specific viewer's actual reading speed and saves it as a named profile, so pacing is measured, not assumed.
-- The TV can run in its own window: press `O` or use "Open TV window" in the rail, then drag that window onto the TV and press `F` (or double-click it) for fullscreen. It only shows what the controller sends it and makes no network calls. A small dot appears in its corner if the controller goes quiet for a few seconds.
+- The TV can run in its own window: press `O` or use "Open TV window" in the rail, then drag that window onto the TV and press `F` (or double-click it) for fullscreen. It only shows what the controller sends it and makes no network calls. The words "Paused. Please wait." appear on it if the controller goes quiet for a few seconds.
 - While a TV window is connected, the controller page becomes a board (at 901px wide or more, or turn it on with the "Controller board" toggle): the wall shown small, a "Next card" panel and a "Waiting to be sent" list, and the controls. AI cards are held for a few seconds (set on the board, 0 to 10, default 3) so you can Send, Edit or Reject them first; "Hold TV" stops them going out at all. Waiting transcript blocks can be edited, removed or all discarded before they are sent.
 - Helper can adjust text size and margins.
 - Helper can change how fast cards go out while the meeting is running. The Update speed slider sets how often a card goes out, and a shorter time also means a shorter card. With Lock on, it moves together with words per card and holds the same words per second; the board shows that rate. A change applies to the next batch of speech, never to one already on its way.
@@ -109,8 +109,8 @@ The hook clears the variables git hands to it first, so the tests can never writ
 - Press `O` or use "Open TV window". Drag the new window to the TV, then press `F` or double-click it for fullscreen.
 - The laptop page turns into a board. In "Next card", each AI card is held for a few seconds (the hold time, 0 to 10, default 3) so you can Send now (`Enter`), Edit (`E`) or Reject (`X`). A reject can be taken back for 6 seconds with Undo. An edit left open is dropped after 30 seconds and the original card goes out.
 - "Hold TV" keeps cards back until you turn it off. It shows how many are held, and "Discard held" throws them all away.
-- "Waiting to be sent" lists what was heard but not yet summarized. Edit or Remove a block, or "Discard all waiting". A block marked "sending" cannot be changed.
-- The small dot in the corner of the TV means the laptop page stopped talking to it.
+- "Waiting to be sent" lists what was heard but not yet summarized. Edit or Remove a block, or "Discard all". A block marked "sending" cannot be changed.
+- "Paused. Please wait." on the TV means the laptop page stopped talking to it.
 - Keep only one controller window open. The TV follows only one, and the board says so if it hears another. The browser asks before you reload or close the laptop page while the TV is showing cards.
 
 ## Keyboard shortcuts

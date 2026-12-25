@@ -218,3 +218,42 @@ test('dropping on the top half of a row lands before it and the bottom half afte
   assert.equal(speakerDropIndex(3, 1, true), 2);
   assert.equal(speakerDropIndex(1, 1, true), 1);
 });
+
+test('the elapsed clock counts from when listening began, and shows nothing when there is no start time', () => {
+  const { elements, ctx } = boardPage('on', { railStatusElapsed: fakeElement() });
+  ctx.state.listening = true;
+  ctx.state.listeningSince = Date.now() - 125000;
+  ctx.onBoardChange();
+  assert.match(elements.railStatusElapsed.textContent, /^02:0[56]$/, 'a window opened late still reads the real time');
+  ctx.state.listeningSince = null;
+  ctx.onBoardChange();
+  assert.equal(elements.railStatusElapsed.textContent, '', 'no start time, no clock');
+  ctx.state.listening = false;
+  ctx.state.listeningSince = Date.now();
+  ctx.onBoardChange();
+  assert.equal(elements.railStatusElapsed.textContent, '');
+});
+
+test('turning the board off closes the TV popover', () => {
+  let closed = 0;
+  const { board } = boardPage(null, { boardTvPopover: fakeElement({ hidePopover() { closed += 1; } }) });
+  board.setTvConnected(true);
+  assert.equal(closed, 0);
+  board.setTvConnected(false);
+  assert.equal(closed, 1);
+});
+
+test('a click on a speaker row presses its Use button, and a click on the Use button itself does not loop', () => {
+  const handlers = {};
+  let uses = 0;
+  const useButton = { click() { uses += 1; } };
+  const row = { querySelector: (selector) => (selector === '.programRowUse' ? useButton : null) };
+  boardPage('on', {
+    boardSpeakersList: fakeElement({ addEventListener(type, fn) { handlers[type] = fn; } }),
+    boardSpeakers: fakeElement()
+  });
+  handlers.click({ target: { closest: (selector) => (selector === 'button' ? null : row) } });
+  assert.equal(uses, 1);
+  handlers.click({ target: { closest: () => ({}) } });
+  assert.equal(uses, 1, 'the Use button handles its own press');
+});

@@ -872,6 +872,33 @@ test('stopping listening idles the progress bar', async () => {
   });
 });
 
+test('the runtime stamps when listening began, keeps it through a pause resume, and clears it on Stop', async () => {
+  const driver = { id: 'browser', async start() {}, async stop() {}, setMode() {} };
+  let now = 1000;
+
+  await withRuntimeHarness({
+    createTranscriptionDriverFn: () => driver,
+    createSummarizationDriverFn: () => ({ id: 'openai', summarize: async () => ({ line: '' }) }),
+    nowFn: () => now
+  }, async ({ ctx, runtime }) => {
+    assert.equal(ctx.state.listeningSince ?? null, null);
+    await runtime.startListening();
+    assert.equal(ctx.state.listeningSince, 1000);
+
+    now = 9000;
+    await runtime.startListening({ force: true });
+    assert.equal(ctx.state.listeningSince, 1000, 'an internal resume continues the same session');
+
+    await runtime.stopListening();
+    assert.equal(ctx.state.listeningSince, null);
+
+    now = 12000;
+    await runtime.startListening();
+    assert.equal(ctx.state.listeningSince, 12000);
+    await runtime.stopListening();
+  });
+});
+
 test('a scheduled tick that finds the previous summarize call still in flight freezes the progress bar instead of restarting a fresh sweep', async () => {
   const driver = {
     id: 'browser',

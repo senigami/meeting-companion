@@ -179,8 +179,10 @@ test('Show website frames a web page in the TV page', () => {
   assert.equal(elements.boardTvStatus.textContent, 'TV showing website');
   assert.equal(elements.boardSignVideoBack.hidden, false);
   assert.equal(row(elements, 0).dataset.showing, 'true', 'the showing row is highlighted');
-  assert.equal(sendButton(elements, 0).attributes['aria-label'], 'Back to cards', 'its Show button becomes Back to cards');
+  assert.equal(sendButton(elements, 0).title, 'Back to cards', 'its Show button becomes Back to cards');
   assert.equal(sendButton(elements, 0).textContent, 'Showing');
+  assert.ok(sendButton(elements, 0).attributes['aria-label'].startsWith('Showing'), 'its accessible name contains its visible text');
+  assert.equal(sendButton(elements, 0).attributes['aria-pressed'], undefined, 'no pressed state that contradicts the name');
   assert.equal(sendButton(elements, 1).textContent, 'Show', 'a row that is not on the TV reads Show');
   assert.equal(sendButton(elements, 1).disabled, true, 'other rows wait until the website is taken off');
   assert.match(elements.boardSignVideoState.textContent, /TV is showing a website: Church site/);

@@ -249,3 +249,16 @@ test('ids are never reused for cards that have already fallen off the wall', () 
   assert.equal(wall.length, MAX_DISPLAY_ITEMS, 'the wall itself still holds only the cap');
   assert.equal(seen.size, total, 'but every card ever created got an id of its own');
 });
+
+test('the newest card is never hidden, even when it is taller than the viewport', async () => {
+  const { clippedCardFlags } = await import('../../../public/services/transcript-display.js');
+  const card = (top) => ({ getBoundingClientRect: () => ({ top }) });
+
+  // Older cards above the top edge are hidden; the newest one starts above it too (taller than the
+  // viewport) and must still show.
+  assert.deepEqual(clippedCardFlags([card(-900), card(-300), card(-80)], 0), [true, true, false]);
+  assert.deepEqual(clippedCardFlags([card(-80)], 0), [false]);
+  // Cards inside the viewport are untouched, and a card exactly on the edge is not cut.
+  assert.deepEqual(clippedCardFlags([card(-0.4), card(120)], 0), [false, false]);
+  assert.deepEqual(clippedCardFlags([], 0), []);
+});
