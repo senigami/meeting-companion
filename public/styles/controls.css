@@ -878,9 +878,14 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
   font-weight: 600;
 }
 
+.statusPopoverClears,
+.statusPopoverLink {
+  white-space: nowrap;
+}
+
 .statusPopoverFoot {
   display: flex;
-  align-items: flex-end;
+  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
   font-size: 12px;
@@ -912,6 +917,8 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
 
 /* ---- Keyboard shortcuts sheet ---- */
 .shortcutsDialog {
+  /* Sits near the top like the Settings dialog, not centred. */
+  margin-block: 81px auto;
   width: min(844px, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
   padding: 0;
@@ -1262,8 +1269,8 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
     display: flex;
     justify-content: center;
     gap: 8px;
-    border: 1px solid rgba(255, 69, 58, 0.45);
-    background: rgba(255, 69, 58, 0.1);
+    border: 0;
+    background: transparent;
     color: #ff9f95;
   }
 
@@ -1305,6 +1312,18 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
   }
 
   /* The 64px strip: status dot, one transport button, the current mode, the TV with its dot. Nothing that needs words. */
+  /* The strip is one column: status, transport, mode, TV, then Display and Settings, with the expand
+     chevron and Clear at the bottom. The wrappers drop out of the layout so each can take its own place. */
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail :is(.railTopBar, .railTop, .railActions, .railBody, .quickControlsSection, .quickControlsGrid, .drawerContent, .quickPanelScroll) {
+    display: contents;
+  }
+
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail { align-items: stretch; }
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail .railStatus { order: 1; }
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail :is(#startListening, #stopListening) { order: 2; }
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #viewButton { order: 5; align-self: center; }
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #settingsButton { order: 6; align-self: center; }
+
   html.is-rail-collapsed #root:not(.is-board) .operatorRail .railBody {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
@@ -1324,6 +1343,7 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
     grid-column: 1;
   }
 
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail .railTranscriptSection,
   html.is-rail-collapsed #root:not(.is-board) .operatorRail .speakerNameRow,
   html.is-rail-collapsed #root:not(.is-board) .operatorRail .modeGrid .mode[aria-pressed="false"],
   html.is-rail-collapsed #root:not(.is-board) .operatorRail #startListening:disabled,
@@ -1354,8 +1374,8 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
     margin: 0;
   }
 
-  html.is-rail-collapsed #root:not(.is-board) .operatorRail .modeBar { order: 2; }
-  html.is-rail-collapsed #root:not(.is-board) .operatorRail #openOutput { order: 3; }
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail .modeBar { order: 3; }
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #openOutput { order: 4; }
   html.is-rail-collapsed #root:not(.is-board) .operatorRail #clear {
     position: absolute;
     left: 0.35rem;
@@ -1380,12 +1400,6 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
 
   html.is-rail-collapsed .railStatusElapsed { display: none; }
 
-  html.is-rail-collapsed #root:not(.is-board) .operatorRail .railActions {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
   html.is-rail-collapsed #root:not(.is-board) .operatorRail .railActions .iconButton {
     width: 44px;
   }
@@ -1404,6 +1418,19 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
     gap: 10px;
     min-width: 0;
     overflow-y: auto;
+  }
+
+  /* As drawn: no "View options" label and no box around each slider. */
+  #root:not(.is-board) .viewDrawerBody > .section-label {
+    display: none;
+  }
+
+  #root:not(.is-board) .viewDrawerBody .range-field,
+  #root:not(.is-board) .viewDrawer .settingsViewCard {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    padding: 0;
   }
 
   #root:not(.is-board) .viewDrawerBody > *,

@@ -15,7 +15,7 @@
     --chrome-focus-ring-width: 3px;
   }
 
-  body :is(button, input, select, textarea, .settingsCard, .statusPopover, .shortcutsDialog, .boardPanel, .boardTvPopover, .railStatus, .modeGrid, .boardTvCapsule, .boardBanner, .boardNextCard, .pacePreviewCard, .settingsOverlay, .viewDrawerShell, .boardWaitingList, .programList):not(.iconButton, .boardChunkAction) {
+  body :is(button, input, select, textarea, .settingsCard, .statusPopover, .shortcutsDialog, .boardPanel, .boardTvPopover, .railStatus, .modeGrid, .boardTvCapsule, .boardBanner, .boardNextCard, .pacePreviewCard, .settingsOverlay, .viewDrawerShell, .boardWaitingList, .programList):not(.iconButton, .boardChunkAction, .boardChunkEdit, #boardNextEdit) {
     border-style: solid !important;
     border-width: 2px !important;
     border-color: #8e8e93 !important;
@@ -26,12 +26,18 @@
   }
 
   /* Any control that is not already a solid accent or selected state gets a solid fill. */
-  body :is(button, input, select, textarea):not(.primary, .active, [aria-pressed="true"], .mode, .boardSendNow, .boardBigSend, #sendNow, #clear, .iconButton) {
+  body :is(button, input, select, textarea):not(.primary, .active, [aria-pressed="true"], .mode, .boardSendNow, .boardBigSend, #sendNow, #clear, .iconButton, .boardChunkEdit, #boardNextEdit) {
     background-color: #3a3a3c !important;
   }
 
   body :is(.iconButton, .boardIconButton, .boardChunkAction) {
     border-color: #8e8e93 !important;
+  }
+
+  /* The banner's one action keeps its amber fill, which is solid already and carries dark text. */
+  body .boardBannerAction {
+    background-color: #ffd27a !important;
+    color: #2a1d08 !important;
   }
 
   body :is(#clear, #clear.is-armed) {

@@ -2660,8 +2660,9 @@
   touch-action: none;
   background: var(--board-text-secondary);
   opacity: 0.6;
-  -webkit-mask: radial-gradient(circle, #000 1.2px, transparent 1.6px) 0 0 / 6px 6px;
-  mask: radial-gradient(circle, #000 1.2px, transparent 1.6px) 0 0 / 6px 6px;
+  /* Two columns of three dots, the sprite's own grip. */
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg%3E%3Ccircle cx='9' cy='6' r='1.5'/%3E%3Ccircle cx='15' cy='6' r='1.5'/%3E%3Ccircle cx='9' cy='12' r='1.5'/%3E%3Ccircle cx='15' cy='12' r='1.5'/%3E%3Ccircle cx='9' cy='18' r='1.5'/%3E%3Ccircle cx='15' cy='18' r='1.5'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg%3E%3Ccircle cx='9' cy='6' r='1.5'/%3E%3Ccircle cx='15' cy='6' r='1.5'/%3E%3Ccircle cx='9' cy='12' r='1.5'/%3E%3Ccircle cx='15' cy='12' r='1.5'/%3E%3Ccircle cx='9' cy='18' r='1.5'/%3E%3Ccircle cx='15' cy='18' r='1.5'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 #root.is-board #boardSpeakers .programRow[data-confirm="true"] {
