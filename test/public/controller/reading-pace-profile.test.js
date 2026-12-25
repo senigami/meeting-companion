@@ -40,9 +40,9 @@ test('with no profile applied, the derived interval uses the app default pace an
     assert.notEqual(expectedAt15Words, expectedAtFloor,
       'sanity: the two word counts must actually derive different intervals for this assertion to mean anything');
 
-    // The interval display reflects the derived number and says it is Auto -- Ansel's "why did that
-    // card only have this long" requirement. The slider is live now: moving it takes over from Auto.
-    assert.equal(ctx.dom.summaryIntervalValue.textContent, `Auto, ${expectedAt15Words}s`);
+    // The interval display reflects the derived number -- Ansel's "why did that card only have this
+    // long" requirement.
+    assert.equal(ctx.dom.summaryIntervalValue.textContent, `${expectedAt15Words}s`);
     assert.equal(ctx.dom.summaryIntervalInput.disabled, false);
   });
 });

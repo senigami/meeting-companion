@@ -20,7 +20,6 @@ function speedCtx(state = {}) {
     dom: {
       summaryIntervalInput: createElement({ value: '0' }),
       summaryIntervalValue: createElement({ textContent: '' }),
-      summaryIntervalAuto: createElement(),
       prayerIntervalInput: createElement({ value: '0' }),
       prayerIntervalValue: createElement({ textContent: '' }),
       summaryMaxWordsInput: createElement({ value: '0' }),
@@ -29,30 +28,29 @@ function speedCtx(state = {}) {
   };
 }
 
-test('on Auto the slider shows the reading-pace interval, is live, and the Auto button is off', () => {
+test('the speed slider shows the interval and is live', () => {
   const ctx = speedCtx();
   updateSummaryIntervalControl(ctx);
   assert.equal(ctx.dom.summaryIntervalInput.value, '20');
   assert.equal(ctx.dom.summaryIntervalInput.disabled, false);
-  assert.equal(ctx.dom.summaryIntervalValue.textContent, 'Auto, 20s');
-  assert.equal(ctx.dom.summaryIntervalAuto.disabled, true);
+  assert.equal(ctx.dom.summaryIntervalValue.textContent, '20s');
 });
 
-test('with a hand-set speed the slider shows it, the Auto button is on, and words per card hands over', () => {
-  const ctx = speedCtx({ speedOverrideSeconds: 9, summaryIntervalSeconds: 9, mainPacing: { maxWords: 6 } });
+test('with a hand-set speed the slider shows it and the words slider stays live, showing the words that follow', () => {
+  const ctx = speedCtx({ speedOverrideSeconds: 9, summaryIntervalSeconds: 9, summaryMaxWords: 6 });
   updateSummaryIntervalControl(ctx);
   assert.equal(ctx.dom.summaryIntervalInput.value, '9');
   assert.equal(ctx.dom.summaryIntervalValue.textContent, '9s');
-  assert.equal(ctx.dom.summaryIntervalAuto.disabled, false);
 
   updateSummaryMaxWordsControl(ctx);
-  assert.equal(ctx.dom.summaryMaxWordsInput.disabled, true);
-  assert.equal(ctx.dom.summaryMaxWordsValue.textContent, '6 words, set by the update speed');
+  assert.equal(ctx.dom.summaryMaxWordsInput.disabled, false);
+  assert.equal(ctx.dom.summaryMaxWordsValue.textContent, '6 words');
 });
 
-test('back on Auto the words slider is live again', () => {
+test('the words slider is live with or without a set speed', () => {
   const ctx = speedCtx({ speedOverrideSeconds: 9 });
   updateSummaryMaxWordsControl(ctx);
+  assert.equal(ctx.dom.summaryMaxWordsInput.disabled, false);
   ctx.state.speedOverrideSeconds = null;
   updateSummaryMaxWordsControl(ctx);
   assert.equal(ctx.dom.summaryMaxWordsInput.disabled, false);

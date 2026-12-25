@@ -2,16 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  HTTPS_ONLY_MESSAGE,
   MAX_SIGN_VIDEO_LINKS,
   addVideoLink,
   createVideoElement,
+  embedUrlFor,
   isDirectMediaUrl,
   normalizeVideoLink,
   parseHttpUrl,
   parseStoredLinks,
   recordingLabel,
   removeVideoLink,
-  sanitizeMedia
+  sanitizeFrame,
+  sanitizeMedia,
+  updateVideoLink
 } from '../../../public/services/sign-video.js';
 
 test('only http and https addresses are accepted', () => {
@@ -30,6 +34,11 @@ test('a link needs a label and a usable address, and the label is tidied', () =>
   assert.equal(normalizeVideoLink({ label: '', url: 'https://example.org/v' }), null);
   assert.equal(normalizeVideoLink({ label: 'x', url: 'javascript:1' }), null);
   assert.equal(normalizeVideoLink(null), null);
+  assert.deepEqual(
+    parseStoredLinks(JSON.stringify([{ label: 'Old', url: 'https://example.org/old', openInTv: true }])),
+    [{ label: 'Old', url: 'https://example.org/old' }],
+    'a flag from an older version loads and is dropped'
+  );
   assert.equal(normalizeVideoLink({ label: 'a'.repeat(200), url: 'https://example.org' }).label.length, 60);
 });
 
@@ -127,4 +136,37 @@ test('the TV player reports play and error through the callbacks it is given', (
   const bare = {};
   createVideoElement({ createElement: () => ({ attributes: {}, setAttribute() {}, addEventListener(type) { bare[type] = true; } }) }, { url: 'https://example.org/a.mp4' });
   assert.deepEqual(bare, {});
+});
+
+test('a website must be https: save refuses http with a plain message, and the frame never takes one', () => {
+  assert.equal(HTTPS_ONLY_MESSAGE, 'Use an https:// address. The TV can only show secure sites.');
+  const added = addVideoLink([], { label: 'Church', url: 'http://example.org/live' });
+  assert.equal(added.ok, false);
+  assert.equal(added.reason, HTTPS_ONLY_MESSAGE);
+
+  const saved = [{ label: 'Church', url: 'https://example.org/live' }];
+  const edited = updateVideoLink(saved, 0, { url: 'http://example.org/live' });
+  assert.equal(edited.ok, false);
+  assert.equal(edited.reason, HTTPS_ONLY_MESSAGE);
+  assert.equal(edited.links, saved);
+
+  assert.equal(sanitizeFrame({ url: 'http://example.org/live', label: 'x' }), null);
+  assert.deepEqual(sanitizeFrame({ url: 'https://example.org/live', label: 'x' }), { url: 'https://example.org/live', label: 'x' });
+});
+
+test('a stored http link still loads into the list', () => {
+  assert.deepEqual(
+    parseStoredLinks(JSON.stringify([{ label: 'Old', url: 'http://example.org/old' }])),
+    [{ label: 'Old', url: 'http://example.org/old' }]
+  );
+});
+
+test('pages that refuse framing map to their embed address, and other links pass through', () => {
+  assert.equal(embedUrlFor('https://www.youtube.com/watch?v=abcdEFG1234'), 'https://www.youtube.com/embed/abcdEFG1234');
+  assert.equal(embedUrlFor('https://youtu.be/abcdEFG1234'), 'https://www.youtube.com/embed/abcdEFG1234');
+  assert.equal(embedUrlFor('https://www.youtube.com/live/abcdEFG1234'), 'https://www.youtube.com/embed/abcdEFG1234');
+  assert.equal(embedUrlFor('https://youtube.com/shorts/abcdEFG1234'), 'https://www.youtube.com/embed/abcdEFG1234');
+  assert.equal(embedUrlFor('https://vimeo.com/123456789'), 'https://player.vimeo.com/video/123456789');
+  assert.equal(embedUrlFor('https://example.org/live/abcdEFG1234'), 'https://example.org/live/abcdEFG1234');
+  assert.equal(embedUrlFor('https://vimeo.com/channels/staff'), 'https://vimeo.com/channels/staff');
 });

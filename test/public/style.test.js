@@ -237,17 +237,14 @@ test('quick controls panel is an iOS-style sheet with a drag handle, not a full-
   assert.doesNotMatch(css, /\.helper-disclosure\b/);
 });
 
-test('range sliders are native inputs with a big custom-styled thumb', async () => {
+test('range sliders are plain native inputs, not restyled', async () => {
   const css = await readSplitCss();
 
-  // Native <input type="range">, heavily styled -- not a hand-rolled
-  // JS slider -- so touch drag, tap-to-jump, and keyboard support all
-  // come from the browser for free.
-  assert.match(css, /\.sliderInput\s*\{[^}]*appearance:\s*none;/s);
-  assert.match(css, /\.sliderInput\s*\{[^}]*background:\s*linear-gradient\(/s);
-  assert.match(css, /\.sliderInput\s*\{[^}]*var\(--slider-fill, 50%\)/s);
-  assert.match(css, /\.sliderInput::-webkit-slider-thumb\s*\{[^}]*width:\s*2rem;/s);
-  assert.match(css, /\.sliderInput::-moz-range-thumb\s*\{[^}]*width:\s*2rem;/s);
+  // The browser draws the track and thumb, so touch drag, tap-to-jump, and keyboard support all
+  // come for free; the stylesheet only sets the width and the accent colour.
+  assert.doesNotMatch(css, /\.sliderInput\s*\{[^}]*appearance:\s*none;/s);
+  assert.doesNotMatch(css, /\.sliderInput::-(webkit-slider-thumb|moz-range-thumb)/);
+  assert.match(css, /\.sliderInput\s*\{[^}]*accent-color:/s);
   assert.match(css, /\.sliderInput:focus-visible\s*\{[^}]*outline:/s);
 });
 

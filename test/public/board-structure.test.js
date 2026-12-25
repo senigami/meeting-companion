@@ -14,11 +14,23 @@ test('index.html has no duplicated ids, so the board reuses the rail controls in
 
 test('the board markup sits inside #root next to the display and rail, never inside them', async () => {
   const html = await read('../../public/index.html');
-  for (const id of ['boardStatusBar', 'boardTvHead', 'boardStage', 'boardToggle', 'holdTv', 'holdSecondsInput', 'boardWaitingList', 'boardDiscardWaiting']) {
+  for (const id of [
+    'boardStatusBar', 'boardNext', 'boardWaiting', 'boardLeft', 'boardRight', 'boardDeck', 'boardSpeakers', 'boardSignVideo', 'boardToggle', 'holdTv',
+    'holdSecondsInput', 'boardWaitingList', 'boardDiscardWaiting', 'boardNextEdit', 'boardNewCard'
+  ]) {
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
+  // The board elements inside the display are the New card button, its draft card, and the divider.
   const display = html.slice(html.indexOf('<main id="display"'), html.indexOf('</main>'));
-  assert.doesNotMatch(display, /board/);
+  assert.deepEqual([...display.matchAll(/id="(board[^"]*)"/g)].map((match) => match[1]), [
+    'boardDraftCard', 'boardDraftEdit', 'boardDraftSend', 'boardDraftDiscard', 'boardNewCard', 'boardSourceDivider'
+  ]);
+  // Each area of the deck layout has a panel, and the old bottom bar is not shown on the board.
+  const css = await read('../../public/styles/board.css');
+  for (const area of ['topbar', 'left', 'next', 'cards', 'right']) {
+    assert.match(css, new RegExp(`grid-area:\\s*${area};`), area);
+  }
+  assert.match(css, /#root\.is-board #manualBar/);
   assert.match(html, /<input id="holdSecondsInput" type="range" min="0" max="10"/);
 });
 
@@ -35,4 +47,29 @@ test('the board stylesheet is imported like the others and scopes everything und
 test('the board code builds rows with DOM methods, never an HTML string', async () => {
   const js = await read('../../public/controller/controller-board.js');
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|outerHTML/);
+});
+
+test('the deck puts the rate row first and inserts its three sliders ahead of Hold each card', async () => {
+  const html = await read('../../public/index.html');
+  assert.ok(html.indexOf('id="boardRateRow"') < html.indexOf('id="boardHoldRow"'));
+  const js = await read('../../public/controller/controller-board.js');
+  assert.match(js, /planMove\(\$\(id\), el\.deck, \$\('boardHoldRow'\)\)/);
+  assert.match(html, /id="icon-grip"/);
+  for (const id of ['boardLeftDivider', 'boardRightDivider']) {
+    assert.match(html, new RegExp(`id="${id}"[^>]*role="separator"[^>]*aria-orientation="vertical"`), id);
+  }
+});
+
+test('a column divider is its own positioning box, so its hover highlight stays inside it', async () => {
+  const css = await read('../../public/styles/board.css');
+  assert.match(css, /#root\.is-board \.boardColumnDivider\s*\{[^}]*position:\s*relative;/);
+});
+
+test('the board hides the Song mode button, and only on the board', async () => {
+  const css = await read('../../public/styles/board.css');
+  assert.match(css, /#root\.is-board \.boardStatusBar \.modeGrid \.mode\[data-mode="song"\]\s*\{\s*display:\s*none;/);
+  const html = await read('../../public/index.html');
+  assert.match(html, /data-mode="song"/, 'the button stays in the markup for the board-off page');
+  const rule = css.match(/\[data-mode="song"\]/g) || [];
+  assert.equal(rule.length, 1, 'no other rule targets the song button');
 });

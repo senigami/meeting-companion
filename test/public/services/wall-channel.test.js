@@ -24,7 +24,7 @@ test('the snapshot is a whitelist: planted fields never leave', () => {
   const state = {
     transcriptItems: [{
       id: 'one', mode: 'speaker', text: 'Hello', createdAt: 1, source: 'ai', speaker: 'Sam', isHeader: false,
-      apiKey: 'sk-secret-123', sample: true
+      apiKey: 'sk-secret-123', sample: true, sourceText: 'source words'
     }],
     mode: 'speaker',
     fontSize: 80, displayMargin: 4, fontFamily: 'system', fontWeight: 600, showDisplayCountdown: true,
@@ -36,7 +36,7 @@ test('the snapshot is a whitelist: planted fields never leave', () => {
   const snapshot = buildWallSnapshot(state, { sessionId: 's', rev: 1, now: 9 });
 
   assert.deepEqual(Object.keys(snapshot).sort(), [
-    'countdown', 'items', 'media', 'mode', 'rev', 'sentAt', 'sessionId', 'type', 'viewerSettings'
+    'countdown', 'frame', 'guides', 'items', 'media', 'mode', 'rev', 'sample', 'sentAt', 'sessionId', 'type', 'viewerSettings'
   ]);
   assert.deepEqual(Object.keys(snapshot.items[0]).sort(), [
     'createdAt', 'id', 'isHeader', 'mode', 'source', 'speaker', 'text'
@@ -45,7 +45,7 @@ test('the snapshot is a whitelist: planted fields never leave', () => {
     'displayMargin', 'fontFamily', 'fontSize', 'fontWeight', 'showDisplayCountdown'
   ]);
   assert.deepEqual(Object.keys(snapshot.countdown).sort(), ['durationSeconds', 'startedAt', 'state']);
-  assert.doesNotMatch(JSON.stringify(snapshot), /sk-secret|raw speech|removed/);
+  assert.doesNotMatch(JSON.stringify(snapshot), /sk-secret|raw speech|removed|source words/);
 });
 
 test('hello gets a fresh snapshot from live state, not a cached one', () => {
@@ -97,6 +97,43 @@ test('the connection drops when acks stop arriving', () => {
   assert.equal(publisher.isConnected(), false);
 });
 
+test('a closed TV window reference drops the connection on the next beat, whatever page it was on', () => {
+  const { a, b } = createChannelPair();
+  let tick;
+  const closedCalls = [];
+  const changes = [];
+  const handle = { closed: false };
+  const ctx = { state: {}, tvWindow: handle };
+  const publisher = createWallPublisher(ctx, {
+    createChannel: () => a, nowFn: () => 0,
+    onConnectionChange: (c) => changes.push(c),
+    onTvWindowClosed: () => closedCalls.push(true),
+    setIntervalFn: (fn) => { tick = fn; return 1; }, clearIntervalFn() {}
+  });
+  b.postMessage({ type: 'ack' });
+  tick();
+  assert.equal(publisher.isConnected(), true, 'an open handle changes nothing');
+
+  handle.closed = true;
+  tick();
+  assert.equal(publisher.isConnected(), false);
+  assert.deepEqual(changes, [true, false]);
+  assert.deepEqual(closedCalls, [true]);
+  assert.equal(ctx.tvWindow, null, 'the dead reference is dropped');
+  tick();
+  assert.deepEqual(closedCalls, [true], 'said once');
+
+  // Already silent (the window was on another site): the closed handle is still reported.
+  const second = { state: {}, tvWindow: { closed: true } };
+  let secondTick;
+  createWallPublisher(second, {
+    createChannel: () => createChannelPair().a, onTvWindowClosed: () => closedCalls.push('again'),
+    setIntervalFn: (fn) => { secondTick = fn; return 1; }, clearIntervalFn() {}
+  });
+  secondTick();
+  assert.deepEqual(closedCalls, [true, 'again']);
+});
+
 function createSubscriberHarness() {
   const { a, b } = createChannelPair();
   const applied = [];
@@ -119,7 +156,7 @@ test('the output says hello on load and acks each snapshot', () => {
   assert.deepEqual(h.output.sent[0], { type: 'hello' });
 
   h.controller.postMessage(snap('s1', 1));
-  assert.deepEqual(h.output.sent.at(-1), { type: 'ack', sessionId: 's1', rev: 1 });
+  assert.deepEqual(h.output.sent.at(-1), { type: 'ack', sessionId: 's1', rev: 1, fullscreen: false });
 });
 
 test('a lower rev from the same session is ignored', () => {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createElement, withRuntimeHarness } from './runtime-test-helpers.js';
-import { describeTvStatus, tvIsShowingVideo } from '../../../public/controller/controller-board.js';
+import { describeTvStatus } from '../../../public/controller/controller-board.js';
 import { buildWallSnapshot } from '../../../public/services/wall-channel.js';
 
 function clock() {
@@ -71,16 +71,11 @@ test('videoFailed with nothing showing does nothing, and the next video clears t
   });
 });
 
-test('the board counts a direct video as showing only while the TV page still answers, a page link regardless', () => {
+test('the board says a website is showing only while the TV page still answers', () => {
   const direct = { label: 'x', direct: true };
-  const page = { label: 'x', direct: false };
-  assert.equal(tvIsShowingVideo({ connected: true, videoShowing: direct }), true);
-  assert.equal(tvIsShowingVideo({ connected: false, videoShowing: direct }), false);
-  assert.equal(tvIsShowingVideo({ connected: false, videoShowing: page }), true);
-  assert.equal(tvIsShowingVideo({ connected: true, videoShowing: null }), false);
   assert.equal(describeTvStatus({ connected: false, videoShowing: direct }), 'TV window: not connected');
-  assert.equal(describeTvStatus({ connected: true, videoShowing: direct }), 'TV is showing a video');
-  assert.equal(describeTvStatus({ connected: false, videoShowing: page }), 'TV is showing a video');
+  assert.equal(describeTvStatus({ connected: true, videoShowing: direct }), 'TV is showing a website');
+  assert.equal(describeTvStatus({ connected: true, videoShowing: null }), 'TV window: connected');
 });
 
 function readyCheckHarness(extra = {}) {
@@ -94,14 +89,14 @@ function readyCheckHarness(extra = {}) {
   };
 }
 
-test('the Ready check TV row says the TV is showing a video while a page link video is up, never "open it again"', async () => {
+test('the Ready check TV row says the TV is showing a website while a page link website is up, never "open it again"', async () => {
   await withRuntimeHarness(readyCheckHarness(), async ({ elements, runtime }) => {
     runtime.showVideo({ label: 'Church site', url: 'https://example.org/watch?v=abc' });
     // About 6.5 seconds later the TV window, now on another site, stops answering.
     runtime.noteTvConnection(false);
 
     assert.equal(elements.readyCheckDisplayDot.classList.contains('is-ready'), true);
-    assert.equal(elements.readyCheckDisplayFix.textContent, 'TV is showing a video');
+    assert.equal(elements.readyCheckDisplayFix.textContent, 'TV is showing a website');
     assert.equal(elements.readyCheckDisplayFix.hidden, false);
     assert.doesNotMatch(elements.readyCheckDisplayFix.textContent, /Open it again/);
   });
@@ -114,7 +109,7 @@ test('the Ready check TV row re-renders when the video starts and when it ends',
     assert.match(elements.readyCheckDisplayFix.textContent, /Open it again/);
 
     runtime.showVideo({ label: 'Church site', url: 'https://example.org/watch?v=abc' });
-    assert.equal(elements.readyCheckDisplayFix.textContent, 'TV is showing a video', 'redrawn by the video itself, with no connection change');
+    assert.equal(elements.readyCheckDisplayFix.textContent, 'TV is showing a website', 'redrawn by the video itself, with no connection change');
 
     runtime.hideVideo();
     assert.equal(elements.readyCheckDisplayDot.classList.contains('is-not-ready'), true, 'after: the real state again');

@@ -7,7 +7,7 @@ import {
   computeSummaryPromptHash,
   languageRule
 } from '../../../public/services/summary-prompt-minimal.js';
-import { clampSummaryStyle, summaryStyleOptions } from '../../../public/services/view-settings.js';
+import { clampSummaryStyle, DEFAULT_SUMMARY_STYLE, summaryStyleOptions } from '../../../public/services/view-settings.js';
 
 const words = (n) => Array.from({ length: n }, () => 'word').join(' ');
 
@@ -64,6 +64,9 @@ test('an unknown style falls back to standard rules in the builder and in the cl
   assert.equal(clampSummaryStyle('simple'), 'simple');
   assert.equal(clampSummaryStyle('weird'), 'standard');
   assert.equal(clampSummaryStyle(undefined), 'standard');
+  assert.equal(DEFAULT_SUMMARY_STYLE, 'simple', 'a profile with no saved choice starts on simple');
+  assert.equal(clampSummaryStyle(null, DEFAULT_SUMMARY_STYLE), 'simple');
+  assert.equal(clampSummaryStyle('standard', DEFAULT_SUMMARY_STYLE), 'standard', 'a saved standard still wins');
   const messages = buildMinimalSummarizeMessages({ recentTranscript: 'a b c', style: 'weird', maxWords: 12 });
   assert.match(messages[0].content, /Write in the third person/);
 });

@@ -3,7 +3,7 @@
 // recovery: wait for the next one. BroadcastChannel replays nothing to a late joiner, which is why
 // the output says hello and the controller answers from live state.
 
-import { sanitizeMedia } from './sign-video.js';
+import { sanitizeFrame, sanitizeMedia } from './sign-video.js';
 
 export const WALL_CHANNEL_NAME = 'meeting-companion-wall';
 export const HEARTBEAT_MS = 2000;
@@ -48,8 +48,13 @@ export function buildWallSnapshot(state, { sessionId, rev, now = Date.now() } = 
       durationSeconds: countdown.durationSeconds,
       startedAt: countdown.startedAt
     },
+    // Transient aids for tuning the display: red margin lines, and the sample card while no real card shows.
+    guides: Boolean(state?.displayMarginGuidesVisible),
+    sample: Boolean(state?.viewPanelOpen),
     // A direct video file the TV page plays instead of the cards. Rebuilt field by field.
-    media: sanitizeMedia(state?.wallMedia)
+    media: sanitizeMedia(state?.wallMedia),
+    // A website the TV page shows in a frame over the cards. Also rebuilt from parts.
+    frame: sanitizeFrame(state?.wallFrame)
   };
 }
 
@@ -76,7 +81,9 @@ export function createWallPublisher(ctx, {
   sessionId = defaultSessionId(),
   onConnectionChange = () => {},
   onOtherControllerChange = () => {},
-  onMediaStatus = () => {}
+  onTvWindowClosed = () => {},
+  onMediaStatus = () => {},
+  onTvFullscreenChange = () => {}
 } = {}) {
   const channel = createChannel();
   let rev = 0;
@@ -123,6 +130,11 @@ export function createWallPublisher(ctx, {
         if (event.data.sessionId === sessionId && MEDIA_STATUSES.includes(event.data.status)) onMediaStatus(event.data.status);
         return;
       }
+      // Whether the TV window is full screen, as the TV itself sees it. One boolean, for our session only.
+      if (type === 'fullscreen-state') {
+        if (event.data.sessionId === sessionId) onTvFullscreenChange(event.data.active === true);
+        return;
+      }
       if (type !== 'hello' && type !== 'ack') return;
       // An ack names the controller it answers; one for another session is not ours.
       if (type === 'ack' && event.data.sessionId !== undefined && event.data.sessionId !== sessionId) return;
@@ -133,6 +145,7 @@ export function createWallPublisher(ctx, {
         return;
       }
       lastAckAt = nowFn();
+      if (typeof event.data.fullscreen === 'boolean') onTvFullscreenChange(event.data.fullscreen);
       setConnected(true);
     };
   }
@@ -140,6 +153,14 @@ export function createWallPublisher(ctx, {
   const heartbeat = channel
     ? setIntervalFn(() => {
       publish();
+      // A TV window this page opened and the user closed: silence cannot say so while a site that is
+      // not ours is on it, but the reference can.
+      if (ctx.tvWindow?.closed) {
+        ctx.tvWindow = null;
+        lastAckAt = null;
+        onTvWindowClosed();
+        setConnected(false);
+      }
       if (lastAckAt !== null && nowFn() - lastAckAt > ACK_STALE_MS) setConnected(false);
       if (otherActive && lastOtherAt !== null && nowFn() - lastOtherAt > SILENT_AFTER_MS) setOtherActive(false);
     }, HEARTBEAT_MS)
@@ -152,6 +173,10 @@ export function createWallPublisher(ctx, {
     publish,
     isConnected: () => connected,
     isOtherControllerOpen: () => otherActive,
+    // A click here cannot grant full screen in the TV window, so this only asks; the TV page decides.
+    requestFullscreen({ exit = false } = {}) {
+      channel?.postMessage(exit ? { type: 'fullscreen', sessionId, exit: true } : { type: 'fullscreen', sessionId });
+    },
     // Posted on pagehide so a reloaded or closed controller frees the TV's latch at once instead of
     // making it wait out the silence window.
     bye() {
@@ -167,6 +192,8 @@ export function createWallPublisher(ctx, {
 export function createWallSubscriber({
   onSnapshot,
   onSilent = () => {},
+  onFullscreenRequest = () => {},
+  isFullscreen = () => false,
   createChannel = defaultCreateChannel,
   setTimeoutFn = setTimeout,
   clearTimeoutFn = clearTimeout,
@@ -193,6 +220,10 @@ export function createWallSubscriber({
         }
         return;
       }
+      if (data?.type === 'fullscreen') {
+        if (data.sessionId === sessionId) onFullscreenRequest({ exit: data.exit === true });
+        return;
+      }
       if (data?.type !== 'snapshot') return;
       // Latched to the first controller heard: two controller pages would otherwise make the TV
       // alternate between their walls. Another session is taken only once the latched one has gone
@@ -208,7 +239,7 @@ export function createWallSubscriber({
       lastRev = data.rev;
       lastHeardAt = nowFn();
       armSilentTimer();
-      channel.postMessage({ type: 'ack', sessionId, rev: lastRev });
+      channel.postMessage({ type: 'ack', sessionId, rev: lastRev, fullscreen: Boolean(isFullscreen()) });
       onSnapshot(data);
     };
     channel.postMessage({ type: 'hello' });
@@ -217,6 +248,11 @@ export function createWallSubscriber({
   armSilentTimer();
 
   return {
+    // Said when the TV window enters or leaves full screen, so the controller's button follows it.
+    reportFullscreen(active) {
+      if (!channel || sessionId === null) return;
+      channel.postMessage({ type: 'fullscreen-state', sessionId, active: Boolean(active) });
+    },
     // Whitelisted on the way out as well: one of two words, addressed to the controller being followed.
     reportMedia(status) {
       if (!channel || sessionId === null || !MEDIA_STATUSES.includes(status)) return;

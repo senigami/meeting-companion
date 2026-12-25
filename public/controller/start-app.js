@@ -6,6 +6,7 @@ import {
   clampSpeechLanguage,
   clampSummaryMaxWordsOverride,
   clampSummaryStyle,
+  DEFAULT_SUMMARY_STYLE,
   fontSizeFromSliderPosition,
   clampAudioProcessingPreset,
   clampAudioHighPassHz,
@@ -52,7 +53,8 @@ import { createRuntime } from './runtime.js';
 import { isDemoModeEnabled, startDemoFeed } from './demo-feed.js';
 import { createRecordingSessionId } from '../services/session-recording.js';
 import { clampPrayerIntervalSeconds, clampSpeedOverrideSeconds } from '../services/pacing.js';
-import { TV_WINDOW_NAME, addVideoLink, parseStoredLinks, removeVideoLink } from '../services/sign-video.js';
+import { parseStoredProgram } from '../services/program-list.js';
+import { TV_WINDOW_NAME, addVideoLink, parseStoredLinks, removeVideoLink, updateVideoLink } from '../services/sign-video.js';
 import { normalizeReplaySpeed } from '../services/transcription/replay.js';
 import { sanitizeEditedText } from '../services/sanitize-edited-text.js';
 
@@ -102,9 +104,13 @@ const STORAGE = {
   readingPaceProfileName: 'readingPaceProfileName',
   // Settings only, never transcript or audio. Must stay in sync with runtime.js's own STORAGE map.
   speedOverrideSeconds: 'speedOverrideSeconds',
+  speedLocked: 'speedLocked',
+  lockedRate: 'lockedRate',
   prayerIntervalSeconds: 'prayerIntervalSeconds',
   summaryStyle: 'summaryStyle',
-  signVideoLinks: 'signVideoLinks'
+  signVideoLinks: 'signVideoLinks',
+  // Names and modes only. Must stay in sync with runtime.js's own STORAGE map.
+  programList: 'programList'
 };
 
 export function startApp() {
@@ -118,9 +124,8 @@ export function startApp() {
       // label, never "Unknown" -- and deliberately never persisted: it names whoever is speaking
       // right now, not a setting to carry into the next meeting.
       speakerName: '',
-      // Per-meeting program list (Steve's explicit call): typed fresh each meeting, never persisted
-      // to localStorage like audioDeviceId/transcriptionSource above -- resets on reload.
-      program: [],
+      // Names and modes only, kept like the website links so a hard refresh keeps the order of service.
+      program: parseStoredProgram(localStorage.getItem(STORAGE.programList)),
       paused: false,
       fontSize: clampFontSize(localStorage.getItem(STORAGE.fontSize) || 84),
       displayMargin: clampDisplayMargin(localStorage.getItem(STORAGE.displayMargin) || 4.5),
@@ -158,11 +163,20 @@ export function startApp() {
       })(),
       // null is Auto. An empty or unusable stored value reads as Auto too.
       speedOverrideSeconds: clampSpeedOverrideSeconds(localStorage.getItem(STORAGE.speedOverrideSeconds)),
+      // Locked unless the operator unlocked it. The locked rate is words per second; none stored means
+      // the reading-pace rate.
+      speedLocked: localStorage.getItem(STORAGE.speedLocked) !== 'false',
+      lockedRate: (() => {
+        const rate = Number(localStorage.getItem(STORAGE.lockedRate));
+        return Number.isFinite(rate) && rate > 0 ? rate : null;
+      })(),
       prayerIntervalSeconds: clampPrayerIntervalSeconds(localStorage.getItem(STORAGE.prayerIntervalSeconds)),
-      summaryStyle: clampSummaryStyle(localStorage.getItem(STORAGE.summaryStyle)),
+      summaryStyle: clampSummaryStyle(localStorage.getItem(STORAGE.summaryStyle), DEFAULT_SUMMARY_STYLE),
       signVideoLinks: parseStoredLinks(localStorage.getItem(STORAGE.signVideoLinks)),
       videoShowing: null,
       wallMedia: null,
+      wallFrame: null,
+      tvFullscreen: false,
       // No profile until applyLastReadingPaceProfile (runtime.js) resolves, same "must work with none
       // set" requirement issue #44 states explicitly -- every reader before this shipped had none.
       readingPaceProfile: null,
@@ -257,6 +271,9 @@ export function startApp() {
       railTranscriptProgress: $('railTranscriptProgress'),
       railTranscriptProgressFill: $('railTranscriptProgressFill'),
       readyCheckMicDot: $('readyCheckMicDot'),
+      boardReadyMicDot: $('boardReadyMic'),
+      boardReadyAiDot: $('boardReadyAi'),
+      boardReadyDisplayDot: $('boardReadyDisplay'),
       readyCheckMicFix: $('readyCheckMicFix'),
       readyCheckAiDot: $('readyCheckAiDot'),
       readyCheckAiFix: $('readyCheckAiFix'),
@@ -281,7 +298,6 @@ export function startApp() {
       summaryIntervalInput: $('summaryInterval'),
       summaryIntervalValue: $('summaryIntervalValue'),
       summaryIntervalField: $('summaryIntervalField'),
-      summaryIntervalAuto: $('summaryIntervalAuto'),
       prayerIntervalInput: $('prayerInterval'),
       prayerIntervalValue: $('prayerIntervalValue'),
       summaryStyleSelect: $('summaryStyle'),
@@ -380,21 +396,35 @@ export function startApp() {
   });
   const wallPublisher = createWallPublisher(ctx, {
     onMediaStatus: (status) => {
-      if (status === 'error') runtime.videoFailed('The video could not play on the TV.');
+      if (status === 'error') runtime.videoFailed('The website could not be shown on the TV.');
       if (status === 'playing') runtime.videoPlaying();
     },
     onConnectionChange: (connected) => {
       // A direct video plays inside the TV page, which keeps answering. If it stops, the video went
       // with it, so do not keep saying one is showing.
       if (!connected && ctx.state.videoShowing?.direct) {
-        runtime.videoFailed('The TV window stopped answering, so the video was stopped.');
+        runtime.videoFailed('The TV window stopped answering, so the website was stopped.');
       }
+      if (!connected) ctx.state.tvFullscreen = false;
       renderOutputStatus(ctx, connected);
       runtime.noteTvConnection(connected);
       board.setTvConnected(connected);
       unloadGuard.sync();
     },
-    onOtherControllerChange: (open) => renderOtherController(open)
+    // Polled from the heartbeat: the held window was closed, whatever page it was on. A website that
+    // was showing is let go with a note, and a TV full screen state that no longer exists is dropped.
+    onTvWindowClosed: () => {
+      ctx.state.tvFullscreen = false;
+      if (!runtime.videoFailed('The TV window was closed or changed. Open the TV window again.')) ctx.onBoardChange?.();
+      board.refresh();
+    },
+    onOtherControllerChange: (open) => renderOtherController(open),
+    // The TV window reports its own full screen state; the board's Full button follows it.
+    onTvFullscreenChange: (active) => {
+      if (ctx.state.tvFullscreen === active) return;
+      ctx.state.tvFullscreen = active;
+      ctx.onBoardChange?.();
+    }
   });
   ctx.onWallChange = () => {
     wallPublisher.publish();
@@ -413,7 +443,7 @@ export function startApp() {
     bindTranscriptViewport(ctx);
     bindManualEntry(ctx, runtime);
     bindTranscriptSummaries(ctx, runtime);
-    bindControlButtons(ctx, runtime);
+    bindControlButtons(ctx, runtime, { board, wallPublisher });
     bindViewerControls(ctx, runtime);
     bindRailResize(ctx);
     bindRailCollapse(ctx);
@@ -630,7 +660,7 @@ function bindTranscriptCardEditing(ctx, runtime) {
   });
 }
 
-function bindControlButtons(ctx, runtime) {
+function bindControlButtons(ctx, runtime, { board, wallPublisher }) {
   ctx.dom.startListening.addEventListener('click', runtime.startListening);
   ctx.dom.stopListening.addEventListener('click', () => {
     // Stop must be able to kill a scripted demo feed too, not just a real transcription driver --
@@ -673,11 +703,17 @@ function bindControlButtons(ctx, runtime) {
     await document.documentElement.requestFullscreen?.();
   };
   fullscreenButton?.addEventListener('click', () => {
+    // On the board the TV window is the screen to enlarge; this page stays a window.
+    if (board.isActive()) {
+      if (ctx.state.tvFullscreen) wallPublisher.requestFullscreen({ exit: true });
+      else requestTvFullscreen(ctx, wallPublisher);
+      return;
+    }
     toggleFullscreen().catch((error) => updateStatus(ctx, `Fullscreen failed: ${error.message}`));
   });
   document.addEventListener?.('fullscreenchange', syncFullscreenButton);
   syncFullscreenButton();
-  ctx.dom.openOutput?.addEventListener('click', openOutputWindow);
+  ctx.dom.openOutput?.addEventListener('click', () => openOutputWindow(ctx));
   ctx.dom.viewButton.addEventListener('click', () => setViewPanelOpen(ctx, !ctx.state.viewPanelOpen, { focusReturn: false }));
   ctx.dom.closeViewPanel.addEventListener('click', () => setViewPanelOpen(ctx, false, { focusReturn: true }));
   ctx.dom.quickPanelToggle?.addEventListener('click', () => setQuickPanelOpen(ctx, !ctx.state.quickPanelOpen, { focusReturn: false }));
@@ -788,13 +824,10 @@ function bindViewerControls(ctx, runtime) {
   ctx.dom.fontWeightInput?.addEventListener('input', (e) => {
     runtime.setFontWeight(e.target.value);
   });
-  // The update speed slider sets the interval by hand and the word limit follows it (pacing.js);
-  // Auto puts it back on the reading-pace value. Prayer has its own slider.
+  // The update speed slider sets the interval and the words per card follow it (pacing.js); moving
+  // words per card moves the interval the other way. Prayer has its own slider.
   ctx.dom.summaryIntervalInput?.addEventListener('input', (e) => {
     runtime.setSpeedOverride(e.target.value);
-  });
-  ctx.dom.summaryIntervalAuto?.addEventListener('click', () => {
-    runtime.setSpeedOverride(null);
   });
   ctx.dom.prayerIntervalInput?.addEventListener('input', (e) => {
     runtime.setPrayerInterval(e.target.value);
@@ -853,7 +886,8 @@ function bindModeAndSourceButtons(ctx, runtime) {
   ctx.dom.summarizationButtons.forEach((btn) => btn.addEventListener('click', () => handleSourceSelection(ctx, runtime, btn)));
 }
 
-// Program tab (settings): a simple list editor synced into ctx.state.program. Add/remove are
+// Program list (Settings, and the board's Speakers panel, which holds the same nodes): a simple list
+// editor synced into ctx.state.program. Add/remove/move are
 // structural (rebuild the rows via renderProgramPanel); editing a row's own name/mode is NOT
 // re-rendered, so the operator's own keystroke/focus in that row survives the state update -- see
 // runtime.js#updateProgramEntry. One delegated listener each, same idiom as the transcript-delete
@@ -878,12 +912,16 @@ function bindProgramPanel(ctx, runtime) {
   });
 
   ctx.dom.programList?.addEventListener('click', (event) => {
-    const removeBtn = event.target.closest?.('.programRowRemove');
-    if (!removeBtn) return;
-    const row = removeBtn.closest('[data-program-index]');
+    const button = event.target.closest?.('.programRowRemove, .programRowUse, .programRowUp, .programRowDown');
+    if (!button) return;
+    const row = button.closest('[data-program-index]');
     const index = Number(row?.dataset?.programIndex);
     if (!Number.isInteger(index)) return;
-    runtime.removeProgramEntry(index);
+    if (button.matches('.programRowRemove')) runtime.removeProgramEntry(index);
+    else if (button.matches('.programRowUp')) runtime.moveProgramEntry(index, -1);
+    else if (button.matches('.programRowDown')) runtime.moveProgramEntry(index, 1);
+    // Same effect as typing the name into the speaker field: the next card carries it.
+    else runtime.setSpeakerName(ctx.state.program?.[index]?.name || '');
   });
 }
 
@@ -1018,7 +1056,7 @@ function bindKeyboardShortcuts(ctx, runtime) {
 
     if (key === 'o' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
-      openOutputWindow();
+      openOutputWindow(ctx);
       return;
     }
 
@@ -1037,15 +1075,35 @@ function bindKeyboardShortcuts(ctx, runtime) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === '1') runtime.setMode('speaker');
     if (e.key === '2') runtime.setMode('information');
-    if (e.key === '3') runtime.setMode('song');
+    // The board hides Song, so its key must not switch to a mode the operator cannot see.
+    if (e.key === '3' && !document.getElementById('root')?.classList.contains('is-board')) runtime.setMode('song');
     if (e.key === '4') runtime.setMode('prayer');
   });
 }
 
 // Relative URL so the popup is same-origin with this page by construction; BroadcastChannel never
 // connects across localhost vs 127.0.0.1.
-function openOutputWindow() {
-  window.open('output.html', TV_WINDOW_NAME, 'popup');
+function openOutputWindow(ctx) {
+  // Kept so Full and Back to cards can reach this window without opening another one.
+  ctx.tvWindow = window.open('output.html', TV_WINDOW_NAME, 'popup');
+}
+
+// Only a real click in the TV's own window grants full screen, so this click is handed over with
+// Capability Delegation (Chrome). Anything that cannot do that falls back to the channel message, and
+// the TV page then shows its own one-click prompt.
+function requestTvFullscreen(ctx, wallPublisher) {
+  // Without a kept reference (a TV page opened as a plain tab) nothing is opened: the channel message
+  // goes out and the TV page shows its own prompt.
+  const target = ctx.tvWindow && !ctx.tvWindow.closed ? ctx.tvWindow : null;
+  if (target) {
+    try {
+      target.postMessage({ type: 'fullscreen' }, { targetOrigin: window.location.origin, delegate: 'fullscreen' });
+      return;
+    } catch {
+      // Older browsers reject the options form.
+    }
+  }
+  wallPublisher.requestFullscreen();
 }
 
 const OTHER_CONTROLLER_NOTE = 'Another controller window is open. Close it: the TV follows only one.';
@@ -1063,20 +1121,20 @@ function renderOutputStatus(ctx, connected) {
   const line = ctx.dom.outputStatus;
   if (!line) return;
   const video = Boolean(ctx.state.videoShowing) && (!ctx.state.videoShowing.direct || connected);
-  line.textContent = video ? 'TV is showing a video' : connected ? 'TV window: connected' : 'TV window: not connected';
+  line.textContent = video ? 'TV is showing a website' : connected ? 'TV window: connected' : 'TV window: not connected';
   line.dataset.connected = String(connected || video);
 }
 
-// Settings list for the sign video links. The board reads ctx.state.signVideoLinks, so every change
+// Settings list for the website links. The board reads ctx.state.signVideoLinks, so every change
 // writes the new list there, saves it, and asks the board to redraw.
-function saveSignVideoLinks(ctx, links) {
+function saveSignVideoLinks(ctx, links, { rerender = true } = {}) {
   ctx.state.signVideoLinks = links;
   try {
     localStorage.setItem(STORAGE.signVideoLinks, JSON.stringify(links));
   } catch {
     // The list still works for this session if the browser will not store it.
   }
-  renderSignVideoSettings(ctx);
+  if (rerender) renderSignVideoSettings(ctx);
   ctx.onBoardChange?.();
 }
 
@@ -1086,17 +1144,37 @@ function renderSignVideoSettings(ctx) {
   const links = ctx.state.signVideoLinks || [];
   list.replaceChildren(...links.map((link, index) => {
     const item = document.createElement('li');
-    const label = document.createElement('span');
+    item.dataset.linkIndex = String(index);
+    const label = document.createElement('input');
+    label.type = 'text';
     label.className = 'signVideoLabel';
-    label.textContent = link.label;
-    label.title = link.url;
+    label.maxLength = 60;
+    label.value = link.label;
+    label.setAttribute('aria-label', 'Website name');
+    const url = document.createElement('input');
+    url.type = 'url';
+    url.className = 'signVideoUrl';
+    url.value = link.url;
+    url.setAttribute('aria-label', 'Website address');
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'ghost';
     remove.textContent = 'Remove';
     remove.setAttribute('aria-label', `Remove ${link.label}`);
     remove.addEventListener('click', () => saveSignVideoLinks(ctx, removeVideoLink(ctx.state.signVideoLinks, index)));
-    item.append(label, remove);
+    // A refused edit puts the saved values back so the field never shows something that is not kept.
+    const edit = (patch) => {
+      const result = updateVideoLink(ctx.state.signVideoLinks, index, patch);
+      if (ctx.dom.signVideoMessage) ctx.dom.signVideoMessage.textContent = result.ok ? 'Website saved.' : result.reason;
+      if (!result.ok) {
+        renderSignVideoSettings(ctx);
+        return;
+      }
+      saveSignVideoLinks(ctx, result.links, { rerender: false });
+    };
+    label.addEventListener('change', () => edit({ label: label.value }));
+    url.addEventListener('change', () => edit({ url: url.value }));
+    item.append(label, url, remove);
     return item;
   }));
   list.hidden = links.length === 0;
@@ -1104,12 +1182,14 @@ function renderSignVideoSettings(ctx) {
 }
 
 function bindSignVideoSettings(ctx) {
+  // The board's External content panel saves through the same writer, so both lists stay in step.
+  ctx.saveSignVideoLinks = (links) => saveSignVideoLinks(ctx, links);
   ctx.dom.signVideoAdd?.addEventListener('click', () => {
     const result = addVideoLink(ctx.state.signVideoLinks, {
       label: ctx.dom.signVideoLabel?.value,
       url: ctx.dom.signVideoUrl?.value
     });
-    if (ctx.dom.signVideoMessage) ctx.dom.signVideoMessage.textContent = result.ok ? 'Link saved.' : result.reason;
+    if (ctx.dom.signVideoMessage) ctx.dom.signVideoMessage.textContent = result.ok ? 'Website saved.' : result.reason;
     if (!result.ok) return;
     if (ctx.dom.signVideoLabel) ctx.dom.signVideoLabel.value = '';
     if (ctx.dom.signVideoUrl) ctx.dom.signVideoUrl.value = '';

@@ -1,6 +1,6 @@
 import { appendUniqueChunk, normalizeText } from '../services/text.js';
 import { createCardReleaseQueue } from '../services/card-release-queue.js';
-import { REJECT_UNDO_MS, createCardHold } from '../services/card-hold.js';
+import { EDIT_LIMIT_MS, REJECT_UNDO_MS, createCardHold } from '../services/card-hold.js';
 import { sanitizeEditedText } from '../services/sanitize-edited-text.js';
 import { chooseSummaryLevel } from '../services/summary-level.js';
 import { RUNAWAY_LINE_GUARD, cleanModelLine, hasSubstantiveContent, isFillerLine, shouldAcceptModelLine } from '../services/summary-prompt.js';
@@ -39,7 +39,7 @@ import {
   splitAtCount,
   stripConsumedPrefix
 } from '../services/interim-split.js';
-import { isDirectMediaUrl } from '../services/sign-video.js';
+import { embedUrlFor, isDirectMediaUrl } from '../services/sign-video.js';
 import {
   DEFAULT_MEDIAN_WPM,
   MARGINAL_CARD_WORDS_CEILING,
@@ -115,9 +115,11 @@ import {
   buildChunkEditRecord,
   buildInterimSplitRecord,
   buildVideoShowRecord,
-  buildVideoHideRecord
+  buildVideoHideRecord,
+  buildModeChangeRecord
 } from '../services/session-recording.js';
 import { computeSummaryPromptHash } from '../services/summary-prompt-minimal.js';
+import { moveProgramEntry as moveProgramEntries, parseStoredProgram } from '../services/program-list.js';
 import { normalizeReplaySpeed } from '../services/transcription/replay.js';
 
 const STORAGE = {
@@ -166,11 +168,18 @@ const STORAGE = {
   // Settings only. Must stay in sync with start-app.js's own STORAGE map. An empty string means
   // Auto for the speed override.
   speedOverrideSeconds: 'speedOverrideSeconds',
+  speedLocked: 'speedLocked',
+  lockedRate: 'lockedRate',
   prayerIntervalSeconds: 'prayerIntervalSeconds',
   summaryStyle: 'summaryStyle',
-  signVideoLinks: 'signVideoLinks'
+  signVideoLinks: 'signVideoLinks',
+  // Names and modes only. Must stay in sync with start-app.js's own STORAGE map.
+  programList: 'programList'
 };
 
+// Audio levels an incidental status writer (a summarize reply landing) must not displace while
+// they are active; their own owner clears them. Problem is deliberately absent (#212).
+const PROTECTED_AUDIO_LEVELS = new Set(['clipping', 'quiet', 'silence']);
 const CLEAR_ARM_TIMEOUT_MS = 3000;
 
 // How long one card holds the wall before the next one from the same summarize result goes up.
@@ -286,6 +295,8 @@ export function createRuntime(ctx, deps = {}) {
   let summarizationDriver = null;
   let clearArmTimer = null;
   let micProbe = null;
+  // The count note from the last boundary flush that left speech queued; see summarizeCurrentText.
+  let leftoverNote = null;
   let micLevelTimer = null;
   let micCalibration = null;
   // Carries stabilizeMeterDisplay()'s opaque state between ticks (dwell/debounce/peak-hold timers).
@@ -393,7 +404,7 @@ export function createRuntime(ctx, deps = {}) {
   // instant) and for a live AI line whose caller passes the mode/speaker actually captured on the
   // chunk explicitly (see runSummarizeCurrentText's sendSpeaker), the same precedent `mode` already
   // follows for a backlogged card.
-  function addLine(line, { source = 'manual', mode = ctx.state.mode, speaker = ctx.state.speakerName, paced = false, isHeader = false, historyTurn = null } = {}) {
+  function addLine(line, { source = 'manual', mode = ctx.state.mode, speaker = ctx.state.speakerName, paced = false, isHeader = false, historyTurn = null, sourceText = '' } = {}) {
     // Normalized PER LINE, not across the whole string. normalizeText collapses /\s+/ to a single
     // space, which includes the newlines the server uses to separate cards -- so running it over
     // the whole reply flattened a multi-card result into one card before createTranscriptItems
@@ -414,6 +425,9 @@ export function createRuntime(ctx, deps = {}) {
       isHeader
     });
     if (!nextItems.length) return false;
+    // In memory only, for the board's source column. The wall snapshot and the recorder both build
+    // their payloads field by field and never read it.
+    if (sourceText) for (const item of nextItems) item.sourceText = sourceText;
     // #135: everything the operator types by hand ("Show now", a program header send, the fixed
     // "Music is playing." line) funnels through here and left NO trace in the recording -- the two
     // chunk call sites are both fed by transcription-driver events and the summary ones by the
@@ -539,7 +553,7 @@ export function createRuntime(ctx, deps = {}) {
   // Unchanged text is a plain send of exactly the cards that were held. A changed entry is delivered
   // as ONE card even if it held several: re-splitting hand-edited text would guess at the operator's
   // intent, the same reason updateItemText never re-segments.
-  function commitHeldEdit(rawText) {
+  function applyHeldEdit(rawText) {
     const entry = cardHold.entries()[0];
     if (!entry) return false;
     const lines = String(rawText || '').split(/\r?\n/).map(sanitizeEditedText).filter(Boolean);
@@ -549,12 +563,56 @@ export function createRuntime(ctx, deps = {}) {
       const after = lines.join(' ');
       const items = createTranscriptItems({ text: after, mode: entry.mode, source: 'ai', speaker: entry.speaker });
       if (!items.length) return false;
+      const sourceText = entry.items[0]?.sourceText;
+      if (sourceText) for (const item of items) item.sourceText = sourceText;
       cardHold.replaceHead({ ...entry, items });
       if (entry.historyTurn) entry.historyTurn.shown = after;
       queueRecord(() => buildCardHoldEditRecord({ at: nowFn(), before, after }));
     }
+    return true;
+  }
+
+  function commitHeldEdit(rawText) {
+    if (!applyHeldEdit(rawText)) return false;
     cardHold.releaseHead();
     return true;
+  }
+
+  // Editing the board's next card pauses the hold countdown and the next-send countdown. The pause is
+  // bounded by EDIT_LIMIT_MS, the same limit the hold applies to the edit itself.
+  let draftTimer = null;
+
+  function endDraft() {
+    const draft = ctx.state.boardDraft;
+    if (!draft) return;
+    ctx.state.boardDraft = null;
+    clearTimeoutFn(draftTimer);
+    draftTimer = null;
+    cardHold.cancelEdit();
+    if (draft.pausing) resumeLoopAfterDraft();
+    ctx.onBoardChange?.();
+  }
+
+  function beginDraft(kind) {
+    if (ctx.state.boardDraft || kind !== 'held-edit') return false;
+    if (!cardHold.beginEdit()) return false;
+    ctx.state.boardDraft = { kind, startedAt: nowFn(), pausing: true };
+    draftTimer = setTimeoutFn(() => {
+      draftTimer = null;
+      const draft = ctx.state.boardDraft;
+      if (!draft?.pausing) return;
+      draft.pausing = false;
+      resumeLoopAfterDraft();
+      ctx.onBoardChange?.();
+    }, EDIT_LIMIT_MS);
+    // The tick that would have fired is skipped, not queued: the bar goes idle until the pause ends.
+    if (ctx.state.loopHandle) idleTranscriptProgressBar();
+    ctx.onBoardChange?.();
+    return true;
+  }
+
+  function resumeLoopAfterDraft() {
+    if (ctx.state.loopHandle && ctx.state.listening && !ctx.state.paused) startLoop();
   }
 
   const TOO_LATE_NOTE = 'Those words were already sent, so they could not be changed.';
@@ -831,6 +889,11 @@ export function createRuntime(ctx, deps = {}) {
     }
   }
 
+  // Finished chunks, or unfinished text the recognizer is still holding: either can be sent now.
+  function hasWaitingText() {
+    return Boolean(ctx.state.transcriptChunks.length || normalizeText(ctx.state.transcriptPreview));
+  }
+
   function showRecentTranscript() {
     const beforeTrim = ctx.state.transcriptChunks;
     const trimmed = trimBucket(beforeTrim);
@@ -843,7 +906,7 @@ export function createRuntime(ctx, deps = {}) {
       ctx.dom.liveTranscript.textContent = preview;
     }
     if (ctx.dom.sendNow) {
-      ctx.dom.sendNow.disabled = !ctx.state.transcriptChunks.length;
+      ctx.dom.sendNow.disabled = !hasWaitingText();
     }
     if (ctx.dom.railTranscript) {
       if (documentImpl?.createElement && ctx.state.inFlightChunks?.length) {
@@ -1136,8 +1199,11 @@ export function createRuntime(ctx, deps = {}) {
     return commitInterimHead(remaining);
   }
 
-  function commitInterimHead(remaining) {
-    const point = chooseSplitPoint(remaining);
+  // `all` is Send now: the operator chose the point, so the whole held text goes (no six word minimum,
+  // no last word left behind) and the caller runs the drain itself.
+  function commitInterimHead(remaining, { all = false } = {}) {
+    const wordCount = remaining.split(' ').filter(Boolean).length;
+    const point = all ? (wordCount ? { count: wordCount, reason: 'send-now' } : null) : chooseSplitPoint(remaining);
     if (!point) return false;
     const { head, tail } = splitAtCount(remaining, point.count);
     const capturedAt = nowFn();
@@ -1154,7 +1220,7 @@ export function createRuntime(ctx, deps = {}) {
     interim.startedAt = capturedAt;
     showRecentTranscript();
     // The head is unpunctuated and brand new, so the ordinary settle rule would hold it back.
-    if (ctx.state.summarizeInFlight) return false;
+    if (all || ctx.state.summarizeInFlight) return false;
     void summarizeCurrentText(undefined, { settleMs: 0 });
     return true;
   }
@@ -1594,6 +1660,15 @@ export function createRuntime(ctx, deps = {}) {
     return transcriptionDriver.isLive ? 'listening' : 'manual';
   }
 
+  // A summarize reply landing says nothing about the microphone, so its status write must never
+  // displace a protected audio level (clipping, quiet, silence) that is still active -- those
+  // clear on their own owner's edge (INV-10). Returns the options for an incidental writer:
+  // undefined (status text only, rail untouched) while one is showing, else the given level.
+  // 'problem' is deliberately not protected (#212).
+  function incidentalStatusOptions(level) {
+    return PROTECTED_AUDIO_LEVELS.has(ctx.state.railStatusLevel) ? undefined : { level };
+  }
+
   async function ensureSummarizationDriver() {
     if (!summarizationDriver || summarizationDriver.id !== ctx.state.summarizationSource) {
       summarizationDriver = buildSummarizationDriver();
@@ -1681,6 +1756,11 @@ export function createRuntime(ctx, deps = {}) {
       // with AI paused -- summarizeCurrentText's own `if (ctx.state.paused) return;` is what makes
       // that safe). Mirror that same guard here first: a paused tick is not real work, so the bar
       // must read idle, never mid-sweep or overrun.
+      if (ctx.state.boardDraft?.pausing) {
+        idleTranscriptProgressBar();
+        flushRecordingQueue();
+        return;
+      }
       if (ctx.state.paused) {
         idleTranscriptProgressBar();
       } else if (ctx.state.summarizeInFlight) {
@@ -1730,7 +1810,8 @@ export function createRuntime(ctx, deps = {}) {
     clearSpeechDroppedAlert();
     // Likewise, a successful call is the honest signal that a 'behind' skip streak is over -- see
     // clearWallBehindAlert. (In practice the recoveredLevel status update further below already
-    // clears any active persistent note on success; this is the explicit, self-documenting path.)
+    // clears an active Problem or Speech-dropped note on success; clipping, quiet and silence are
+    // protected and stay up until their own owner clears them; this is the explicit path.)
     clearWallBehindAlert();
     if (hadBackoff && ctx.state.listening && !ctx.state.paused) {
       startLoop();
@@ -2096,6 +2177,13 @@ export function createRuntime(ctx, deps = {}) {
       // surfacing at all, and only without that promise.
       if (maxRuns > MAX_DRAIN_RUNS_PER_TICK) {
         updateStatus(ctx, 'A large backlog remained after the flush; some speech may not have been summarized.');
+        const waiting = ctx.state.transcriptChunks.length;
+        // Says only what is true at this moment: they were not summarized. Whether they go out later
+        // depends on the caller (a running loop sends them on a later tick; after Stop nothing
+        // does), so no promise either way. Kept so a caller that writes the rail again straight
+        // after the flush (Stop's final status, setMode's mode note) can put it back.
+        leftoverNote = `${waiting} ${waiting === 1 ? 'piece' : 'pieces'} of speech ${waiting === 1 ? 'was' : 'were'} not summarized.`;
+        flashRailNote(ctx, leftoverNote, { setTimeoutFn, clearTimeoutFn });
       }
     }
   }
@@ -2400,7 +2488,7 @@ export function createRuntime(ctx, deps = {}) {
         updateStatus(
           ctx,
           'Reply did not summarize the transcript; retrying.',
-          ctx.state.summarizeFailureAlertActive ? { level: 'problem' } : { level: recoveredLevel }
+          ctx.state.summarizeFailureAlertActive ? { level: 'problem' } : incidentalStatusOptions(recoveredLevel)
         );
         return false;
       }
@@ -2418,8 +2506,8 @@ export function createRuntime(ctx, deps = {}) {
         // The same object lands in summaryHistory below, so a held card can be rejected or edited
         // against exactly the entry it produced.
         const historyTurn = { spoken: recent, shown: result.line };
-        addLine(result.line, { source: 'ai', mode: sendMode, speaker: sendSpeaker, paced: true, historyTurn });
-        updateStatus(ctx, `Added: ${result.line}`, { level: recoveredLevel });
+        addLine(result.line, { source: 'ai', mode: sendMode, speaker: sendSpeaker, paced: true, historyTurn, sourceText: recent });
+        updateStatus(ctx, `Added: ${result.line}`, incidentalStatusOptions(recoveredLevel));
         // Same `recent`/result.line the recording above logs, so history and the recording can
         // never disagree. Capped at the most recent 6 turns; the server independently caps at 8.
         // Capped generously by count here (well past SUMMARY_HISTORY_WINDOW_MS at any real interval)
@@ -2429,7 +2517,7 @@ export function createRuntime(ctx, deps = {}) {
         ctx.state.summaryHistory = [...ctx.state.summaryHistory, historyTurn].slice(-30);
         return true;
       } else {
-        updateStatus(ctx, result.reason || 'No new useful line.', { level: recoveredLevel });
+        updateStatus(ctx, result.reason || 'No new useful line.', incidentalStatusOptions(recoveredLevel));
         return true;
       }
     } catch (error) {
@@ -2514,7 +2602,13 @@ export function createRuntime(ctx, deps = {}) {
     // old one's leftover content is still being sent.
     await startNewSpeaker();
 
+    // Re-read after the await: an overlapping press to the same mode has already switched it.
+    const switched = changed && ctx.state.mode !== mode;
     ctx.state.mode = mode;
+    // Only a real switch is a break in the record; pressing the mode you are already on is the
+    // new-speaker gesture and changes nothing the review page draws. Written before the song
+    // branch below so the Music line it adds lands after the switch in the file.
+    if (switched) queueRecord(() => buildModeChangeRecord({ at: nowFn(), mode }));
     applyPacing();
     if (transcriptionDriver && typeof transcriptionDriver.setMode === 'function') {
       transcriptionDriver.setMode(mode);
@@ -2530,8 +2624,12 @@ export function createRuntime(ctx, deps = {}) {
     // here (ctx.state.mode is already updated above) is what makes that immediate.
     renderDisplay(ctx);
 
+    // The flush above may have left speech queued; its count rides on the mode note rather than
+    // being overwritten by it.
+    const leftover = leftoverNote;
     let message = changed ? `Mode changed to ${mode}. Starting fresh.` : `Starting fresh in ${mode} mode.`;
-    if (enteringSong && ctx.state.listening && !ctx.state.paused) {
+    const autoPausing = enteringSong && ctx.state.listening && !ctx.state.paused;
+    if (autoPausing) {
       ctx.state.songAutoPaused = true;
       void pauseAi();
       message = 'Song mode. Microphone paused -- type the hymn.';
@@ -2545,13 +2643,16 @@ export function createRuntime(ctx, deps = {}) {
       ctx.state.songAutoPaused = false;
       void resumeAi();
     }
-    updateStatus(ctx, message);
+    // Auto-pause stops the microphone, so the rail says Paused (clearing any audio-quality note)
+    // rather than leaving "Listening" up through the whole hymn; resumeAi writes Listening itself.
+    // A Problem already showing stays: the hymn is no reason to hide a fatal state.
+    updateStatus(ctx, message, autoPausing && ctx.state.railStatusLevel !== 'problem' ? { level: 'paused' } : undefined);
     // updateStatus with no level writes only to #status, which lives inside the settings dialog --
     // unreadable during a meeting, when the panel is closed and this button is the one the operator
     // presses most. Pressing the mode you are already on changes nothing else on screen either (the
     // buttons re-render identically), so without this the clear is completely silent. Same benign
     // polite flash Clear/Undo use.
-    flashRailNote(ctx, message, { setTimeoutFn, clearTimeoutFn });
+    flashRailNote(ctx, leftover ? `${message} ${leftover}` : message, { setTimeoutFn, clearTimeoutFn });
   }
 
   // Display-only (issue #40): stored so it can be captured onto the next chunk/card, never fed to
@@ -2575,24 +2676,44 @@ export function createRuntime(ctx, deps = {}) {
     }
   }
 
-  // Per-meeting program list (Steve's ruling: typed fresh each meeting, never persisted -- unlike
-  // audioDeviceId/transcriptionSource in the STORAGE map above). Add/remove are structural changes,
-  // so they rebuild the settings-tab rows; editing a row's own name is NOT re-rendered here (only
-  // the datalist is refreshed) so an operator mid-keystroke never has their own input torn down and
-  // rebuilt out from under their cursor.
-  function addProgramEntry() {
-    ctx.state.program = [...(ctx.state.program || []), { name: '', mode: 'speaker' }];
+  // The program list is kept in this browser (names and modes only) so it survives a refresh. Add,
+  // remove and move are structural, so they rebuild the rows; editing a row's own name is NOT
+  // re-rendered here (only the datalist is refreshed) so an operator mid-keystroke never has their
+  // own input torn down and rebuilt out from under their cursor.
+  function saveProgram() {
+    try {
+      localStorage.setItem(STORAGE.programList, JSON.stringify(ctx.state.program));
+    } catch {
+      // The list still works for this session if the browser will not store it.
+    }
+  }
+
+  function addProgramEntry({ name = '', mode = 'speaker' } = {}) {
+    const entry = parseStoredProgram(JSON.stringify([{ name, mode }]))[0];
+    ctx.state.program = [...(ctx.state.program || []), entry];
+    saveProgram();
     renderProgramPanel(ctx);
     updateSpeakerDatalist(ctx);
   }
 
   function updateProgramEntry(index, patch) {
     ctx.state.program = (ctx.state.program || []).map((entry, i) => (i === index ? { ...entry, ...patch } : entry));
+    saveProgram();
     updateSpeakerDatalist(ctx);
   }
 
   function removeProgramEntry(index) {
     ctx.state.program = (ctx.state.program || []).filter((_, i) => i !== index);
+    saveProgram();
+    renderProgramPanel(ctx);
+    updateSpeakerDatalist(ctx);
+  }
+
+  function moveProgramEntry(index, offset) {
+    const next = moveProgramEntries(ctx.state.program, index, offset);
+    if (next === ctx.state.program) return;
+    ctx.state.program = next;
+    saveProgram();
     renderProgramPanel(ctx);
     updateSpeakerDatalist(ctx);
   }
@@ -2700,8 +2821,50 @@ export function createRuntime(ctx, deps = {}) {
       speedOverrideSeconds: ctx.state.speedOverrideSeconds ?? null,
       prayerIntervalSeconds: ctx.state.prayerIntervalSeconds ?? PRAYER_INTERVAL_DEFAULT_SECONDS,
       autoIntervalSeconds: ctx.state.autoIntervalSeconds ?? ctx.state.summaryIntervalSeconds,
-      autoWords: ctx.state.summaryMaxWords
+      autoWords: ctx.state.summaryMaxWords,
+      explicitWords: followsPace() ? null : ctx.state.summaryMaxWords
     });
+  }
+
+  // Locked with no rate chosen yet: the two sliders hold the reading-pace rate (pacing.js derives each
+  // from the other). Otherwise the words the operator set are used as they are, either because the
+  // sliders are unlocked or because they hold a rate of the operator's own.
+  function isLocked() {
+    return ctx.state.speedLocked !== false;
+  }
+
+  function followsPace() {
+    return isLocked() && !(ctx.state.lockedRate > 0);
+  }
+
+  function clampWords(words) {
+    return Math.max(USABLE_CARD_WORDS_FLOOR, clampSummaryMaxWordsOverride(words, ctx.state.summaryMaxWords));
+  }
+
+  // Rate held when locked at the operator's own rate: the partner of each slider comes from it.
+  function heldPair({ seconds, words }) {
+    const rate = ctx.state.lockedRate;
+    if (seconds != null) return { seconds, words: clampWords(Math.round(rate * seconds)) };
+    return { words, seconds: clampSpeedOverrideSeconds(Math.round(words / rate)) };
+  }
+
+  function setSpeedLock(on) {
+    const next = Boolean(on);
+    if (next === isLocked()) return;
+    const main = ctx.state.mainPacing || pacingForMode('speaker');
+    if (next) {
+      // Locks at whatever the two sliders show now.
+      ctx.state.lockedRate = main.maxWords / main.intervalSeconds;
+      persistSetting(STORAGE.lockedRate, String(ctx.state.lockedRate));
+    } else if (ctx.state.speedOverrideSeconds == null) {
+      // Unlocked, the interval stands on its own, so pin it where it is now.
+      ctx.state.speedOverrideSeconds = main.intervalSeconds;
+      persistSetting(STORAGE.speedOverrideSeconds, String(main.intervalSeconds));
+    }
+    ctx.state.speedLocked = next;
+    persistSetting(STORAGE.speedLocked, String(next));
+    applyPacing();
+    updateStatus(ctx, next ? 'Words per second locked.' : 'Words per second unlocked: the sliders move on their own.');
   }
 
   // Makes the interval in force match the active mode and the sliders. The loop restarts only when the
@@ -2711,6 +2874,10 @@ export function createRuntime(ctx, deps = {}) {
     if (ctx.state.autoIntervalSeconds === undefined) ctx.state.autoIntervalSeconds = ctx.state.summaryIntervalSeconds;
     const pacing = pacingForMode();
     ctx.state.pacing = pacing;
+    // With the speed set, the words slider follows it so both thumbs agree (stopping at its own floor).
+    if (ctx.state.speedOverrideSeconds != null && followsPace()) {
+      storeWordsPerCard(clampWords(pacingForMode('speaker').maxWords));
+    }
     // What the main slider governs, for the Words per card display while the speed is set by hand.
     ctx.state.mainPacing = pacingForMode('speaker');
     ctx.state.prayerPacing = pacingForMode('prayer');
@@ -2736,9 +2903,12 @@ export function createRuntime(ctx, deps = {}) {
   function setSpeedOverride(value) {
     const next = clampSpeedOverrideSeconds(value);
     if (next === (ctx.state.speedOverrideSeconds ?? null)) return;
+    // Holding the operator's own rate: the words that go with this interval are set with it.
+    if (next !== null && isLocked() && !followsPace()) storeWordsPerCard(heldPair({ seconds: next }).words);
     ctx.state.speedOverrideSeconds = next;
     persistSetting(STORAGE.speedOverrideSeconds, next === null ? '' : String(next));
-    applyPacing();
+    if (next === null) recomputeSummaryInterval();
+    else applyPacing();
     updateStatus(ctx, next === null ? 'Update speed is back on Auto.' : `Update speed set to ${next}s.`);
   }
 
@@ -2782,6 +2952,31 @@ export function createRuntime(ctx, deps = {}) {
       USABLE_CARD_WORDS_FLOOR,
       clampSummaryMaxWordsOverride(words, ctx.state.summaryMaxWords)
     );
+    const hadSpeed = ctx.state.speedOverrideSeconds != null;
+    if (clamped === ctx.state.summaryMaxWords && !(hadSpeed && followsPace())) return;
+    if (!followsPace()) {
+      // Unlocked the interval stays put; locked at the operator's rate it moves to match the words.
+      storeWordsPerCard(clamped);
+      if (isLocked()) {
+        ctx.state.speedOverrideSeconds = heldPair({ words: clamped }).seconds;
+        persistSetting(STORAGE.speedOverrideSeconds, String(ctx.state.speedOverrideSeconds));
+      }
+      applyPacing();
+      updateStatus(ctx, `Words per card set to ${clamped}.`);
+      return;
+    }
+    // Moving words takes the speed back from the slider, so the interval is derived from them again.
+    if (hadSpeed) {
+      ctx.state.speedOverrideSeconds = null;
+      persistSetting(STORAGE.speedOverrideSeconds, '');
+    }
+    storeWordsPerCard(clamped);
+    recomputeSummaryInterval();
+    updateSummaryMaxWordsControl(ctx);
+    updateStatus(ctx, `Words per card set to ${clamped}.`);
+  }
+
+  function storeWordsPerCard(clamped) {
     if (clamped === ctx.state.summaryMaxWords) return;
     ctx.state.summaryMaxWords = clamped;
     localStorage.setItem(STORAGE.summaryMaxWords, String(clamped));
@@ -2795,9 +2990,6 @@ export function createRuntime(ctx, deps = {}) {
       belowFloor: false,
       marginal: clamped < MARGINAL_CARD_WORDS_CEILING
     };
-    recomputeSummaryInterval();
-    updateSummaryMaxWordsControl(ctx);
-    updateStatus(ctx, `Words per card set to ${clamped}.`);
   }
 
   // Internal only: the slider goes through setSpeedOverride (above), which is persisted and owns the
@@ -2986,8 +3178,12 @@ export function createRuntime(ctx, deps = {}) {
       // loaded or holds no lines), and overwriting that here would both claim a live microphone
       // and wipe a real failure the operator needs to see. The silence watchdog is meaningless
       // too -- a gap in a recording is not a dead microphone, so "Check mic" would be a lie.
+      // A resume (force) that finds the rail on Problem because summarizing failed must not hide it:
+      // restarting the microphone says nothing about the summarizer. A microphone Problem is
+      // different, the fresh start just succeeded and any new failure reports itself.
+      const summarizerProblemUp = force && ctx.state.railStatusLevel === 'problem' && (ctx.state.summarizeFailureCount || 0) >= 3;
       if (!ctx.state.paused && activeTranscriptionStatusLevel() === 'listening') {
-        updateStatus(ctx, 'Listening.', { level: 'listening' });
+        if (!summarizerProblemUp) updateStatus(ctx, 'Listening.', { level: 'listening' });
         startSilenceWatchdog();
       }
     } catch (error) {
@@ -3040,6 +3236,7 @@ export function createRuntime(ctx, deps = {}) {
     if (ctx.state.summarizeCallPromise) {
       await ctx.state.summarizeCallPromise;
     }
+    leftoverNote = null;
     await summarizeCurrentText(undefined, { settleMs: 0, maxRuns: FINAL_FLUSH_MAX_RUNS });
     // The closing summary lands in the hold too; Stop must not leave it there.
     flushHeld();
@@ -3054,6 +3251,9 @@ export function createRuntime(ctx, deps = {}) {
     // The `!ctx.state.paused` guard this used to carry is gone now that paused is reset at the top
     // of this function -- Stop always means the rail says "Manual mode.", not just an unpaused Stop.
     updateStatus(ctx, 'Manual mode.', { level: 'manual' });
+    // The status write above blanks the rail note when a persistent condition was up, which would
+    // erase the leftover count the flush just raised. Put it back after.
+    if (leftoverNote) flashRailNote(ctx, leftoverNote, { setTimeoutFn, clearTimeoutFn });
   }
 
   async function pauseAi() {
@@ -3406,6 +3606,7 @@ export function createRuntime(ctx, deps = {}) {
     // force: true -- this drain must run even while paused (INV-11's forced final drain applies at
     // a speaker change same as at Stop), but unlike stopListening, staying paused across a mode
     // change is the whole point, so ctx.state.paused itself is never touched here (#150).
+    leftoverNote = null;
     await summarizeCurrentText(undefined, { settleMs: 0, maxRuns: FINAL_FLUSH_MAX_RUNS, force: true });
     ctx.state.summaryHistory = [];
     ctx.state.lastSentText = '';
@@ -3421,25 +3622,29 @@ export function createRuntime(ctx, deps = {}) {
     renderReadyCheck(ctx);
   }
 
-  // Sign video on the TV window. The controller navigates the window; this keeps the rest of the app
-  // honest about it: cards are held while it shows (the same gate Hold TV uses), the board says so, and
-  // Back to cards releases only a hold the video itself turned on. A direct video file also rides the
-  // wall snapshot so the TV page can play it in place.
+  // A website on the TV window. The TV page frames it (or plays a direct video file) in place, both
+  // carried on the wall snapshot. This keeps the rest of the app honest about it: cards are held while it
+  // shows (the same gate Hold TV uses), the board says so, and Back to cards releases only a hold the
+  // website itself turned on.
   function showVideo({ label = '', url = '' } = {}) {
     const alreadyShowing = ctx.state.videoShowing;
     const turnedOnHold = alreadyShowing ? alreadyShowing.turnedOnHold : !cardHold.isHeld();
     if (turnedOnHold) cardHold.setHeld(true);
-    const direct = isDirectMediaUrl(url);
+    const file = isDirectMediaUrl(url);
+    const frame = !file;
+    // `direct`: the TV page stays here and keeps answering, whether it plays a file or a frame.
+    const direct = true;
     ctx.state.videoNotice = '';
-    ctx.state.videoShowing = { label, turnedOnHold, direct };
-    ctx.state.wallMedia = direct ? { url, label } : null;
+    ctx.state.videoShowing = { label, turnedOnHold, direct, frame };
+    ctx.state.wallMedia = file ? { url, label } : null;
+    ctx.state.wallFrame = frame ? { url: embedUrlFor(url), label } : null;
     clearTimeoutFn(videoStallTimer);
     videoStallTimer = null;
     // A direct video that reports neither playing nor an error is not playing: treat it as failed.
-    if (direct) {
+    if (file) {
       videoStallTimer = setTimeoutFn(() => {
         videoStallTimer = null;
-        videoFailed('The video did not start on the TV.');
+        videoFailed('The website did not start on the TV.');
       }, VIDEO_START_TIMEOUT_MS);
       videoStallTimer?.unref?.();
     }
@@ -3464,6 +3669,7 @@ export function createRuntime(ctx, deps = {}) {
     videoPlaying();
     ctx.state.videoShowing = null;
     ctx.state.wallMedia = null;
+    ctx.state.wallFrame = null;
     ctx.state.videoNotice = '';
     if (showing.turnedOnHold) cardHold.setHeld(false);
     queueRecord(() => buildVideoHideRecord({ at: nowFn() }));
@@ -3477,7 +3683,7 @@ export function createRuntime(ctx, deps = {}) {
   // The TV could not play the video, or the TV window went quiet while a direct video was on it.
   // Stop claiming a video is showing, say so, and give back a hold the video itself set (never one
   // the operator set).
-  function videoFailed(notice = 'The video could not play on the TV.') {
+  function videoFailed(notice = 'The website could not be shown on the TV.') {
     if (!hideVideo()) return false;
     ctx.state.videoNotice = notice;
     ctx.onBoardChange?.();
@@ -3486,8 +3692,14 @@ export function createRuntime(ctx, deps = {}) {
 
   // Operator-triggered drain of whatever is waiting, the same forced run Stop and a speaker change
   // use. force keeps it working while paused without touching `paused`.
+  // Unfinished text the recognizer is still holding is cut at this point through the interim-split
+  // path, so its words are remembered and the final result is trimmed instead of sent twice.
   async function sendNow() {
     flushHeld();
+    if (interim.text) {
+      const remaining = uncommittedInterim();
+      if (remaining) commitInterimHead(remaining, { all: true });
+    }
     if (!ctx.state.transcriptChunks.length) return;
     if (ctx.state.summarizeCallPromise) {
       await ctx.state.summarizeCallPromise;
@@ -3507,6 +3719,9 @@ export function createRuntime(ctx, deps = {}) {
     flushHeld,
     noteTvConnection,
     commitHeldEdit,
+    applyHeldEdit,
+    beginDraft,
+    endDraft,
     beginHeldEdit: () => cardHold.beginEdit(),
     cancelHeldEdit: () => cardHold.cancelEdit(),
     setHoldSeconds: (seconds) => cardHold.setHoldMs(seconds * 1000),
@@ -3518,6 +3733,8 @@ export function createRuntime(ctx, deps = {}) {
       held: cardHold.isHeld(),
       holdMs: cardHold.holdMs(),
       editElapsedMs: cardHold.editElapsedMs(),
+      draft: ctx.state.boardDraft ? ctx.state.boardDraft.kind : null,
+      draftPausing: Boolean(ctx.state.boardDraft?.pausing),
       rejected: lastReject ? lastReject.text : null
     }),
     removeWaitingChunk,
@@ -3550,6 +3767,7 @@ export function createRuntime(ctx, deps = {}) {
     addProgramEntry,
     updateProgramEntry,
     removeProgramEntry,
+    moveProgramEntry,
     sendHeaderLine,
     setPanelOpen: (open, options) => {
       if (!open) stopAudioLevelTest();
@@ -3568,6 +3786,7 @@ export function createRuntime(ctx, deps = {}) {
     videoPlaying,
     videoState: () => ctx.state.videoShowing || null,
     setWordsPerCard,
+    setSpeedLock,
     applyReadingPaceProfile,
     applyLastReadingPaceProfile,
     refreshReadingPaceProfileList,

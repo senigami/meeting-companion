@@ -1,42 +1,120 @@
 /*
- * Controller board: #root.is-board turns the operator page into a board when the TV is in its own
- * window. Everything is scoped under that class, so single-window mode is untouched. Existing rail
- * controls are restyled in place, never duplicated.
+ * Controller board: #root.is-board turns the operator page into a control deck when the TV is in its
+ * own window. Everything is scoped under that class, so single-window mode is untouched. The rail's
+ * real controls are moved into the bars below by controller-board.js, never duplicated.
+ *
+ *   topbar
+ *   left (incoming text over External content) | next / cards + source | right (deck over Speakers)
  */
 .boardOnly {
   display: none;
 }
 
+#boardToggle[hidden] {
+  display: none;
+}
+
 #root.is-board {
-  grid-template-columns: minmax(180px, 0.8fr) minmax(0, 1.5fr) minmax(220px, 0.9fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: var(--board-left-width, 300px) minmax(0, 1fr) var(--board-right-width, 360px);
+  grid-template-rows: auto auto minmax(0, 1fr);
   grid-template-areas:
-    "status status status"
-    "tvhead stage rail"
-    "display stage rail"
-    "manual manual manual";
+    "topbar topbar topbar"
+    "left next right"
+    "left cards right";
+  gap: var(--chrome-space-2);
+  padding: var(--chrome-space-2);
 }
 
 #root.is-board .boardOnly {
   display: flex;
 }
 
-/* Status bar */
+/* The rail and the bottom manual bar are replaced by the bars and the Next slot. */
+#root.is-board #panel,
+#root.is-board #manualBar {
+  display: none;
+}
+
+/* Top bar */
 .boardStatusBar {
-  grid-area: status;
+  grid-area: topbar;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--chrome-space-4);
-  padding: var(--chrome-space-2) var(--chrome-space-3);
+  gap: var(--chrome-space-2) var(--chrome-space-3);
+  padding: var(--chrome-space-1) var(--chrome-space-3);
   border-radius: var(--chrome-radius-lg);
   background: var(--chrome-bg);
   border: 1px solid var(--chrome-separator);
   color: var(--chrome-text);
-  font-size: 0.95rem;
+  font-size: 0.9rem;
 }
 
-.boardStatusSlot {
+.boardStatusSlot,
+.boardSlot,
+.boardReady {
   display: flex;
   align-items: center;
+  gap: var(--chrome-space-1);
+}
+
+.boardNoteSlot {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+/* Moved rail buttons become compact icon buttons; the label stays in the tooltip and aria-label. */
+#root.is-board .boardStatusBar .railButton {
+  display: grid;
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0.3rem 0.5rem;
+}
+
+#root.is-board .boardStatusBar .railButton .buttonLabel {
+  display: none;
+}
+
+#root.is-board .boardStatusBar #fullscreen .buttonLabel {
+  display: block;
+}
+
+#root.is-board .boardStatusBar #clear {
+  margin-left: 0;
+}
+
+#root.is-board .boardStatusBar .railStatus {
+  margin-top: 0;
+}
+
+#root.is-board .boardStatusBar .modeGrid {
+  display: flex;
+  gap: var(--chrome-space-1);
+}
+
+#root.is-board .boardStatusBar .modeGrid .mode {
+  grid-template-rows: none;
+  grid-auto-flow: column;
+  min-height: 40px;
+  padding: 0.3rem 0.6rem;
+}
+
+#root.is-board .boardStatusBar .modeGrid .mode .mode-label {
+  display: block;
+  opacity: 1;
+}
+
+/* Song mode stays in the code and on the board-off page; the board's mode buttons leave it out. */
+#root.is-board .boardStatusBar .modeGrid .mode[data-mode="song"] {
+  display: none;
+}
+
+#root.is-board .boardStatusBar .railNote {
+  margin: 0;
+}
+
+.boardReady .readyCheckDot {
+  width: 12px;
+  height: 12px;
 }
 
 .boardTvStatus[data-connected="false"] {
@@ -59,8 +137,190 @@
   display: none;
 }
 
+.boardSpeed {
+  color: var(--chrome-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.boardNextSend {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.boardSendNow {
+  min-height: 40px;
+  padding-inline: var(--chrome-space-3);
+}
+
+.boardCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chrome-space-2);
+  font-size: 0.9rem;
+  color: var(--chrome-text);
+}
+
 .boardCount {
   color: var(--chrome-text-secondary);
+}
+
+.boardCheck input {
+  width: auto;
+  padding: 0;
+}
+
+.boardHoldRow input[type="range"] {
+  padding: 0;
+}
+
+.boardTitle {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--chrome-text);
+}
+
+.boardPanel {
+  flex-direction: column;
+  gap: var(--chrome-space-2);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--chrome-space-3);
+  border-radius: var(--chrome-radius-lg);
+  background: var(--chrome-bg);
+  border: 1px solid var(--chrome-separator);
+  color: var(--chrome-text);
+  overflow-y: auto;
+}
+
+/* The side columns stack their panels; the page never scrolls, each panel's own list does. */
+.boardColumn {
+  flex-direction: column;
+  gap: var(--chrome-space-2);
+  min-width: 0;
+  min-height: 0;
+}
+
+#boardLeft {
+  grid-area: left;
+}
+
+#boardRight {
+  grid-area: right;
+}
+
+/* Incoming text takes about 60% of the left column and External content the rest. */
+#boardWaiting {
+  flex: 3 1 0;
+}
+
+/* Next card slot: compact, always an editable field with its progress bar under it */
+#boardNext {
+  grid-area: next;
+  overflow: visible;
+}
+
+#boardNext[data-warning="true"] {
+  border-color: #ffd27a;
+  background: rgba(128, 78, 18, 0.28);
+}
+
+.boardNextHead {
+  display: flex;
+  align-items: center;
+  gap: var(--chrome-space-2);
+}
+
+.boardNextHead .boardTitle {
+  margin-right: auto;
+}
+
+.boardNextCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chrome-space-1);
+}
+
+.boardNextRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--chrome-space-2);
+}
+
+.boardNextRow .boardNextEdit {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.boardNextEditActions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--chrome-space-1);
+}
+
+.boardNextEditActions[hidden] {
+  display: none;
+}
+
+.boardNextHint {
+  font-size: 0.75rem;
+  color: var(--chrome-text-secondary);
+}
+
+.boardNextEdit {
+  font: inherit;
+  font-size: 1.2rem;
+  line-height: 1.3;
+  resize: none;
+  field-sizing: content;
+  min-height: 2.6em;
+  max-height: 6.5em;
+}
+
+.boardNextProgress {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: 3px;
+  background: var(--chrome-bg-elevated);
+  overflow: hidden;
+}
+
+.boardNextProgress::-webkit-progress-bar {
+  background: var(--chrome-bg-elevated);
+}
+
+.boardNextProgress::-webkit-progress-value {
+  background: var(--chrome-accent);
+}
+
+.boardNextProgress::-moz-progress-bar {
+  background: var(--chrome-accent);
+}
+
+.boardEmpty,
+.boardNextQueue,
+.boardNextCountdown,
+.boardWordsPerSecond {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--chrome-text-secondary);
+}
+
+.boardEmpty[hidden] {
+  display: none;
+}
+
+.boardNextCountdown {
+  font-variant-numeric: tabular-nums;
+  color: var(--chrome-accent);
+}
+
+.boardWordsPerSecond {
+  font-variant-numeric: tabular-nums;
+  color: var(--chrome-text);
 }
 
 .boardRejected {
@@ -76,134 +336,10 @@
   display: none;
 }
 
-#boardNext[data-warning="true"] {
-  border-color: #ffd27a;
-  background: rgba(128, 78, 18, 0.28);
-}
-
-.boardSpeed {
-  color: var(--chrome-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.boardNextSend {
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-}
-
-.boardSendNow {
-  min-height: 44px;
-  padding-inline: var(--chrome-space-4);
-}
-
-/* Left column: a small copy of the wall, sized by board-only variables so the TV keeps its own. */
-.boardTvHead {
-  grid-area: tvhead;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--chrome-space-2);
-  color: var(--chrome-text);
-}
-
-.boardTitle {
-  margin: 0;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--chrome-text);
-}
-
-.boardCheck {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--chrome-space-2);
-  font-size: 0.9rem;
-  color: var(--chrome-text);
-}
-
-.boardCheck input,
-.boardHoldRow input {
-  width: auto;
-  padding: 0;
-}
-
-#root.is-board #display {
-  --font-size: 18px;
-  --display-margin: 4%;
-  --display-countdown-size: 6px;
-  border-radius: var(--chrome-radius-lg);
-}
-
-#root.is-board #display .transcript-viewport {
-  padding-block: var(--chrome-space-3);
-}
-
-#root.is-board #display .transcript-item {
-  border-radius: var(--chrome-radius-md);
-  padding: var(--chrome-space-2) var(--chrome-space-3);
-}
-
-/* Middle column */
-.boardStage {
-  grid-area: stage;
-  flex-direction: column;
-  gap: var(--chrome-space-3);
-  min-width: 0;
-  min-height: 0;
-}
-
-.boardPanel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--chrome-space-2);
-  min-height: 0;
-  padding: var(--chrome-space-3);
-  border-radius: var(--chrome-radius-lg);
-  background: var(--chrome-bg);
-  border: 1px solid var(--chrome-separator);
-  color: var(--chrome-text);
-}
-
-#boardWaiting {
-  flex: 1 1 auto;
-}
-
-.boardEmpty,
-.boardNextQueue,
-.boardNextCountdown {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--chrome-text-secondary);
-}
-
-.boardNextCard[hidden],
-.boardEmpty[hidden],
-.boardNextText[hidden],
-.boardNextEdit[hidden] {
-  display: none;
-}
-
-.boardNextText {
-  margin: 0;
-  font-size: 1.25rem;
-  line-height: 1.3;
-}
-
-.boardNextEdit {
-  font: inherit;
-  font-size: 1.1rem;
-  resize: vertical;
-}
-
-.boardNextCountdown {
-  font-variant-numeric: tabular-nums;
-  color: var(--chrome-accent);
-}
-
 .boardActions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--chrome-space-2);
-  margin-top: var(--chrome-space-2);
 }
 
 .boardHoldRow {
@@ -214,6 +350,7 @@
   color: var(--chrome-text-secondary);
 }
 
+/* Incoming list */
 .boardWaitingList {
   flex: 1 1 auto;
   min-height: 0;
@@ -241,6 +378,18 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* The words are the edit control: a button that reads as text. */
+.boardChunkEdit {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: text;
 }
 
 .boardChunk[data-state="sending"] {
@@ -275,36 +424,415 @@
   align-self: flex-start;
 }
 
-/* Right column: the real rail, expanded, minus what the board replaces. */
-#root.is-board .railTranscriptSection,
-#root.is-board #railCollapseToggle,
-#root.is-board .railResizeHandle {
+/* Cards: the existing display, small, with each card's source text beside it */
+#root.is-board #display {
+  grid-area: cards;
+  container-type: inline-size;
+  --font-size: 18px;
+  --display-margin: 4%;
+  --board-source-split: 60%;
+  --display-countdown-size: 6px;
+  border-radius: var(--chrome-radius-lg);
+}
+
+#root.is-board #display .transcript-viewport {
+  padding-block: var(--chrome-space-3);
+}
+
+#root.is-board #display .transcript-item {
+  display: grid;
+  grid-template-columns: var(--board-source-split) minmax(0, 1fr);
+  column-gap: var(--chrome-space-3);
+  border-radius: var(--chrome-radius-md);
+  padding: var(--chrome-space-2) var(--chrome-space-3);
+}
+
+#root.is-board #display .transcript-item > :not(.transcript-source) {
+  grid-column: 1;
+}
+
+.transcript-source {
   display: none;
 }
 
-#root.is-board #outputStatus {
+#root.is-board #display .transcript-source {
+  display: block;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin: 0;
+  padding-left: var(--chrome-space-3);
+  border-left: 1px solid var(--chrome-separator);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: var(--chrome-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Too narrow for two columns: the source drops under the card. */
+@container (max-width: 560px) {
+  #root.is-board #display .transcript-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #root.is-board #display .transcript-source {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: var(--chrome-space-2);
+    padding: var(--chrome-space-2) 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--chrome-separator);
+  }
+
+  #root.is-board #display .boardSourceDivider {
+    display: none;
+  }
+}
+
+/* The TV shows the margin lines and the sample card; this window must not. */
+#root.is-board #display::before,
+#root.is-board #display::after {
   display: none;
 }
 
-html.is-rail-collapsed #root.is-board .buttonLabel,
-html.is-rail-collapsed #root.is-board .section-label,
-html.is-rail-collapsed #root.is-board .railBrand,
-html.is-rail-collapsed #root.is-board .mode-label,
-html.is-rail-collapsed #root.is-board .railStatusWord,
-html.is-rail-collapsed #root.is-board .railNote {
-  display: revert;
+#root.is-board #display .transcript-item--sample {
+  display: none;
+}
+
+.boardSourceDivider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  margin-left: -5px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 2;
+}
+
+.boardSourceDivider::after {
+  content: "";
+  position: absolute;
+  inset: 0 4px;
+  border-radius: 2px;
+  background: var(--chrome-separator);
+}
+
+.boardSourceDivider:hover::after,
+.boardSourceDivider:focus-visible::after {
+  background: var(--chrome-accent);
+}
+
+/* New card: a blank card at the bottom of the list, with its own Send */
+#root.is-board #display .boardNewCard {
+  position: absolute;
+  top: var(--chrome-space-2);
+  right: var(--chrome-space-3);
+  z-index: 3;
+  min-height: 32px;
+  padding: 0.2rem 0.7rem;
+}
+
+#root.is-board .boardDraftCard {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--chrome-space-2);
+  margin-top: var(--chrome-space-2);
+  padding: var(--chrome-space-2) var(--chrome-space-3);
+  border-radius: var(--chrome-radius-md);
+  border: 1px dashed var(--chrome-accent);
+  background: var(--chrome-bg);
+}
+
+/* The display rule above is #root-scoped, so a bare [hidden] would lose to it and the card never closed. */
+#root.is-board .boardDraftCard[hidden] {
+  display: none;
+}
+
+.boardDraftEdit {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: inherit;
+  font-size: 1rem;
+  resize: vertical;
+}
+
+.boardDraftActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--chrome-space-1);
+}
+
+.boardRateRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--chrome-space-1) var(--chrome-space-2);
+}
+
+.boardRateRow .boardWordsPerSecond {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.boardLock {
+  flex: none;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chrome-space-1);
+  font-size: 0.85rem;
+  color: var(--chrome-text);
+}
+
+.boardLock input {
+  width: auto;
+  padding: 0;
+}
+
+.boardLock .controlIcon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Deck: the real slider fields, moved here */
+/* The deck is always shown whole; Speakers takes whatever height is left. */
+#boardDeck {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+#boardDeck .field-note {
+  display: none;
+}
+
+/* One row pattern for every deck control: label left, value right, the native slider full width under them. */
+#boardDeck .range-field,
+#boardDeck .boardHoldRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--chrome-space-2);
+  row-gap: var(--chrome-space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+#boardDeck .range-head {
+  display: contents;
+}
+
+#boardDeck .range-field label,
+#boardDeck .boardHoldRow label {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+#boardDeck .range-field output,
+#boardDeck .boardHoldRow output {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: right;
+  font-size: 12px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  color: var(--board-text-secondary);
+}
+
+#boardDeck .range-field input[type="range"],
+#boardDeck .boardHoldRow input[type="range"] {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+}
+
+/* Speakers and External content: the Settings lists, edited in place. The panels do not scroll; the
+   list inside each one does, so the add row and the pick-a-website row stay in view. */
+#boardSpeakers,
+#boardSignVideo {
+  position: relative;
+  overflow: hidden;
+}
+
+#boardSpeakers {
+  flex: 1 1 0;
+}
+
+#boardSignVideo {
+  flex: 2 1 0;
+}
+
+.boardEditList {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.boardAddForm[hidden] {
+  display: none;
+}
+
+#boardSpeakers .speakerNameRow {
+  margin-top: 0;
+}
+
+#boardSpeakers .programList {
+  gap: var(--chrome-space-2);
+}
+
+/* One line per entry: name, Use and the three icon buttons. The mode stays editable in Settings. */
+#boardSpeakers .programRow {
+  grid-template-columns: minmax(0, 1fr) repeat(4, auto);
+  gap: var(--chrome-space-1);
+}
+
+#boardSpeakers .programRowMode {
+  display: none;
+}
+
+#boardSpeakers .programRow button {
+  min-width: 0;
+  min-height: 0;
+  padding: 0.3rem 0.45rem;
+}
+
+.boardSpeakerAdd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--chrome-space-1);
+}
+
+/* External content: one plain row per website, with an inline editor opening in place. */
+.boardSiteList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--chrome-space-1);
+}
+
+.boardSite {
+  display: flex;
+  align-items: center;
+  gap: var(--chrome-space-1);
+  padding: 0.2rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: var(--chrome-radius-lg);
+}
+
+.boardSiteHandle {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--chrome-text-secondary);
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+}
+
+.boardSiteHandle .controlIcon {
+  width: 14px;
+  height: 14px;
+}
+
+.boardSite:hover .boardSiteHandle,
+.boardSite:focus-within .boardSiteHandle {
   opacity: 1;
 }
 
-html.is-rail-collapsed #root.is-board .quickControlsGrid {
-  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+.boardSiteHandle:active {
+  cursor: grabbing;
 }
 
-html.is-rail-collapsed #root.is-board .modeGrid {
-  grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr));
+.boardSite[data-showing="true"] {
+  border-color: var(--chrome-accent);
+  background: var(--chrome-bg-elevated);
 }
 
-/* Sign video panel */
+.boardSite.isDropTarget {
+  border-top-color: var(--chrome-accent);
+}
+
+.boardSiteName {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.boardIconButton {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+
+.boardIconButton .controlIcon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.boardSiteEditor {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--chrome-space-2);
+  padding: var(--chrome-space-2);
+  border-color: var(--chrome-separator);
+  background: var(--chrome-bg-elevated);
+}
+
+.boardSiteField {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+  color: var(--chrome-text-secondary);
+}
+
+.boardSiteField input {
+  min-width: 0;
+}
+
+.boardSiteError,
+.boardSiteHint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--chrome-text-secondary);
+}
+
+.boardSiteError {
+  color: #ffd27a;
+}
+
+.boardSiteError[hidden] {
+  display: none;
+}
+
+.boardSiteActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--chrome-space-1);
+}
+
+#boardSignVideo[data-showing="true"] {
+  border-color: var(--chrome-accent);
+}
+
 .boardVisuallyHidden {
   position: absolute;
   width: 1px;
@@ -314,18 +842,494 @@ html.is-rail-collapsed #root.is-board .modeGrid {
   white-space: nowrap;
 }
 
-#boardSignVideoSelect {
-  flex: 1 1 8rem;
-  min-width: 0;
-}
-
-#boardSignVideoControls[hidden],
 #boardSignVideoEmpty[hidden],
-#boardSignVideoShow[hidden],
 #boardSignVideoBack[hidden] {
   display: none;
 }
 
-#boardSignVideo[data-showing="true"] {
-  border-color: var(--chrome-accent);
+
+/*
+ * Design scale (board only). Everything here sits under #root.is-board, so the TV page and the
+ * single-window page keep their own look.
+ *   type    11 caps labels, 12 secondary, 13 controls and body, 15 panel titles, 18 card headline
+ *   weight  400 body, 500 controls, 600 titles and Send now
+ *   height  36 toolbar, 32 panel controls and inputs, 24 smallest hit area
+ *   radius  6 controls, 10 panels and cards
+ *   colour  one accent; text at 92 / 60 / 40 percent; red only for a real problem
+ */
+#root.is-board {
+  --board-text-secondary: rgba(255, 255, 255, 0.6);
+  --board-text-tertiary: rgba(255, 255, 255, 0.4);
+  --board-divider: rgba(255, 255, 255, 0.08);
+  --board-ok: #30d158;
+  --board-problem: #ff453a;
+}
+
+#root.is-board select,
+#root.is-board option,
+#root.is-board input,
+#root.is-board textarea,
+#root.is-board button {
+  font-family: inherit;
+}
+
+#root.is-board .boardStatusBar {
+  min-height: 52px;
+  padding: 0 var(--chrome-space-3);
+  border-radius: var(--chrome-radius-md);
+  font-size: 13px;
+}
+
+#root.is-board .boardPanel,
+#root.is-board #display {
+  border-radius: var(--chrome-radius-md);
+}
+
+#root.is-board .boardPanel {
+  padding: var(--chrome-space-3);
+}
+
+/* Toolbar: one height, one centre line. */
+#root.is-board .boardStatusBar .railButton,
+#root.is-board .boardStatusBar .modeGrid .mode,
+#root.is-board .boardStatusBar .boardSendNow {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 var(--chrome-space-3);
+  border-radius: var(--chrome-radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+#root.is-board .boardStatusBar .railButton:not(#fullscreen):not(#openOutput):not(.mode):not(#boardSendNow) {
+  width: 36px;
+  min-width: 36px;
+  padding: 0;
+}
+
+#root.is-board .boardStatusBar #fullscreen {
+  display: flex;
+  align-items: center;
+  gap: var(--chrome-space-2);
+}
+
+#root.is-board .boardStatusBar #fullscreen .buttonLabel,
+#root.is-board .boardStatusBar .modeGrid .mode .mode-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+#root.is-board .boardStatusBar .boardSendNow {
+  font-weight: 600;
+}
+
+#root.is-board .boardStatusBar .iconButton {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: var(--chrome-radius-sm);
+}
+
+/* The active mode is a tint; the solid fill belongs to Send now alone. */
+#root.is-board .boardStatusBar .modeGrid .mode[aria-pressed="true"] {
+  background: rgba(10, 132, 255, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(10, 132, 255, 0.55);
+  color: #ffffff;
+}
+
+#root.is-board .boardStatusBar .modeGrid .mode[aria-pressed="true"] .mode-icon {
+  background-color: #ffffff;
+}
+
+/* Ready-check lights: grey not checked yet, green ready, red only for a real problem. */
+#root.is-board .boardReady {
+  gap: var(--chrome-space-2);
+}
+
+#root.is-board .boardReady .readyCheckDot {
+  width: 8px;
+  height: 8px;
+  background: var(--board-text-tertiary);
+}
+
+#root.is-board .boardReady .readyCheckDot.is-ready {
+  background: var(--board-ok);
+}
+
+#root.is-board .boardReady .readyCheckDot.is-not-ready {
+  background: var(--board-problem);
+}
+
+#root.is-board .boardTvStatus {
+  font-size: 13px;
+  color: var(--board-text-secondary);
+}
+
+#root.is-board .boardTvStatus[data-problem="true"] {
+  color: var(--board-problem);
+}
+
+/* Status line: one size, steady digits. */
+#root.is-board .boardSpeed,
+#root.is-board .boardNextSend {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+#root.is-board .boardCheck {
+  min-height: 24px;
+  font-size: 13px;
+}
+
+#root.is-board input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+}
+
+/* Panel text and controls. */
+#root.is-board .boardTitle {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#root.is-board .boardPanel button,
+#root.is-board .boardNewCard,
+#root.is-board .boardDraftCard button {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 var(--chrome-space-3);
+  border-radius: var(--chrome-radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+#root.is-board .boardPanel button.primary {
+  font-weight: 600;
+}
+
+#root.is-board .boardPanel .boardIconButton,
+#root.is-board .boardPanel .programRow button {
+  width: 32px;
+  min-width: 0;
+  padding: 0;
+}
+
+#root.is-board .boardPanel .programRow .programRowUse {
+  width: auto;
+  padding: 0 var(--chrome-space-2);
+}
+
+#root.is-board .boardPanel button.boardDiscard,
+#root.is-board .boardPanel #boardDiscardHeld {
+  color: #ff9f95;
+}
+
+#root.is-board .boardPanel input[type="text"],
+#root.is-board .boardPanel input[type="url"],
+#root.is-board .boardPanel select {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 var(--chrome-space-2);
+  border-radius: var(--chrome-radius-sm);
+  font-size: 13px;
+}
+
+#root.is-board .boardEmpty,
+#root.is-board .boardNextQueue,
+#root.is-board .boardNextCountdown,
+#root.is-board .boardChunkTag,
+#root.is-board .boardNextHint {
+  font-size: 12px;
+  color: var(--board-text-secondary);
+}
+
+#root.is-board .boardNextCountdown {
+  font-variant-numeric: tabular-nums;
+}
+
+#root.is-board .boardChunk,
+#root.is-board .boardSiteName,
+#root.is-board .boardSiteField,
+#root.is-board .boardHoldRow,
+#root.is-board .boardWordsPerSecond,
+#root.is-board #boardDeck label {
+  font-size: 13px;
+}
+
+#root.is-board .boardSiteField,
+#root.is-board .boardHoldRow label,
+#root.is-board #boardDeck .range-field label {
+  font-weight: 500;
+}
+
+#root.is-board .boardSiteField > span {
+  font-size: 12px;
+}
+
+#root.is-board .boardChunk,
+#root.is-board .boardSite {
+  border-radius: var(--chrome-radius-sm);
+}
+
+#root.is-board .boardSiteEditor {
+  border-radius: var(--chrome-radius-md);
+}
+
+#root.is-board .boardSiteError {
+  color: var(--board-problem);
+}
+
+#root.is-board .boardNextEdit,
+#root.is-board .boardDraftEdit {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+#root.is-board .boardSiteActions .boardIconButton {
+  width: 32px;
+  height: 32px;
+}
+
+/* Deck: groups separated by a hairline, not by boxes. */
+#root.is-board #boardDeck {
+  gap: var(--chrome-space-3);
+}
+
+#root.is-board #boardDeck .boardRateRow,
+#root.is-board #boardDeck .boardHoldRow {
+  padding-top: var(--chrome-space-3);
+  border-top: 1px solid var(--board-divider);
+}
+
+#root.is-board #boardDeck .boardRateRow {
+  font-size: 13px;
+}
+
+#root.is-board #boardDeck .boardLock {
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  gap: var(--chrome-space-2);
+  font-size: 13px;
+}
+
+/* Speakers: the label is read aloud but not drawn, the field and Send share one 32px line. */
+#root.is-board #boardSpeakers .speakerNameLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#root.is-board #boardSpeakers .speakerNameRow {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--chrome-space-2);
+}
+
+#root.is-board #boardSpeakers .speakerNameInput {
+  height: 32px;
+}
+
+#root.is-board #boardSpeakers .speakerHeaderSend {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+}
+
+#root.is-board #boardSpeakers .speakerHeaderSend:hover {
+  background: var(--chrome-bg-control-hover);
+}
+
+/* Cards (the board's copy only): one inset for the card, its progress bar and New card. */
+#root.is-board #display {
+  --display-margin: var(--chrome-space-5);
+}
+
+#root.is-board #display .boardNewCard {
+  right: var(--chrome-space-5);
+}
+
+#root.is-board #display .displayCountdown {
+  height: 4px;
+}
+
+#root.is-board #display .displayCountdownFill {
+  border-radius: 2px;
+}
+
+#root.is-board #display .transcript-meta-label,
+#root.is-board #display .transcript-time {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--board-text-secondary);
+}
+
+#root.is-board #display .transcript-meta-label {
+  letter-spacing: 0.06em;
+}
+
+#root.is-board #display .transcript-time {
+  font-variant-numeric: tabular-nums;
+}
+
+#root.is-board #display .transcript-text {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+#root.is-board #display .transcript-delete {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+/* Round 8 layout fixes. */
+
+/* External content: the list scrolls inside the panel, so an open editor is always reachable. */
+#root.is-board #boardSignVideo {
+  min-height: 0;
+  overflow: hidden;
+}
+
+#root.is-board #boardSignVideo .boardSiteList {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+#root.is-board #boardSignVideo .boardSite {
+  flex: 0 0 auto;
+}
+
+#root.is-board #boardSignVideo .boardNextHead {
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+#root.is-board #boardSignVideo .boardNextHead button {
+  white-space: nowrap;
+}
+
+/* Title and + Add keep the first row; Back to cards takes a full row of its own while a website shows. */
+#root.is-board #boardSignVideoBack {
+  order: 3;
+  flex: 1 0 100%;
+}
+
+/* An open editor is taller than the list's resting share of the column, so it borrows from the waiting list. */
+#root.is-board #boardLeft:has(.boardSiteEditor) #boardSignVideo {
+  flex-grow: 4;
+}
+
+#root.is-board #boardSignVideo .boardTitle {
+  white-space: nowrap;
+}
+
+#root.is-board #boardSignVideo .boardSiteActions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#root.is-board #boardSignVideo .boardSiteActions .boardRowButton {
+  flex: 0 0 auto;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+#root.is-board #boardSignVideo .boardSiteActions .boardRowButton + .boardIconButton {
+  margin-left: auto;
+}
+
+/* Incoming text: a long line grows its row instead of spilling over the next one. */
+#root.is-board .boardChunk {
+  align-items: flex-start;
+}
+
+#root.is-board .boardPanel button.boardChunkEdit {
+  height: auto;
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Cards: New card sits in normal flow under the stack, never over card text. */
+#root.is-board #display {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
+
+#root.is-board #display .boardNewCard {
+  position: static;
+  justify-self: end;
+  margin: var(--chrome-space-2) var(--display-margin) var(--chrome-space-2) 0;
+}
+
+/* Round 9: the two column boundaries are draggable. Each divider is a grid item over the gap. */
+#root.is-board .boardColumnDivider {
+  position: relative;
+  grid-row: 2 / 4;
+  align-self: stretch;
+  width: 12px;
+  padding: 0;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 4;
+}
+
+#root.is-board #boardLeftDivider {
+  grid-column: 1;
+  justify-self: end;
+  margin-right: -10px;
+}
+
+#root.is-board #boardRightDivider {
+  grid-column: 3;
+  justify-self: start;
+  margin-left: -10px;
+}
+
+#root.is-board .boardColumnDivider::after {
+  content: "";
+  position: absolute;
+  inset: 0 5px;
+  border-radius: 2px;
+  background: transparent;
+}
+
+#root.is-board .boardColumnDivider:hover::after,
+#root.is-board .boardColumnDivider:focus-visible::after {
+  background: var(--chrome-accent);
+}
+
+/* The shell animates its column change for the rail; a dragged boundary must follow the pointer. */
+#root.is-board {
+  transition: none;
+}
+
+/* The open-TV button and TV full screen share one slot; display above would beat the hidden attribute. */
+#root.is-board .boardStatusBar #openOutput {
+  display: flex;
+  align-items: center;
+  gap: var(--chrome-space-2);
+  width: auto;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+#root.is-board .boardStatusBar #openOutput .buttonLabel {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#root.is-board .boardStatusBar #boardToolSlot > [hidden] {
+  display: none;
 }

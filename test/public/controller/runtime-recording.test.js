@@ -763,3 +763,42 @@ test('a card that scrolls off the wall is still in the recording: the history is
     }
   });
 });
+
+// #127: a switch to Music flushes the bucket and pauses capture, so it can leave no chunk or summary.
+// The switch itself is recorded, with the mode only and no text or name (ADR-0003).
+test('a real mode switch queues a mode-change record with t, at and mode only', async () => {
+  await withRuntimeHarness({
+    nowFn: () => 5000,
+    stateOverrides: baseState({ mode: 'speaker', speakerName: 'Bro. Ashcroft' })
+  }, async ({ ctx, runtime }) => {
+    await runtime.setMode('information');
+
+    const records = ctx.state.recordingQueue.filter((r) => r.t === 'mode-change');
+    assert.deepEqual(records, [{ t: 'mode-change', at: new Date(5000).toISOString(), mode: 'information' }]);
+    assert.doesNotMatch(JSON.stringify(records), /Ashcroft/);
+  });
+});
+
+test('modes into and out of song are each recorded, and pressing the current mode again is not', async () => {
+  await withRuntimeHarness({
+    stateOverrides: baseState({ mode: 'speaker' })
+  }, async ({ ctx, runtime }) => {
+    await runtime.setMode('song');
+    await runtime.setMode('song');
+    await runtime.setMode('speaker');
+
+    const modes = ctx.state.recordingQueue.filter((r) => r.t === 'mode-change').map((r) => r.mode);
+    assert.deepEqual(modes, ['song', 'speaker']);
+  });
+});
+
+test('two overlapping presses to the same new mode queue one mode-change record', async () => {
+  await withRuntimeHarness({
+    stateOverrides: baseState({ mode: 'speaker' })
+  }, async ({ ctx, runtime }) => {
+    await Promise.all([runtime.setMode('information'), runtime.setMode('information')]);
+
+    const modes = ctx.state.recordingQueue.filter((r) => r.t === 'mode-change').map((r) => r.mode);
+    assert.deepEqual(modes, ['information']);
+  });
+});

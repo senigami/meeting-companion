@@ -146,6 +146,15 @@ function createDefaultButtons(kind, sources) {
   return sources.map((source) => createElement({ dataset: { kind, source } }));
 }
 
+// The runtime's default real setTimeout leaves ref'd timers behind (the card release queue re-arms
+// its 5s pump after every release). Unref'ing them lets `node --test` exit as soon as the tests
+// finish instead of waiting them out (#210); they still fire while anything else keeps the loop up.
+function unrefedSetTimeout(...args) {
+  const handle = setTimeout(...args);
+  handle?.unref?.();
+  return handle;
+}
+
 export function createRuntimeHarness({
   fetchConfig = null,
   fetchImpl = null,
@@ -282,7 +291,7 @@ export function createRuntimeHarness({
     fetchImpl: configFetch,
     ...(createTranscriptionDriverFn ? { createTranscriptionDriverFn } : {}),
     ...(createSummarizationDriverFn ? { createSummarizationDriverFn } : {}),
-    ...(setTimeoutFn ? { setTimeoutFn } : {}),
+    setTimeoutFn: setTimeoutFn || unrefedSetTimeout,
     ...(clearTimeoutFn ? { clearTimeoutFn } : {}),
     ...(nowFn ? { nowFn } : {}),
     ...(typeof documentImpl !== 'undefined' ? { documentImpl } : {}),

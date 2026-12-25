@@ -1,6 +1,6 @@
-import { applyViewerSettings, bindTranscriptViewport, renderDisplay, repinWallToBottom } from '../controller/view.js';
+import { applyViewerSettings, bindTranscriptViewport, renderDisplay, repinWallToBottom, setDisplayMarginGuidesVisible } from '../controller/view.js';
 import { createWallSubscriber, didViewerSettingsChange } from '../services/wall-channel.js';
-import { createVideoElement, sanitizeMedia } from '../services/sign-video.js';
+import { createVideoElement, sanitizeFrame, sanitizeMedia } from '../services/sign-video.js';
 
 // Only what renderDisplay and applyViewerSettings read. No rail DOM, no network: this window must
 // never call an API.
@@ -17,7 +17,8 @@ const ctx = {
     displayMargin: 4.5,
     fontFamily: 'atkinson-hyperlegible-next',
     fontWeight: 600,
-    showDisplayCountdown: true
+    showDisplayCountdown: true,
+    displayMarginGuidesVisible: false
   },
   dom: {
     display: document.getElementById('display'),
@@ -77,12 +78,40 @@ function applyMedia(rawMedia) {
   }));
 }
 
+// A website the controller asked for: a full-size frame over the cards, so this window, its document
+// and its full screen state all stay as they are. Checked again here like the media address.
+let appliedFrameUrl = '';
+function applyFrame(rawFrame) {
+  const frame = sanitizeFrame(rawFrame);
+  const url = frame ? frame.url : '';
+  if (url === appliedFrameUrl) return;
+  appliedFrameUrl = url;
+  document.getElementById('outputFrame')?.remove();
+  if (!frame) return;
+  const node = document.createElement('iframe');
+  node.id = 'outputFrame';
+  node.className = 'outputFrame';
+  node.title = frame.label || 'Website';
+  // Never allow-top-navigation: a framed site must not be able to navigate the TV page away.
+  node.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-forms allow-popups');
+  node.setAttribute('allow', 'autoplay; fullscreen; encrypted-media');
+  // YouTube refuses embeds that send no referrer; this sends the origin only, never the path.
+  node.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+  node.src = frame.url;
+  document.getElementById('root').appendChild(node);
+}
+
 function applySnapshot(snapshot) {
   const settingsChanged = didViewerSettingsChange(appliedSettings, snapshot.viewerSettings);
   appliedSettings = { ...snapshot.viewerSettings };
   Object.assign(ctx.state, snapshot.viewerSettings);
   ctx.state.mode = snapshot.mode;
   ctx.state.transcriptItems = snapshot.items.map((item) => ({ ...item }));
+  // renderDisplay draws its sample card while this is set and no real card exists.
+  ctx.state.viewPanelOpen = Boolean(snapshot.sample);
+  const guides = Boolean(snapshot.guides);
+  document.documentElement.classList.toggle('is-adjusting-display-margin', guides);
+  setDisplayMarginGuidesVisible(ctx, guides);
   applyViewerSettings(ctx);
   ctx.dom.displayCountdown.hidden = !ctx.state.showDisplayCountdown;
   renderDisplay(ctx);
@@ -92,12 +121,50 @@ function applySnapshot(snapshot) {
   if (settingsChanged) repinWallToBottom(ctx);
   applyCountdown(snapshot.countdown);
   applyMedia(snapshot.media);
+  applyFrame(snapshot.frame);
   silentDot.hidden = true;
 }
 
 bindTranscriptViewport(ctx);
+const fullscreenPrompt = document.getElementById('fullscreenPrompt');
+function showFullscreenPrompt(show) {
+  if (fullscreenPrompt) fullscreenPrompt.hidden = !show;
+}
+
+// The controller's click does not count as a gesture here, so the browser may refuse; the one-click
+// prompt is the way in then.
+function requestFullscreenFromController({ exit = false } = {}) {
+  // Leaving full screen needs no user activation, so the plain message is enough.
+  if (exit) {
+    if (document.fullscreenElement) document.exitFullscreen?.()?.catch(() => {});
+    return;
+  }
+  if (document.fullscreenElement) return;
+  const attempt = document.documentElement.requestFullscreen?.();
+  if (!attempt?.catch) {
+    showFullscreenPrompt(true);
+    return;
+  }
+  attempt.catch(() => showFullscreenPrompt(true));
+}
+// Delegated by the controller's click (Chrome), so this one is allowed without a click here.
+window.addEventListener('message', (event) => {
+  if (event.origin !== window.location.origin || event.data?.type !== 'fullscreen') return;
+  requestFullscreenFromController();
+});
+fullscreenPrompt?.addEventListener('click', () => {
+  showFullscreenPrompt(false);
+  document.documentElement.requestFullscreen?.()?.catch(() => {});
+});
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) showFullscreenPrompt(false);
+  wall.reportFullscreen(Boolean(document.fullscreenElement));
+});
+
 const wall = createWallSubscriber({
   onSnapshot: applySnapshot,
+  onFullscreenRequest: requestFullscreenFromController,
+  isFullscreen: () => Boolean(document.fullscreenElement),
   onSilent: () => {
     silentDot.hidden = false;
   }

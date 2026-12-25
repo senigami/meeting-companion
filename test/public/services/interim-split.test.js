@@ -76,19 +76,36 @@ test('stripping ignores case and punctuation, so Chrome adding commas or capital
   assert.equal(result.text, 'And then we left');
 });
 
-test('when Chrome rewrites earlier words the last committed words still anchor the cut', () => {
+test('a rewrite that grows the head before the anchor keeps the final whole, so no word is lost', () => {
   const consumed = wordsIn('we are gonna go to the store on saturday');
   const final = 'We are going to go to the store on Saturday and then we drove home';
+  const result = stripConsumedPrefix(final, consumed);
+  assert.equal(result.matched, false);
+  assert.equal(result.text, final);
+});
+
+test('a rewrite that keeps the head length still anchors the cut', () => {
+  const consumed = wordsIn('we are going to the store on saturday');
+  const final = 'Well are going to the store on Saturday and then we drove home';
   const result = stripConsumedPrefix(final, consumed);
   assert.equal(result.how, 'anchor');
   assert.equal(result.text, 'and then we drove home');
 });
 
-test('a text that starts like the head but was rewritten inside it is trimmed by count', () => {
-  const consumed = wordsIn('we met at about twenty five people on saturday');
-  const result = stripConsumedPrefix('We met at roughly 25 individuals on Saturday and then went home', consumed);
-  assert.equal(result.how, 'count');
-  assert.equal(result.text, 'then went home');
+test('a rewrite inside the head that changes the word count keeps every word', () => {
+  const consumed = wordsIn('i think we are gonna go');
+  const final = 'I think we are going to go to church today';
+  const result = stripConsumedPrefix(final, consumed);
+  assert.equal(result.how, 'mismatch');
+  assert.equal(result.text, final);
+});
+
+test('numbers spoken versus written do not match, so the final is kept whole (Send now cut)', () => {
+  const consumed = wordsIn('we sang hymn 1 4 2');
+  const final = 'We sang hymn 142 today and then we prayed.';
+  const result = stripConsumedPrefix(final, consumed);
+  assert.equal(result.matched, false);
+  assert.equal(result.text, final);
 });
 
 test('a text that does not start like the head is a different utterance and is left whole', () => {
@@ -139,14 +156,14 @@ test('simulated sequence: two cuts in one utterance accumulate, and the final tr
   assert.deepEqual(wordsIn(sent.join(' ')), all);
 });
 
-test('simulated sequence: Chrome rewrites an early word between the cut and the final, and nothing doubles', () => {
+test('simulated sequence: Chrome grows an early word between the cut and the final, and no word is lost', () => {
   const heard = 'we are gonna meet at the church on saturday morning and bring a dish to share';
   const first = cutOnce(heard.split(' ').slice(0, 11).join(' '), []);
   const final = 'We are going to meet at the church on Saturday morning and bring a dish to share.';
   const rest = stripConsumedPrefix(final, first.consumed).text;
-  assert.equal(rest.startsWith('and bring') || rest.startsWith('morning'), true);
+  // The head grew ("gonna" to "going to"), so the final is kept whole: words repeat, none is lost.
   const keptWords = wordsIn(`${first.head} ${rest}`).map(normalizeWord);
-  assert.equal(keptWords.filter((word) => word === 'church').length, 1);
+  for (const word of wordsIn(final).map(normalizeWord)) assert.ok(keptWords.includes(word), `"${word}" is kept`);
   assert.equal(keptWords.filter((word) => word === 'dish').length, 1);
   assert.equal(keptWords.at(-1), 'share');
 });
@@ -174,4 +191,24 @@ test('decideInterimSplit waits for the text to stop changing, but never longer t
   assert.deepEqual(decideInterimSplit({ ...base, now: 102000, changedAt: 101900 }), { action: 'commit' });
   // Stopped changing before the deadline: cut at once.
   assert.deepEqual(decideInterimSplit({ ...base, now: 101500, changedAt: 99400 }), { action: 'commit' });
+});
+
+test('words Chrome puts in front of a short sent head are kept, never trimmed with it', () => {
+  // A short head's last words can appear further into the final than they sat in the head; the words
+  // before them were never sent, so the final is kept whole (a repeat, not a loss).
+  const cases = [
+    [['we'], 'Well we went home.', 'Well we went home.'],
+    [['thank', 'you'], 'And thank you all.', 'And thank you all.'],
+    [['we', 'sang', 'hymn'], 'So we sang hymn 142 today.', 'So we sang hymn 142 today.'],
+    [['the'], 'A man went to the store.', 'A man went to the store.']
+  ];
+  for (const [sent, final, kept] of cases) {
+    const result = stripConsumedPrefix(final, sent);
+    assert.equal(result.text, kept, `sent "${sent.join(' ')}" then final "${final}"`);
+    assert.equal(result.matched, false);
+  }
+});
+
+test('an anchor at or before its place in the sent words still trims the sent part', () => {
+  assert.equal(stripConsumedPrefix('so we went home', ['um', 'so', 'we', 'went']).text, 'home');
 });

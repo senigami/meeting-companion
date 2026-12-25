@@ -2,14 +2,14 @@
 // together: a shorter interval always means a shorter card, because the reader can only get through
 // so many words before the next one replaces it. This is the #56 arithmetic (seconds = words / pace)
 // turned the other way round; there is no second pace model here.
-import { SUMMARY_MAX_WORDS } from './summary-prompt.js';
+import { SUMMARY_MAX_WORDS, MAX_WORDS_MAX } from './summary-prompt.js';
 import {
   SUMMARY_INTERVAL_MIN_SECONDS,
   SUMMARY_INTERVAL_MAX_SECONDS
 } from './view-settings.js';
-import { MIN_PROMPT_WORDS } from './reading-pace.js';
+import { MIN_PROMPT_WORDS, USABLE_CARD_WORDS_FLOOR } from './reading-pace.js';
 
-export const PRAYER_INTERVAL_DEFAULT_SECONDS = 8;
+export const PRAYER_INTERVAL_DEFAULT_SECONDS = 14;
 export const PRAYER_INTERVAL_MIN_SECONDS = 5;
 export const PRAYER_INTERVAL_MAX_SECONDS = 20;
 
@@ -48,7 +48,10 @@ export function pacingFor({
   speedOverrideSeconds = null,
   prayerIntervalSeconds = PRAYER_INTERVAL_DEFAULT_SECONDS,
   autoIntervalSeconds,
-  autoWords
+  autoWords,
+  // When the operator has unlocked words from speed, the words they chose win over the derived ones,
+  // held to the range the words-per-card slider allows; a non-finite value falls back to the derived words.
+  explicitWords = null
 } = {}) {
   if (mode === 'prayer') {
     const intervalSeconds = clampPrayerIntervalSeconds(prayerIntervalSeconds);
@@ -56,7 +59,8 @@ export function pacingFor({
   }
   const override = clampSpeedOverrideSeconds(speedOverrideSeconds);
   if (override !== null) {
-    return { intervalSeconds: override, maxWords: wordsForInterval(medianWpm, override), source: 'override' };
+    const maxWords = Number.isFinite(explicitWords) ? Math.min(MAX_WORDS_MAX, Math.max(USABLE_CARD_WORDS_FLOOR, Math.round(explicitWords))) : wordsForInterval(medianWpm, override);
+    return { intervalSeconds: override, maxWords, source: 'override' };
   }
   return { intervalSeconds: autoIntervalSeconds, maxWords: autoWords, source: 'auto' };
 }

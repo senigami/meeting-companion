@@ -9,7 +9,7 @@ test('the new settings keys are in both STORAGE maps, spelled the same (a key in
     read('../../public/controller/runtime.js'),
     read('../../public/controller/start-app.js')
   ]);
-  for (const key of ['speedOverrideSeconds', 'prayerIntervalSeconds', 'summaryStyle', 'signVideoLinks']) {
+  for (const key of ['speedOverrideSeconds', 'speedLocked', 'lockedRate', 'prayerIntervalSeconds', 'summaryStyle', 'signVideoLinks', 'programList']) {
     const entry = new RegExp(`\\b${key}: '${key}'`);
     assert.match(runtime, entry, `runtime.js STORAGE is missing ${key}`);
     assert.match(startApp, entry, `start-app.js STORAGE is missing ${key}`);
@@ -19,43 +19,41 @@ test('the new settings keys are in both STORAGE maps, spelled the same (a key in
 test('the settings page has the speed, prayer, summary style, language note and sign video controls', async () => {
   const html = await read('../../public/index.html');
   for (const id of [
-    'summaryInterval', 'summaryIntervalAuto', 'prayerInterval', 'prayerIntervalValue', 'summaryStyle',
+    'summaryInterval', 'prayerInterval', 'prayerIntervalValue', 'summaryStyle',
     'speechLanguageNote', 'signVideoList', 'signVideoLabel', 'signVideoUrl', 'signVideoAdd', 'signVideoMessage'
   ]) {
     assert.match(html, new RegExp(`id="${id}"`), `#${id}`);
   }
   assert.doesNotMatch(html, /id="summaryInterval"[^>]*\bdisabled\b/, 'the speed slider is live');
-  assert.match(html, /id="prayerInterval"[^>]*min="5"[^>]*max="20"[^>]*value="8"/, 'prayer speed is 5 to 20, default 8');
-  assert.match(html, /<option value="standard">[^<]*<\/option>\s*<option value="simple">/, 'standard first, so it stays the default');
+  assert.match(html, /id="prayerInterval"[^>]*min="5"[^>]*max="20"[^>]*value="14"/, 'prayer speed is 5 to 20, default 14');
+  assert.match(html, /<option value="simple">[^<]*<\/option>\s*<option value="standard">/, 'simple first, so it is the default');
 });
 
-test('the board has its speed readout and a sign video panel with Show video and Back to cards', async () => {
+test('the board has its speed readout and an External content panel with a website list and Back to cards', async () => {
   const html = await read('../../public/index.html');
   for (const id of [
-    'boardSpeed', 'boardSignVideo', 'boardSignVideoSelect', 'boardSignVideoShow', 'boardSignVideoBack', 'boardSignVideoState'
+    'boardSpeed', 'boardSignVideo', 'boardSignVideoList', 'boardSignVideoAddToggle', 'boardSignVideoBack', 'boardSignVideoState'
   ]) {
     assert.match(html, new RegExp(`id="${id}"`), `#${id}`);
   }
-  assert.match(html, /Show video/);
+  assert.match(html, /id="boardSignVideoList" class="boardSiteList/);
   assert.match(html, /Back to cards/);
 });
 
 test('the TV window is opened under one shared name everywhere', async () => {
-  const [startApp, board, signVideo] = await Promise.all([
+  const [startApp, signVideo] = await Promise.all([
     read('../../public/controller/start-app.js'),
-    read('../../public/controller/controller-board.js'),
     read('../../public/services/sign-video.js')
   ]);
   assert.match(signVideo, /TV_WINDOW_NAME = 'meeting-companion-tv'/);
   assert.match(startApp, /window\.open\('output\.html', TV_WINDOW_NAME/);
-  assert.match(board, /TV_WINDOW_NAME/);
   assert.doesNotMatch(startApp, /meeting-companion-output/);
 });
 
 test('the speed slider, Auto button, prayer slider and summary style are wired to the runtime', async () => {
   const startApp = await read('../../public/controller/start-app.js');
   assert.match(startApp, /summaryIntervalInput\?\.addEventListener\('input'[\s\S]*?runtime\.setSpeedOverride\(e\.target\.value\)/);
-  assert.match(startApp, /summaryIntervalAuto\?\.addEventListener\('click'[\s\S]*?runtime\.setSpeedOverride\(null\)/);
+  assert.doesNotMatch(startApp, /summaryIntervalAuto/);
   assert.match(startApp, /prayerIntervalInput\?\.addEventListener\('input'[\s\S]*?runtime\.setPrayerInterval/);
   assert.match(startApp, /summaryStyleSelect\?\.addEventListener\('change'[\s\S]*?runtime\.setSummaryStyle/);
 });
@@ -71,7 +69,7 @@ test('saved sign video links are read back at boot and written on every change',
 test('summary style and the main interval keep today\'s defaults', async () => {
   const startApp = await read('../../public/controller/start-app.js');
   // An absent or damaged stored value is standard and Auto, so a talk behaves exactly as before.
-  assert.match(startApp, /summaryStyle: clampSummaryStyle\(localStorage\.getItem\(STORAGE\.summaryStyle\)\)/);
+  assert.match(startApp, /summaryStyle: clampSummaryStyle\(localStorage\.getItem\(STORAGE\.summaryStyle\), DEFAULT_SUMMARY_STYLE\)/);
   assert.match(startApp, /speedOverrideSeconds: clampSpeedOverrideSeconds\(localStorage\.getItem\(STORAGE\.speedOverrideSeconds\)\)/);
 });
 

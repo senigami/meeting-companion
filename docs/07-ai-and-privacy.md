@@ -42,8 +42,9 @@ Generic UI icons are not part of the AI pipeline. They can come from Lucide or t
 ## The TV window and the controller board
 
 - Card text reaches the TV window only through `BroadcastChannel` between two pages of this app in the same browser. It is not sent to the server or to a provider, and the TV window makes no network calls. The snapshot carries a fixed list of fields (cards, mode, viewer settings, countdown); provider keys, waiting transcript chunks and status text are not in it.
-- Nothing new is persisted. Held cards and edited waiting text live in memory. The operator edit and connection records (`card-reject`, `card-reject-undo`, `card-hold-edit`, `chunk-remove`, `chunk-edit`, `output-connect`, `output-disconnect`) go into the existing session recording under the same rules as the other records, including the "Record session" switch, and are described in [docs/03-data-model.md](03-data-model.md).
-- Two `localStorage` keys were added, both settings and neither holding text: `controllerBoard` (`on` or `off`, the operator's manual choice for the board; absent means follow the TV window) and `holdSeconds` (a whole number from 0 to 10, the hold time used while the board is on).
+- Only settings and the speaker list (names and modes) are persisted, listed below; never transcript or card text. Held cards and edited waiting text live in memory. The operator edit and connection records (`card-reject`, `card-reject-undo`, `card-hold-edit`, `chunk-remove`, `chunk-edit`, `output-connect`, `output-disconnect`) go into the existing session recording under the same rules as the other records, including the "Record session" switch, and are described in [docs/03-data-model.md](03-data-model.md).
+- The board adds `localStorage` keys that hold settings, not text: `controllerBoard` (`on` or `off`, the operator's manual choice for the board; absent means follow the TV window), `holdSeconds` (a whole number from 0 to 10, the hold time used while the board is on), `boardColumns`, `boardSourceSplit`, `speedLocked` and `lockedRate` (layout and speed settings, see docs/03).
+- `programList` keeps the speaker list across a refresh at the operator's request: each entry is a name and a mode, nothing else. It holds no transcript or card text, and the source text shown beside sent cards is never stored.
 - Demo and Replay are rehearsal sources, so they are never restored from storage at boot: the app falls back to its normal default and says so once in the rail note ("Demo was not restored. Pick it again to rehearse.").
 - Rejecting or editing a held card changes what the next summary request is told was already shown, so the prompt context matches the wall.
 
@@ -62,7 +63,7 @@ for the full decision.
 - Each file opens with one `header` record (issue #4): app commit, a hash of the summary prompt, the
   word limit, the provider name, the interval and the summary style (`standard` or `simple`).
 - New records for fast-speech splitting and sign video add no transcript text of their own:
-  `interim-split` is a word count and a reason, and `video-show` and `video-hide` keep only the label
+  `interim-split` is a word count and a reason, `mode-change` is a timestamp and one of four mode names, and `video-show` and `video-hide` keep only the label
   the operator gave the link, never the address. Metadata only, and deliberately so, since this is
   the one place where "what was on disk" must stay enumerable: the prompt is hashed rather than
   stored, `provider` is only ever `openai`/`claude`/`demo`, and no field carries transcript text or

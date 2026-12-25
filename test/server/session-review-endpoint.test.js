@@ -269,6 +269,41 @@ test('a speaker-break record forces a divider inside one long same-mode block, w
   assert.match(row2, /class="mode-change"/);
 });
 
+// #127: switching to Music flushes the bucket and pauses capture, so no summary lies between the two
+// speaker rows. Mode alone cannot draw the break; the mode-change record does.
+test('a mode-change record draws the border on the first row after it even with no summary between', async () => {
+  const ndjson = [
+    JSON.stringify({ t: 'header', at: '2026-08-23T16:00:00.000Z', appCommit: 'abc', promptHash: 'ph', maxWords: 10, provider: 'openai', intervalSeconds: 20 }),
+    JSON.stringify({ t: 'summary', at: '2026-08-23T16:01:00.000Z', mode: 'speaker', consumedIds: [], sent: 'before the hymn', returned: 'Before the hymn.', ok: true }),
+    JSON.stringify({ t: 'mode-change', at: '2026-08-23T16:02:00.000Z', mode: 'song' }),
+    JSON.stringify({ t: 'mode-change', at: '2026-08-23T16:06:00.000Z', mode: 'speaker' }),
+    JSON.stringify({ t: 'summary', at: '2026-08-23T16:07:00.000Z', mode: 'speaker', consumedIds: [], sent: 'after the hymn', returned: 'After the hymn.', ok: true })
+  ].join('\n') + '\n';
+
+  const app = createApp({
+    sessionRecorder: {
+      async appendRecords() { return { ok: true, written: 0 }; },
+      async listRecordings() { return []; },
+      async readRecording(id) { return id === 'session-a' ? ndjson : null; }
+    }
+  });
+
+  const response = await invoke(app, { method: 'GET', url: '/sessions/session-a/review' });
+
+  assert.equal(response.statusCode, 200);
+  const rows = response.body.split('<tr');
+  assert.match(rows.find((r) => r.includes('After the hymn')), /class="mode-change"/);
+  // Same mode on both rows and no record between them is the control: no border without the record.
+  const without = await invoke(createApp({
+    sessionRecorder: {
+      async appendRecords() { return { ok: true, written: 0 }; },
+      async listRecordings() { return []; },
+      async readRecording() { return ndjson.split('\n').filter((l) => !l.includes('mode-change')).join('\n'); }
+    }
+  }), { method: 'GET', url: '/sessions/session-a/review' });
+  assert.doesNotMatch(without.body.split('<tr').find((r) => r.includes('After the hymn')), /mode-change/);
+});
+
 // #135: a manual line used to be invisible here, so a report of a real meeting silently omitted
 // every card the operator typed -- including the ones typed precisely because the AI got it wrong.
 test('a manually typed line appears in the review table, in time order among the summaries', async () => {
@@ -375,4 +410,24 @@ test('the review page links a real stylesheet rather than an inline <style> bloc
 
   assert.doesNotMatch(response.body, /<style>/);
   assert.match(response.body, /<link rel="stylesheet" href="\/sessions\/style\.css">/);
+});
+
+test('an old-mode summary sharing the switch millisecond gets no mode-change border', async () => {
+  const ndjson = [
+    JSON.stringify({ t: 'header', at: '2026-08-23T16:00:00.000Z', appCommit: 'abc', promptHash: 'ph', maxWords: 10, provider: 'openai', intervalSeconds: 20 }),
+    JSON.stringify({ t: 'summary', at: '2026-08-23T16:01:00.000Z', mode: 'speaker', consumedIds: [], sent: 'one', returned: 'First line.', ok: true }),
+    JSON.stringify({ t: 'summary', at: '2026-08-23T16:02:00.000Z', mode: 'speaker', consumedIds: [], sent: 'two', returned: 'Last speaker line.', ok: true }),
+    JSON.stringify({ t: 'mode-change', at: '2026-08-23T16:02:00.000Z', mode: 'information' }),
+    JSON.stringify({ t: 'summary', at: '2026-08-23T16:03:00.000Z', mode: 'information', consumedIds: [], sent: 'three', returned: 'First notice.', ok: true })
+  ].join('\n') + '\n';
+  const response = await invoke(createApp({
+    sessionRecorder: {
+      async appendRecords() { return { ok: true, written: 0 }; },
+      async listRecordings() { return []; },
+      async readRecording() { return ndjson; }
+    }
+  }), { method: 'GET', url: '/sessions/session-a/review' });
+  const rows = response.body.split('<tr');
+  assert.doesNotMatch(rows.find((r) => r.includes('Last speaker line.')), /mode-change/);
+  assert.match(rows.find((r) => r.includes('First notice.')), /class="mode-change"/);
 });
