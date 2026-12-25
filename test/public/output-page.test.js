@@ -108,5 +108,6 @@ test('a card cut by the top edge is hidden, so the reader only ever sees whole c
 
   assert.match(js, /function hideClippedTopCard\(\)/);
   assert.match(js, /classList\.toggle\('isClipped'/);
+  assert.match(js, /clippedCardFlags\(cards, top\)/, 'clipping goes through clippedCardFlags, which never hides the newest card');
   assert.match(css, /\.transcript-item\.isClipped\s*\{\s*visibility:\s*hidden;/);
 });
