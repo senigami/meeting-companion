@@ -894,6 +894,9 @@
   display: none;
 }
 
+/* "Information" in full only in the wide board-off rail; "Info" everywhere else. */
+.modeFull { display: none; }
+
 .boardGroup,
 .boardSlot {
   display: flex;
@@ -954,10 +957,6 @@
 }
 
 .railStatusElapsed {
-  display: none;
-}
-
-#root.is-board .railStatusElapsed {
   display: block;
   margin-left: auto;
   font-size: 13px;

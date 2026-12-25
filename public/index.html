@@ -324,7 +324,7 @@
             </button>
             <button type="button" data-mode="information" class="mode railButton" aria-pressed="false" aria-label="Information mode" title="Information mode (2)" aria-keyshortcuts="2">
               <span class="mode-icon icon-information" aria-hidden="true"></span>
-              <span class="mode-label">Info</span>
+              <span class="mode-label"><span class="modeShort">Info</span><span class="modeFull">Information</span></span>
             </button>
             <button type="button" data-mode="song" class="mode railButton" aria-pressed="false" aria-label="Song mode" title="Song mode (3)" aria-keyshortcuts="3">
               <span class="mode-icon icon-song" aria-hidden="true"></span>
@@ -338,7 +338,7 @@
 
           <div class="speakerNameRow">
             <label class="speakerNameLabel" for="speakerNameInput">Speaker</label>
-            <input id="speakerNameInput" type="text" class="speakerNameInput" placeholder="Type a name for a header card" autocomplete="off" list="speakerNameDatalist" />
+            <input id="speakerNameInput" type="text" class="speakerNameInput" placeholder="Who is speaking" autocomplete="off" list="speakerNameDatalist" />
             <datalist id="speakerNameDatalist"></datalist>
             <button id="speakerHeaderSend" type="button" class="iconButton speakerHeaderSend" aria-label="Show as header card" title="Show as header card">
               <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
@@ -379,11 +379,11 @@
                 </button>
                 <button id="fullscreen" type="button" class="railButton" aria-label="Enter fullscreen" title="Enter fullscreen">
                   <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-fullscreen"></use></svg>
-                  <span class="buttonLabel">Full</span>
+                  <span class="buttonLabel">Full screen</span>
                 </button>
                 <button id="openOutput" type="button" class="railButton" aria-label="Open TV window" title="Open TV window (O)" aria-keyshortcuts="o">
                   <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-tv"></use></svg>
-                  <span class="buttonLabel">Open TV window</span>
+                  <span class="buttonLabel">TV window</span>
                 </button>
               </div>
               <button id="boardToggle" type="button" class="railButton boardToggle" aria-pressed="false" title="Controller board: show the operator layout when the TV is in its own window">

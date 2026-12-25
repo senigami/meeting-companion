@@ -132,7 +132,7 @@ test('Settings rows keep their natural height in the fixed dialog, and the Timin
 test('the composer and speaker field placeholders say what the line does', async () => {
   const html = await read('../../public/index.html');
   assert.match(html, /id="manualInput" type="text" placeholder="Type a line for the TV\. It goes out at once\."/);
-  assert.match(html, /id="speakerNameInput"[^>]*placeholder="Type a name for a header card"/);
+  assert.match(html, /id="speakerNameInput"[^>]*placeholder="Who is speaking"/);
 });
 
 test('a waiting line shows its words and age at rest; Edit and Remove take a 64px slot on hover or focus, and stay up where nothing can hover', async () => {

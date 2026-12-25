@@ -524,6 +524,9 @@ export function bindControllerBoard(ctx, runtime, {
       const label = active ? 'Open TV window' : 'Open TV window (O)';
       el.openOutput.setAttribute?.('title', label);
       el.openOutput.setAttribute?.('aria-label', 'Open TV window');
+      // The popover button names the action in full; the rail's list row is just the place.
+      const openLabel = el.openOutput.querySelector?.('.buttonLabel');
+      if (openLabel) setText(openLabel, active ? 'Open TV window' : 'TV window');
     }
     if (el.fullscreen) el.fullscreen.hidden = noTv;
   }
@@ -666,6 +669,7 @@ export function bindControllerBoard(ctx, runtime, {
     }
     // Edit and Remove take the age's place on hover or focus, in a slot as wide as both, so nothing rewraps.
     const pencil = iconButton('pencil', `Edit: ${text}`, '\u270e', () => beginChunkEdit(chunk, row));
+    pencil.title = 'Edit this line before it is sent';
     pencil.className += ' boardChunkAction boardChunkPencil';
     const remove = iconButton('x-circle', `Remove: ${text}`, '\u00d7', () => runtime.removeWaitingChunk(chunk, 'remove'));
     remove.title = 'Remove this line before it is sent';
@@ -1478,7 +1482,7 @@ export function bindControllerBoard(ctx, runtime, {
       renderFullscreenButton();
     } else {
       // Back to a page that fullscreens itself: its own handler owns the pressed state again.
-      if (fullscreenLabel) fullscreenLabel.textContent = 'Full';
+      if (fullscreenLabel) fullscreenLabel.textContent = 'Full screen';
       if (startLabel) startLabel.textContent = 'Start';
       el.fullscreen?.setAttribute?.('title', 'Enter fullscreen');
       el.fullscreen?.setAttribute?.('aria-label', 'Enter fullscreen');
@@ -1665,9 +1669,10 @@ export function bindControllerBoard(ctx, runtime, {
 
   ctx.onBoardChange = render;
   const ticker = setIntervalFn(() => {
+    // The rail's status capsule shows the elapsed time too, so it keeps counting with the board off.
+    renderElapsed();
     if (!active) return;
     renderNextCountdown();
-    renderElapsed();
     renderBanner();
     setText(el.nextSend, describeNextSend(ctx.state, nowFn()));
     setText(el.wordsPerSecond, describeWordsPerSecond(ctx.state));
