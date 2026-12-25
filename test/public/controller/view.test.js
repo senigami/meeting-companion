@@ -11,7 +11,12 @@ import {
   setSettingsSection,
   getDefaultSettingsSection,
   syncQuickPanelBreakpoint,
-  updateStatus
+  updateStatus,
+  STATUS_EXPLANATIONS,
+  renderStatusPopover,
+  previewWords,
+  describeReadingPace,
+  renderReadingPace
 } from '../../../public/controller/view.js';
 import { appendTranscriptItems } from '../../../public/services/transcript-display.js';
 
@@ -783,7 +788,7 @@ function createSettingsNavNode(section) {
 }
 
 function createSettingsCtx(stateOverrides = {}) {
-  const sections = ['alerts', 'timing', 'transcription', 'summaries', 'services', 'tools'];
+  const sections = ['alerts', 'pace', 'timing', 'transcription', 'summaries', 'services', 'tools'];
   const settingsSections = sections.map((section) => createSettingsSectionNode(section, { hidden: true }));
   const settingsNavButtons = sections.map((section) => createSettingsNavNode(section));
 
@@ -805,9 +810,9 @@ function createSettingsCtx(stateOverrides = {}) {
   };
 }
 
-test('getDefaultSettingsSection picks Timing when there are no alerts', () => {
+test('getDefaultSettingsSection picks Reading pace when there are no alerts', () => {
   const ctx = createSettingsCtx({ openAiReady: true, anthropicReady: true });
-  assert.equal(getDefaultSettingsSection(ctx), 'timing');
+  assert.equal(getDefaultSettingsSection(ctx), 'pace');
 });
 
 test('getDefaultSettingsSection picks Alerts when the alert badge is lit', () => {
@@ -879,17 +884,17 @@ test('setSettingsOpen defaults to the Alerts section when opening with an active
   assert.equal(alertsNav.attributes['aria-current'], 'true');
 });
 
-test('setSettingsOpen defaults to the Timing section when opening with no active alert', () => {
+test('setSettingsOpen defaults to the Reading pace section when opening with no active alert', () => {
   const ctx = createSettingsCtx({ openAiReady: true, anthropicReady: true });
   ctx.dom.settingsPanel = createNode('dialog');
   ctx.dom.settingsPanel.hidden = true;
 
   setSettingsOpen(ctx, true);
 
-  const timingNode = ctx.dom.settingsSections.find((node) => node.dataset.settingsSection === 'timing');
-  assert.equal(timingNode.hidden, false);
-  const timingNav = ctx.dom.settingsNavButtons.find((node) => node.dataset.settingsNav === 'timing');
-  assert.equal(timingNav.attributes['aria-current'], 'true');
+  const paceNode = ctx.dom.settingsSections.find((node) => node.dataset.settingsSection === 'pace');
+  assert.equal(paceNode.hidden, false);
+  const paceNav = ctx.dom.settingsNavButtons.find((node) => node.dataset.settingsNav === 'pace');
+  assert.equal(paceNav.attributes['aria-current'], 'true');
 });
 
 test('setSettingsOpen renders the ready check rows so they reflect the current state on open', () => {
@@ -1786,4 +1791,49 @@ test('renderReadyCheck leaves the Settings mic dot grey, not red, while the mic 
   } finally {
     global.window = originalWindow;
   }
+});
+
+test('every persistent status level has a cause, one fix and a place to act', () => {
+  assert.deepEqual(Object.keys(STATUS_EXPLANATIONS).sort(), ['behind', 'clipping', 'dropped', 'problem', 'quiet', 'silence']);
+  for (const [level, info] of Object.entries(STATUS_EXPLANATIONS)) {
+    assert.ok(info.title && info.cause && info.fix, level);
+    assert.doesNotMatch(`${info.title}${info.cause}${info.fix}`, /\u2014/, level);
+  }
+  assert.equal(STATUS_EXPLANATIONS.silence.link, undefined, 'a quiet level offers no button, only the two lines');
+  assert.equal(STATUS_EXPLANATIONS.behind.link.section, 'pace');
+  assert.equal(STATUS_EXPLANATIONS.clipping.link.section, 'tools');
+});
+
+test('the status popover is filled for a level and hidden for the calm ones', () => {
+  const node = () => ({ textContent: '', hidden: true, dataset: {}, setAttribute(name, value) { this[name] = value; } });
+  const dom = {
+    railStatusMore: node(), railStatusPopover: node(), railStatusPopoverTitle: node(), railStatusPopoverSince: node(),
+    railStatusPopoverCause: node(), railStatusPopoverFix: node(), railStatusPopoverLink: node(), railStatusPopoverIcon: node()
+  };
+  const ctx = { state: { railStatusSince: new Date(2026, 0, 1, 9, 5).getTime() }, dom };
+  renderStatusPopover(ctx, 'behind');
+  assert.equal(dom.railStatusMore.hidden, false);
+  assert.equal(dom.railStatusPopoverTitle.textContent, 'Running behind');
+  assert.equal(dom.railStatusPopoverSince.textContent, 'since 9:05');
+  assert.equal(dom.railStatusPopoverLink.hidden, false);
+  assert.equal(dom.railStatusPopoverLink.dataset.section, 'pace');
+  renderStatusPopover(ctx, 'silence');
+  assert.equal(dom.railStatusPopoverLink.hidden, true);
+  renderStatusPopover(ctx, 'listening');
+  assert.equal(dom.railStatusMore.hidden, true, 'a calm level has nothing to explain');
+});
+
+test('the reading pace preview holds exactly the words per card and the three figures follow', () => {
+  for (const count of [10, 14, 20, 24]) {
+    assert.equal(previewWords(count).split(' ').length, count);
+  }
+  assert.deepEqual(describeReadingPace(14, 28), { words: 14, seconds: 28, perMinute: 30 });
+  assert.deepEqual(describeReadingPace(20, 18), { words: 20, seconds: 18, perMinute: 67 });
+  const node = () => ({ textContent: '' });
+  const dom = { pacePreviewText: node(), paceFigureWords: node(), paceFigureSeconds: node(), paceFigureRate: node() };
+  renderReadingPace({ state: { summaryMaxWords: 20, speedOverrideSeconds: 18 }, dom });
+  assert.equal(dom.pacePreviewText.textContent.split(' ').length, 20);
+  assert.equal(dom.paceFigureWords.textContent, '20 words');
+  assert.equal(dom.paceFigureSeconds.textContent, '18 seconds');
+  assert.equal(dom.paceFigureRate.textContent, '67 words');
 });

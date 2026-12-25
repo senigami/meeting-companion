@@ -265,6 +265,14 @@ export function startApp() {
       railStatus: $('railStatus'),
       railStatusDot: $('railStatusDot'),
       railStatusWord: $('railStatusWord'),
+      railStatusMore: $('railStatusMore'),
+      railStatusPopover: $('railStatusPopover'),
+      railStatusPopoverTitle: $('railStatusPopoverTitle'),
+      railStatusPopoverSince: $('railStatusPopoverSince'),
+      railStatusPopoverCause: $('railStatusPopoverCause'),
+      railStatusPopoverFix: $('railStatusPopoverFix'),
+      railStatusPopoverLink: $('railStatusPopoverLink'),
+      railStatusPopoverIcon: $('railStatusPopoverIcon'),
       railNote: $('railNote'),
       liveTranscript: $('liveTranscript'),
       railTranscript: $('railTranscript'),
@@ -298,6 +306,10 @@ export function startApp() {
       fontWeightInput: $('fontWeight'),
       fontWeightValue: $('fontWeightValue'),
       fontWeightField: $('fontWeightField'),
+      pacePreviewText: $('pacePreviewText'),
+      paceFigureWords: $('paceFigureWords'),
+      paceFigureSeconds: $('paceFigureSeconds'),
+      paceFigureRate: $('paceFigureRate'),
       summaryIntervalInput: $('summaryInterval'),
       summaryIntervalValue: $('summaryIntervalValue'),
       summaryIntervalField: $('summaryIntervalField'),
@@ -719,6 +731,7 @@ function bindControlButtons(ctx, runtime, { board, wallPublisher }) {
   ctx.dom.openOutput?.addEventListener('click', () => openOutputWindow(ctx));
   ctx.dom.viewButton.addEventListener('click', () => setViewPanelOpen(ctx, !ctx.state.viewPanelOpen, { focusReturn: false }));
   ctx.dom.closeViewPanel.addEventListener('click', () => setViewPanelOpen(ctx, false, { focusReturn: true }));
+  document.getElementById('viewPanelBack')?.addEventListener('click', () => setViewPanelOpen(ctx, false, { focusReturn: true }));
   ctx.dom.quickPanelToggle?.addEventListener('click', () => setQuickPanelOpen(ctx, !ctx.state.quickPanelOpen, { focusReturn: false }));
   ctx.dom.quickPanelBackdrop?.addEventListener('click', () => setQuickPanelOpen(ctx, false, { focusReturn: true }));
   // Crossing the 900px drawer breakpoint (e.g. rotating a tablet) changes whether #quickPanel
@@ -1021,7 +1034,21 @@ function handleSourceSelection(ctx, runtime, button) {
   }
 }
 
+// The sheet is a native modal dialog, so Escape and a click outside close it without more wiring here.
+function toggleShortcuts() {
+  const dialog = document.getElementById('shortcutsDialog');
+  if (!dialog) return;
+  if (dialog.open) dialog.close();
+  else dialog.showModal?.();
+}
+
+function bindShortcutsSheet() {
+  document.getElementById('shortcutsDone')?.addEventListener('click', () => document.getElementById('shortcutsDialog')?.close());
+  document.getElementById('boardShortcutsButton')?.addEventListener('click', toggleShortcuts);
+}
+
 function bindKeyboardShortcuts(ctx, runtime) {
+  bindShortcutsSheet();
   document.addEventListener('keydown', (e) => {
     if (runtime.isTypingTarget(e.target) && !((e.ctrlKey || e.metaKey) && e.key === 'Enter')) {
       return;
@@ -1066,6 +1093,12 @@ function bindKeyboardShortcuts(ctx, runtime) {
     if (key === 'p' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       ctx.dom.pauseAi.click();
+      return;
+    }
+
+    if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      toggleShortcuts();
       return;
     }
 

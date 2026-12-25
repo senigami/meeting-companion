@@ -36,8 +36,8 @@ const SPEAKER_ALTERNATION_ENABLED = true;
 
 const TRANSCRIPT_SCROLL_DURATION_MS = 1000;
 
-const SETTINGS_SECTIONS = ['alerts', 'timing', 'transcription', 'summaries', 'services', 'program', 'tools'];
-const DEFAULT_SETTINGS_SECTION = 'timing';
+const SETTINGS_SECTIONS = ['alerts', 'pace', 'timing', 'transcription', 'summaries', 'services', 'program', 'tools'];
+const DEFAULT_SETTINGS_SECTION = 'pace';
 
 // #62, Steve on #47: "anything that should not be changed while transcription in progress should be
 // disabled." Scoped to controls that change what the pipeline DOES -- source, provider keys, the mic
@@ -157,6 +157,8 @@ export function updateStatus(ctx, text, { level, clearTimeoutFn = clearTimeout }
 
   if (ctx.state.railStatusLevel === level) return;
   ctx.state.railStatusLevel = level;
+  ctx.state.railStatusSince = Date.now();
+  renderStatusPopover(ctx, level);
 
   const dot = ctx.dom.railStatusDot;
   const word = ctx.dom.railStatusWord;
@@ -168,6 +170,79 @@ export function updateStatus(ctx, text, { level, clearTimeoutFn = clearTimeout }
       dot.classList.toggle(`is-level-${name}`, name === level);
     });
   }
+}
+
+// What each persistent level means, in the words the popover shows: the specific cause, the one fix, and
+// where to go to act on it. It only explains the level the classifier already chose (INV-10), and every
+// one of them clears on its own owner's edge, which the popover says.
+export const STATUS_EXPLANATIONS = {
+  problem: {
+    title: 'Problem',
+    icon: 'alert',
+    cause: 'Transcription stopped: the microphone stopped.',
+    fix: 'Press Start listening, or type lines by hand.'
+  },
+  dropped: {
+    title: 'Speech dropped',
+    icon: 'alert',
+    cause: 'The buffer filled and the oldest chunks of speech were discarded before they were summarized.',
+    fix: 'Check the AI service, then type what the reader missed.',
+    link: { label: 'Open AI services', section: 'services' }
+  },
+  behind: {
+    title: 'Running behind',
+    icon: 'timer',
+    cause: 'Summaries are taking longer than the update interval, so the TV is behind the room.',
+    fix: 'Nothing is lost. Raise Update speed, or wait.',
+    link: { label: 'Open Reading pace', section: 'pace' }
+  },
+  clipping: {
+    title: 'Too loud',
+    icon: 'waveform',
+    cause: 'The microphone has been clipping for 5 seconds, so some words may be distorted.',
+    fix: 'Move the mic back a little, or lower its gain.',
+    link: { label: 'Open microphone test', section: 'tools' }
+  },
+  quiet: {
+    title: 'Too quiet',
+    icon: 'waveform',
+    cause: "The microphone has read below the room's noise for 45 seconds.",
+    fix: 'Move the mic closer. Check it is plugged in and unmuted.',
+    link: { label: 'Open microphone test', section: 'tools' }
+  },
+  silence: {
+    title: 'No speech heard',
+    icon: 'timer',
+    cause: 'No speech heard for 45 seconds. Normal during a prayer.',
+    fix: 'If it is not a prayer, check the mic is unmuted, or type lines by hand.'
+  }
+};
+
+function formatSince(at) {
+  const date = new Date(at);
+  return `since ${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+// Fills the capsule's popover for the level just shown. A level with no explanation (listening, paused,
+// manual) hides the chevron, so the capsule is a plain label again.
+export function renderStatusPopover(ctx, level, now = Date.now()) {
+  const info = STATUS_EXPLANATIONS[level] || null;
+  const dom = ctx.dom;
+  if (dom.railStatusMore) dom.railStatusMore.hidden = !info;
+  if (!info) return;
+  if (dom.railStatusPopoverTitle) dom.railStatusPopoverTitle.textContent = info.title;
+  if (dom.railStatusPopoverSince) dom.railStatusPopoverSince.textContent = formatSince(ctx.state.railStatusSince || now);
+  if (dom.railStatusPopoverCause) dom.railStatusPopoverCause.textContent = info.cause;
+  if (dom.railStatusPopoverFix) dom.railStatusPopoverFix.textContent = info.fix;
+  const link = dom.railStatusPopoverLink;
+  if (link) {
+    link.hidden = !info.link;
+    link.textContent = info.link ? info.link.label : '';
+    link.dataset.section = info.link ? info.link.section : '';
+  }
+  const icon = dom.railStatusPopoverIcon?.querySelector?.('use');
+  icon?.setAttribute?.('href', `#icon-${info.icon}`);
+  dom.railStatusPopover?.setAttribute?.('data-level', level);
 }
 
 const RAIL_NOTE_DURATION_MS = 4000;
@@ -972,6 +1047,35 @@ export function updateSummaryIntervalControl(ctx) {
   ctx.dom.summaryIntervalValue.classList?.toggle?.('is-belowFloor', exceedsMax);
   updateSliderFill(ctx.dom.summaryIntervalInput);
   updatePrayerIntervalControl(ctx);
+  renderReadingPace(ctx);
+}
+
+// Held in one place so the preview and the tests read the same words: a card of exactly N of them.
+export const PREVIEW_SENTENCE = 'Bishop Reyes thanked everyone who helped on Saturday and invited the whole ward to dinner on Sunday evening, then asked the youth to bring the chairs.';
+
+export function previewWords(count) {
+  const words = PREVIEW_SENTENCE.split(' ');
+  return words.slice(0, Math.max(1, Math.min(words.length, count))).join(' ');
+}
+
+export function describeReadingPace(words, seconds) {
+  const perMinute = seconds > 0 ? Math.round((words / seconds) * 60) : 0;
+  return { words, seconds, perMinute };
+}
+
+// The first Settings pane: a card in the reader's typeface holding exactly the words-per-card count, and
+// the three figures that follow from the two sliders. It only reads what the sliders already hold.
+export function renderReadingPace(ctx) {
+  const dom = ctx.dom;
+  if (!dom.pacePreviewText) return;
+  const words = Number(ctx.state.summaryMaxWords) || 14;
+  const override = ctx.state.speedOverrideSeconds ?? null;
+  const seconds = override ?? ctx.state.autoIntervalSeconds ?? ctx.state.summaryIntervalSeconds ?? 28;
+  const pace = describeReadingPace(words, seconds);
+  dom.pacePreviewText.textContent = previewWords(words);
+  if (dom.paceFigureWords) dom.paceFigureWords.textContent = `${pace.words} ${pace.words === 1 ? 'word' : 'words'}`;
+  if (dom.paceFigureSeconds) dom.paceFigureSeconds.textContent = `${pace.seconds} seconds`;
+  if (dom.paceFigureRate) dom.paceFigureRate.textContent = `${pace.perMinute} words`;
 }
 
 export function updatePrayerIntervalControl(ctx) {
@@ -1292,7 +1396,22 @@ function buildProgramRow(entry, index) {
   const downBtn = rowButton('programRowDown', '\u2193', 'Move program entry down');
   const removeBtn = rowButton('programRowRemove', '\u00d7', 'Remove program entry');
 
-  row.append(nameInput, modeSelect, useBtn, upBtn, downBtn, removeBtn);
+  // The board's Speakers Edit state shows these three and hides the Settings buttons: a red minus that
+  // asks first, a drag handle, and the question itself. Anywhere else they stay hidden.
+  const minusBtn = rowButton('programRowMinus', '', `Remove ${entry.name || 'this entry'}`);
+  const grip = createNode('span');
+  grip.className = 'programRowGrip';
+  if (typeof grip.setAttribute === 'function') grip.setAttribute('aria-hidden', 'true');
+  const confirm = createNode('div');
+  confirm.className = 'programRowConfirm';
+  const question = createNode('span');
+  question.className = 'programRowQuestion';
+  question.textContent = `Remove ${entry.name || 'this entry'} from the list?`;
+  const cancelBtn = rowButton('programRowCancel', 'Cancel', 'Keep this entry');
+  const confirmBtn = rowButton('programRowConfirmRemove', 'Remove', `Remove ${entry.name || 'this entry'}`);
+  confirm.append(question, cancelBtn, confirmBtn);
+
+  row.append(nameInput, modeSelect, useBtn, upBtn, downBtn, removeBtn, minusBtn, grip, confirm);
   return row;
 }
 

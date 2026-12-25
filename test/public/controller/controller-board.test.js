@@ -9,7 +9,9 @@ import {
   isBoardActive,
   nextBoardPreference,
   sourceDividerCentre,
-  sourceSplitAt
+  sourceSplitAt,
+  speakerDropIndex,
+  speakerReorderSteps
 } from '../../../public/controller/controller-board.js';
 
 test('the board follows the TV window unless the operator forced it', () => {
@@ -200,4 +202,19 @@ test('the source divider centre is the middle of the gap at every split, and dra
     assert.equal(Math.round(sourceSplitAt({ ...grid, x })), split);
   }
   assert.equal(sourceSplitAt({ contentLeft: 0, contentWidth: 0, gap: 12, x: 5 }), 60);
+});
+
+test('a dragged speaker moves by neighbour swaps, so the stored order stays one move at a time', () => {
+  assert.deepEqual(speakerReorderSteps(0, 2), [[0, 1], [1, 1]]);
+  assert.deepEqual(speakerReorderSteps(3, 1), [[3, -1], [2, -1]]);
+  assert.deepEqual(speakerReorderSteps(2, 2), []);
+  assert.deepEqual(speakerReorderSteps(0, Number.NaN), []);
+});
+
+test('dropping on the top half of a row lands before it and the bottom half after it', () => {
+  assert.equal(speakerDropIndex(0, 2, false), 1);
+  assert.equal(speakerDropIndex(0, 2, true), 2);
+  assert.equal(speakerDropIndex(3, 1, false), 1);
+  assert.equal(speakerDropIndex(3, 1, true), 2);
+  assert.equal(speakerDropIndex(1, 1, true), 1);
 });

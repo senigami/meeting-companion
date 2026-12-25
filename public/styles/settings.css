@@ -803,7 +803,7 @@ button.providerOption.active .providerStatus {
 }
 
 /* Timing reads as one inset list: the name and its note on the left, the control on the right. */
-.settingsDetail [data-settings-section="timing"] .settingsStack {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack {
   gap: 0;
   border-radius: var(--chrome-radius-md);
   background: var(--chrome-bg-elevated);
@@ -811,11 +811,11 @@ button.providerOption.active .providerStatus {
   overflow: hidden;
 }
 
-.settingsDetail [data-settings-section="timing"] .settingsStack > * + * {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack > * + * {
   border-top: 1px solid var(--chrome-separator);
 }
 
-.settingsDetail [data-settings-section="timing"] .range-field {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .range-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
   grid-template-areas: "head control" "note control";
@@ -825,84 +825,84 @@ button.providerOption.active .providerStatus {
   padding: 12px 14px;
 }
 
-.settingsDetail [data-settings-section="timing"] .range-field .range-head {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .range-field .range-head {
   grid-area: head;
 }
 
-.settingsDetail [data-settings-section="timing"] .range-field > input,
-.settingsDetail [data-settings-section="timing"] .range-field > select {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .range-field > input,
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .range-field > select {
   grid-area: control;
 }
 
-.settingsDetail [data-settings-section="timing"] .range-field > .field-note {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .range-field > .field-note {
   grid-area: note;
 }
 
-.settingsDetail [data-settings-section="timing"] .settingsStack > .field-note,
-.settingsDetail [data-settings-section="timing"] .settingsCheckboxRow {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack > .field-note,
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsCheckboxRow {
   padding: 12px 14px;
 }
 
-.settingsDetail [data-settings-section="timing"] .settingsStack > .field-note {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack > .field-note {
   margin: 0;
 }
 
-.settingsDetail [data-settings-section="timing"] {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) {
   padding: 0;
   background: none;
   border: 0;
 }
 
-.settingsDetail [data-settings-section="timing"] .range-field {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .range-field {
   border: 0;
   border-radius: 0;
   background: none;
 }
 
 /* Group labels sit between the inset lists, so each group is its own rounded box of rows. */
-.settingsDetail [data-settings-section="timing"] .settingsStack {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack {
   gap: 0;
   background: none;
   border: 0;
   overflow: visible;
 }
 
-.settingsDetail [data-settings-section="timing"] .settingsStack > .settingsGroupLabel {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack > .settingsGroupLabel {
   margin: 14px 0 6px;
   border: 0;
 }
 
-.settingsDetail [data-settings-section="timing"] .settingsStack > .settingsPaceNote + .settingsGroupLabel,
-.settingsDetail [data-settings-section="timing"] .settingsStack > .range-field:first-child {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack > .settingsPaceNote + .settingsGroupLabel,
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack > .range-field:first-child {
   margin-top: 0;
 }
 
-.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.range-field, .settingsCheckboxRow) {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack > :is(.range-field, .settingsCheckboxRow) {
   background: var(--chrome-bg-elevated);
   border: 1px solid var(--chrome-separator);
   border-width: 0 1px 1px;
 }
 
-.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.settingsGroupLabel, .settingsPaceNote) + :is(.range-field, .settingsCheckboxRow) {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack > :is(.settingsGroupLabel, .settingsPaceNote) + :is(.range-field, .settingsCheckboxRow) {
   border-width: 1px;
   border-radius: var(--chrome-radius-md) var(--chrome-radius-md) 0 0;
 }
 
-.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.range-field, .settingsCheckboxRow):has(+ .settingsGroupLabel),
-.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.range-field, .settingsCheckboxRow):has(+ .field-note) {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack > :is(.range-field, .settingsCheckboxRow):has(+ .settingsGroupLabel),
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack > :is(.range-field, .settingsCheckboxRow):has(+ .field-note) {
   border-radius: 0 0 var(--chrome-radius-md) var(--chrome-radius-md);
 }
 
-.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.settingsGroupLabel, .settingsPaceNote) + :is(.range-field, .settingsCheckboxRow):has(+ .settingsGroupLabel),
-.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.settingsGroupLabel, .settingsPaceNote) + :is(.range-field, .settingsCheckboxRow):has(+ .field-note) {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack > :is(.settingsGroupLabel, .settingsPaceNote) + :is(.range-field, .settingsCheckboxRow):has(+ .settingsGroupLabel),
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack > :is(.settingsGroupLabel, .settingsPaceNote) + :is(.range-field, .settingsCheckboxRow):has(+ .field-note) {
   border-radius: var(--chrome-radius-md);
 }
 
-.settingsDetail [data-settings-section="timing"] .settingsStack > .field-note {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack > .field-note {
   padding: 8px 2px 0;
 }
 
-.settingsDetail [data-settings-section="timing"] .settingsStack > .settingsPaceNote {
+.settingsDetail :is([data-settings-section="timing"], [data-settings-section="pace"]) .settingsStack > .settingsPaceNote {
   padding: 0;
   margin: 0 0 6px;
 }
@@ -919,4 +919,43 @@ button.providerOption.active .providerStatus {
   min-height: 52px;
   padding-top: 0;
   padding-bottom: 0;
+}
+
+/* The preview card: the reader's typeface at its weight, a fixed height so nothing below it moves. */
+.pacePreviewCard {
+  height: 210px;
+  display: flex;
+  align-items: center;
+  padding: 0 28px;
+  border-radius: var(--chrome-radius-lg);
+  border-left: 5px solid rgba(255, 138, 105, 0.78);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.042));
+  border-top: 1px solid var(--chrome-separator);
+  border-right: 1px solid var(--chrome-separator);
+  border-bottom: 1px solid var(--chrome-separator);
+  overflow: hidden;
+}
+
+.pacePreviewText {
+  margin: 0;
+  font-family: "Atkinson Hyperlegible Next", -apple-system, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 30px;
+  line-height: 1.15;
+  color: #ffffff;
+}
+
+.paceFigures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--chrome-text-secondary);
+}
+
+.paceFigures b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--chrome-text);
 }
