@@ -277,8 +277,8 @@ test('a video that failed leaves its notice on the board, and a direct video the
 });
 
 test('column widths clamp to 240 / 480 / 240 and fall back to the defaults on junk', () => {
-  assert.deepEqual(clampBoardColumns(null), { left: 300, right: 360 });
-  assert.deepEqual(clampBoardColumns({ left: 'x', right: undefined }), { left: 300, right: 360 });
+  assert.deepEqual(clampBoardColumns(null), { left: 300, right: 340 });
+  assert.deepEqual(clampBoardColumns({ left: 'x', right: undefined }), { left: 300, right: 340 });
   assert.deepEqual(clampBoardColumns({ left: 100, right: 50 }, 1496), { left: 240, right: 240 });
   // 1496 less 32 of padding and gaps leaves 1464; the centre keeps 480, so the sides share 984.
   assert.deepEqual(clampBoardColumns({ left: 700, right: 360 }, 1496, 'left'), { left: 624, right: 360 });
@@ -290,7 +290,7 @@ test('the column dividers drag, step with the arrow keys, reset on double-click,
   const saved = [];
   const { elements, properties } = page({ storage: { getItem: () => '{"left":260,"right":"junk"}', setItem: (key, value) => saved.push([key, value]), removeItem() {} } });
   assert.equal(properties['--board-left-width'], '260px', 'the saved width is applied');
-  assert.equal(properties['--board-right-width'], '360px', 'an unreadable one is the default');
+  assert.equal(properties['--board-right-width'], '340px', 'an unreadable one is the default');
 
   const left = elements.boardLeftDivider;
   left.listeners.pointerdown({ clientX: 300, pointerId: 1, preventDefault() {} });
@@ -302,18 +302,18 @@ test('the column dividers drag, step with the arrow keys, reset on double-click,
   left.listeners.pointerup();
   left.listeners.pointermove({ clientX: 900 });
   assert.equal(properties['--board-left-width'], '240px', 'a released pointer does not drag');
-  assert.deepEqual(saved.at(-1), ['boardColumns', '{"left":240,"right":360}']);
+  assert.deepEqual(saved.at(-1), ['boardColumns', '{"left":240,"right":340}']);
 
   left.listeners.keydown({ key: 'ArrowRight', preventDefault() {} });
   assert.equal(properties['--board-left-width'], '256px');
   const right = elements.boardRightDivider;
   right.listeners.keydown({ key: 'ArrowLeft', preventDefault() {} });
-  assert.equal(properties['--board-right-width'], '376px', 'the right boundary moving left widens the right column');
+  assert.equal(properties['--board-right-width'], '356px', 'the right boundary moving left widens the right column');
   right.listeners.pointerdown({ clientX: 1000, pointerId: 1, preventDefault() {} });
   right.listeners.pointermove({ clientX: 1400 });
   assert.equal(properties['--board-right-width'], '240px');
   right.listeners.dblclick();
-  assert.equal(properties['--board-right-width'], '360px');
+  assert.equal(properties['--board-right-width'], '340px');
   left.listeners.dblclick();
   assert.equal(properties['--board-left-width'], '300px');
 });

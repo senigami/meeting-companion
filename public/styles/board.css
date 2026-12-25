@@ -2410,3 +2410,38 @@
 .boardSwitchTitle {
   font-weight: 600;
 }
+
+/* ---- Loop 2: specificity fixes and sizes as drawn ---- */
+#root.is-board .boardPanel button.boardSiteHandle {
+  width: 12px;
+  min-width: 12px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+
+#root.is-board .boardSwitchRow input[type="checkbox"] {
+  width: 40px;
+  min-width: 40px;
+  height: 24px;
+}
+
+#root.is-board .boardTvPopover {
+  width: 332px;
+}
+
+#root.is-board .boardSwitches #fullscreen,
+#root.is-board .boardSwitchRow,
+#root.is-board .boardReadyRow {
+  min-height: 48px;
+}
+
+#root.is-board .boardDeckToggle .boardTitle {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+#root.is-board .boardPanel button.boardDeckToggle {
+  min-height: 56px;
+  padding: 6px 12px;
+}

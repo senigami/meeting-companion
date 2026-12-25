@@ -39,7 +39,7 @@ export function sourceSplitAt({ contentLeft, contentWidth, gap, x }) {
   return ((x - contentLeft - gap / 2) / contentWidth) * 100;
 }
 
-export const DEFAULT_BOARD_COLUMNS = { left: 300, right: 360 };
+export const DEFAULT_BOARD_COLUMNS = { left: 300, right: 340 };
 export const MIN_SIDE_COLUMN = 240;
 export const MIN_CENTRE_COLUMN = 480;
 const COLUMN_STEP = 16;

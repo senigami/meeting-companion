@@ -906,3 +906,17 @@ button.providerOption.active .providerStatus {
   padding: 0;
   margin: 0 0 6px;
 }
+
+#root.is-board .settingsDetail input[type="checkbox"],
+#root .settingsDetail input[type="checkbox"] {
+  width: 40px;
+  min-width: 40px;
+  height: 24px;
+}
+
+.settingsHeader {
+  height: 52px;
+  min-height: 52px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
