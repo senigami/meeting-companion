@@ -120,8 +120,8 @@ test('helper panel keeps quick actions compact and settings centered', async () 
   assertContains(settings, /class=(?:"[^"]*\bsettingsBody\b[^"]*"|'[^']*\bsettingsBody\b[^']*')/, '.settingsBody');
   assertContains(settings, /class=(?:"[^"]*\bsettingsNav\b[^"]*"|'[^']*\bsettingsNav\b[^']*')/, '.settingsNav');
   assertContains(settings, /class=(?:"[^"]*\bsettingsDetail\b[^"]*"|'[^']*\bsettingsDetail\b[^']*')/, '.settingsDetail');
-  assert.equal(countMatches(settings, /data-settings-nav=/g), 7, 'seven settings nav items');
-  assert.equal(countMatches(settings, /data-settings-section=/g), 7, 'seven settings detail sections');
+  assert.equal(countMatches(settings, /data-settings-nav=/g), 8, 'eight settings nav items (Reading pace joined the seven)');
+  assert.equal(countMatches(settings, /data-settings-section=/g), 8, 'eight settings detail sections');
   assertContains(settings, /id=(?:"summaryInterval"|'summaryInterval')/, '#summaryInterval');
   assertContains(settings, /id=(?:"status"|'status')/, '#status');
   assertContains(settings, /id=(?:"liveTranscript"|'liveTranscript')/, '#liveTranscript');

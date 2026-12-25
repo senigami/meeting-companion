@@ -1,0 +1,109 @@
+/* Increased contrast, controller only. style.css imports this last and output.css never does, so the TV
+   page is untouched. The board styles key off ids, so these rules are !important: a person who asked
+   the system for more contrast must win over every translucent fill, gradient and soft border. */
+@media (prefers-contrast: more) {
+  :root {
+    --chrome-separator: #8e8e93;
+    --chrome-bg-control: #3a3a3c;
+    --chrome-bg-control-hover: #48484a;
+    --chrome-text-secondary: #d1d1d6;
+    --board-text-secondary: #d1d1d6;
+    --panel-border: #8e8e93;
+    --panel-line: #8e8e93;
+    --panel-soft: #2c2c2e;
+    --panel-softer: #2c2c2e;
+    --chrome-focus-ring-width: 3px;
+  }
+
+  body :is(button, input, select, textarea, .settingsCard, .statusPopover, .shortcutsDialog, .boardPanel, .boardTvPopover, .railStatus, .modeGrid, .boardTvCapsule, .boardBanner, .boardNextCard, .pacePreviewCard, .settingsOverlay, .viewDrawerShell, .boardWaitingList, .programList):not(.iconButton, .boardChunkAction, .boardChunkEdit, #boardNextEdit, .programRowMinus) {
+    border-style: solid !important;
+    border-width: 2px !important;
+    border-color: #8e8e93 !important;
+  }
+
+  body .mode-icon {
+    background-color: #f2f2f7 !important;
+  }
+
+  /* Any control that is not already a solid accent or selected state gets a solid fill. */
+  body :is(button, input, select, textarea):not(.primary, .active, [aria-pressed="true"], .mode, .boardSendNow, .boardBigSend, #sendNow, #clear, .iconButton, .boardChunkEdit, #boardNextEdit, .programRowMinus, input[type="checkbox"]) {
+    background-color: #3a3a3c !important;
+  }
+
+  /* A switch must still say on or off by colour: grey track off, the solid accent on. */
+  body input[type="checkbox"] {
+    background-color: #3a3a3c !important;
+  }
+
+  body input[type="checkbox"]:checked {
+    background-color: var(--chrome-accent-fill) !important;
+  }
+
+  /* The remove minus stays red, a shade darker so the white dash passes 4.5:1. */
+  body .programRowMinus {
+    background-color: #d70015 !important;
+  }
+
+  body :is(.iconButton, .boardIconButton, .boardChunkAction) {
+    border-color: #8e8e93 !important;
+  }
+
+  /* The banner's one action keeps its amber fill, which is solid already and carries dark text. */
+  body .boardBannerAction {
+    background-color: #ffd27a !important;
+    color: #2a1d08 !important;
+  }
+
+  body :is(#clear, #clear.is-armed) {
+    background-color: #4a1f1c !important;
+    border-color: #ff9f95 !important;
+  }
+
+  body :is(.settingsAlertBadge, #serviceRegistrationState) {
+    background-color: #5a4a1c !important;
+  }
+
+  body .alertMessage {
+    background: #3a2c14 !important;
+    border: 2px solid #ffc173 !important;
+  }
+
+  /* Every translucent fill becomes its solid equivalent. */
+  body :is(.keyCap, .boardRowButton, .boardBigButton, .boardIconButton, .programRowMode, .boardTvDot) {
+    background-color: #48484a !important;
+  }
+
+  body :is(.mode, .primary, .boardBanner, .boardTvCapsule):not(.active, [aria-pressed="true"]) {
+    background-color: #2c2c2e !important;
+  }
+
+  body .mode[aria-pressed="true"],
+  body #boardStatusBar .mode[aria-pressed="true"] {
+    background-color: #0055b3 !important;
+    color: #ffffff !important;
+  }
+
+  body :is(.boardNextCard, .pacePreviewCard, .boardBanner) {
+    background-image: none !important;
+    background-color: #2c2c2e !important;
+    box-shadow: none !important;
+  }
+
+  body :is(.settingsOverlay, .viewDrawerShell, .statusPopover, .shortcutsDialog, .boardTvPopover, .programRowName) {
+    box-shadow: none !important;
+  }
+
+  /* A held card's mode edge and the pace preview edge stay, but solid. */
+  body :is(.boardNextCard, .pacePreviewCard) {
+    border-left-width: 5px !important;
+  }
+
+  body :is(button, input, select, textarea, summary, [tabindex], a):focus-visible {
+    outline: 3px solid #ffffff !important;
+    outline-offset: 2px !important;
+  }
+
+  body :is(.boardSendNow, .boardBigSend, .boardBigButton.primary, .mode[aria-pressed="true"]) {
+    box-shadow: inset 0 0 0 2px #ffffff !important;
+  }
+}

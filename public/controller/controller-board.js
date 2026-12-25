@@ -1,7 +1,7 @@
 import { EDIT_LIMIT_MS, EDIT_WARN_MS } from '../services/card-hold.js';
 import { isChunkInFlight } from '../services/transcript-bucket.js';
 import { normalizeText } from '../services/text.js';
-import { renderReadyCheck } from './view.js';
+import { renderReadyCheck, setSettingsSection } from './view.js';
 import { HTTPS_ONLY_MESSAGE, addVideoLink, isDirectMediaUrl, isHttpsLink, moveVideoLink, removeVideoLink, updateVideoLink } from '../services/sign-video.js';
 
 // Controller board: when the TV is in its own window this page stops being the reader's screen and
@@ -137,6 +137,21 @@ export function describeTvStatus({ connected, videoShowing }) {
 }
 
 // The deck's collapsed row: what the reader is paced at and how long each card is held.
+// A drag is a run of neighbour swaps, since the runtime moves an entry one place at a time.
+export function speakerReorderSteps(from, to) {
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from === to) return [];
+  const step = to > from ? 1 : -1;
+  const steps = [];
+  for (let index = from; index !== to; index += step) steps.push([index, step]);
+  return steps;
+}
+
+// Dropping on the top half of a row lands before it, the bottom half after it.
+export function speakerDropIndex(from, over, after) {
+  const slot = after ? over + 1 : over;
+  return from < slot ? slot - 1 : slot;
+}
+
 const MODE_WORDS = { speaker: 'speaker', information: 'info', song: 'song', prayer: 'prayer' };
 
 export function describePace(state, holdSeconds) {
@@ -341,12 +356,13 @@ export function bindControllerBoard(ctx, runtime, {
     relocations.push({ node, anchor, slot, before });
   }
   planMove($('railStatus'), el.statusSlot);
+  planMove($('railStatusPopover'), el.statusSlot);
   planMove($('railNote'), $('boardNoteSlot'));
   for (const id of ['startListening', 'stopListening', 'pauseAi', 'undo']) planMove($(id), $('boardControlSlot'));
   // Clear sits alone at the far end, after a gap and a divider, away from Pause and Undo.
   planMove($('clear'), $('boardClearSlot'));
   planMove(moveQuery('.modeGrid'), $('boardModeSlot'));
-  for (const id of ['viewButton', 'boardToggle', 'settingsButton']) planMove($(id), $('boardToolSlot'));
+  for (const id of ['viewButton', 'boardToggle', 'settingsButton']) planMove($(id), $('boardToolSlot'), $('boardShortcutsButton'));
   // The TV popover owns the two TV buttons: Open TV window while none is connected, Full screen once one is.
   planMove($('openOutput'), $('boardTvActions'));
   planMove($('fullscreen'), $('boardTvSwitches'));
@@ -507,6 +523,9 @@ export function bindControllerBoard(ctx, runtime, {
       const label = active ? 'Open TV window' : 'Open TV window (O)';
       el.openOutput.setAttribute?.('title', label);
       el.openOutput.setAttribute?.('aria-label', 'Open TV window');
+      // The popover button names the action in full; the rail's list row is just the place.
+      const openLabel = el.openOutput.querySelector?.('.buttonLabel');
+      if (openLabel) setText(openLabel, active ? 'Open TV window' : 'TV window');
     }
     if (el.fullscreen) el.fullscreen.hidden = noTv;
   }
@@ -647,10 +666,20 @@ export function bindControllerBoard(ctx, runtime, {
       age.textContent = formatAgo(nowFn() - chunk.at);
       row.appendChild(age);
     }
-    const remove = buildRowButton('\u00d7', `Remove: ${text}`, () => runtime.removeWaitingChunk(chunk, 'remove'));
+    // Edit and Remove take the age's place on hover or focus, in a slot as wide as both, so nothing rewraps.
+    const pencil = iconButton('pencil', `Edit: ${text}`, '\u270e', () => beginChunkEdit(chunk, row));
+    pencil.title = 'Edit this line before it is sent';
+    pencil.className += ' boardChunkAction boardChunkPencil';
+    const remove = iconButton('x-circle', `Remove: ${text}`, '\u00d7', () => runtime.removeWaitingChunk(chunk, 'remove'));
     remove.title = 'Remove this line before it is sent';
-    remove.className += ' boardChunkRemove';
-    row.appendChild(remove);
+    remove.className += ' boardChunkAction boardChunkRemove';
+    row.append(pencil, remove);
+    // Delete on the focused line removes it, the same as the button.
+    row.addEventListener('keydown', (event) => {
+      if (event.key !== 'Delete' || event.target?.tagName === 'INPUT') return;
+      event.preventDefault();
+      runtime.removeWaitingChunk(chunk, 'remove');
+    });
     return row;
   }
 
@@ -1215,13 +1244,118 @@ export function bindControllerBoard(ctx, runtime, {
     if (el.speakersPanel) el.speakersPanel.dataset.editing = String(editing);
     el.speakersEdit.setAttribute?.('aria-pressed', String(editing));
     setText(el.speakersEdit, editing ? 'Done' : 'Edit');
+    confirmIndex = -1;
+    applySpeakerState();
   });
+  // Speakers in Edit: a red minus asks first, the handle drags, Alt with Up or Down moves the focused row.
+  // A rebuilt list (every change redraws it) gets the pending question and the focus put back.
+  let confirmIndex = -1;
+  let focusIndex = -1;
+  let dragFrom = null;
+  const speakerRows = () => [...(el.speakersList?.querySelectorAll?.('.programRow') || [])];
+  const rowIndex = (row) => Number(row?.dataset?.programIndex);
+  const isEditingSpeakers = () => el.speakersPanel?.dataset.editing === 'true';
+  function applySpeakerState() {
+    speakerRows().forEach((row) => {
+      row.dataset.confirm = String(rowIndex(row) === confirmIndex);
+    });
+    if (focusIndex >= 0) {
+      const target = speakerRows().find((row) => rowIndex(row) === focusIndex)?.querySelector?.('.programRowName');
+      focusIndex = -1;
+      target?.focus?.();
+    }
+  }
+  function moveSpeaker(from, to) {
+    // The question belongs to the row it was asked on; a moved row would hand it to its neighbour.
+    confirmIndex = -1;
+    for (const [index, step] of speakerReorderSteps(from, to)) runtime.moveProgramEntry(index, step);
+  }
+  function clearDropLines() {
+    speakerRows().forEach((row) => delete row.dataset.drop);
+  }
+  if (typeof globalThis.MutationObserver === 'function' && el.speakersList?.nodeType) {
+    new globalThis.MutationObserver(applySpeakerState).observe(el.speakersList, { childList: true });
+  }
   el.speakersList?.addEventListener('click', (event) => {
-    if (el.speakersPanel?.dataset.editing === 'true') return;
+    const target = event.target;
+    const row = target?.closest?.('.programRow');
+    if (isEditingSpeakers()) {
+      const index = rowIndex(row);
+      if (target?.closest?.('.programRowMinus')) confirmIndex = index;
+      else if (target?.closest?.('.programRowCancel')) confirmIndex = -1;
+      else if (target?.closest?.('.programRowConfirmRemove')) {
+        confirmIndex = -1;
+        const remaining = speakerRows().length - 1;
+        runtime.removeProgramEntry(index);
+        // The pressed button is gone: focus the row that took its place (or the one above), else Edit.
+        if (remaining > 0) focusIndex = Math.min(index, remaining - 1);
+        else el.speakersEdit?.focus?.();
+      }
+      applySpeakerState();
+      return;
+    }
     // A press on the Use button itself already switches speakers; re-clicking it would loop.
-    if (event.target?.closest?.('button')) return;
-    const row = event.target?.closest?.('.programRow');
+    if (target?.closest?.('button')) return;
     row?.querySelector?.('.programRowUse')?.click?.();
+  });
+  el.speakersList?.addEventListener('keydown', (event) => {
+    if (!isEditingSpeakers()) return;
+    if (event.key === 'Escape' && confirmIndex >= 0) {
+      event.stopPropagation();
+      confirmIndex = -1;
+      applySpeakerState();
+      return;
+    }
+    if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    const index = rowIndex(event.target?.closest?.('.programRow'));
+    if (!Number.isInteger(index)) return;
+    event.preventDefault();
+    const to = index + (event.key === 'ArrowUp' ? -1 : 1);
+    focusIndex = to;
+    moveSpeaker(index, to);
+    applySpeakerState();
+  });
+  el.speakersList?.addEventListener('pointerdown', (event) => {
+    const row = event.target?.closest?.('.programRow');
+    if (!row || !isEditingSpeakers()) return;
+    row.draggable = Boolean(event.target?.closest?.('.programRowGrip'));
+  });
+  el.speakersList?.addEventListener('dragstart', (event) => {
+    const row = event.target?.closest?.('.programRow');
+    if (!row || !isEditingSpeakers() || !row.draggable) {
+      event.preventDefault?.();
+      return;
+    }
+    dragFrom = rowIndex(row);
+    row.dataset.dragging = 'true';
+    event.dataTransfer?.setData?.('text/plain', String(dragFrom));
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+  });
+  el.speakersList?.addEventListener('dragover', (event) => {
+    const row = event.target?.closest?.('.programRow');
+    if (dragFrom === null || !row) return;
+    event.preventDefault();
+    clearDropLines();
+    const rect = row.getBoundingClientRect();
+    row.dataset.drop = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+  });
+  el.speakersList?.addEventListener('drop', (event) => {
+    const row = event.target?.closest?.('.programRow');
+    if (dragFrom === null || !row) return;
+    event.preventDefault();
+    const to = speakerDropIndex(dragFrom, rowIndex(row), row.dataset.drop === 'after');
+    const from = dragFrom;
+    dragFrom = null;
+    clearDropLines();
+    moveSpeaker(from, to);
+  });
+  el.speakersList?.addEventListener('dragend', () => {
+    dragFrom = null;
+    clearDropLines();
+    speakerRows().forEach((row) => {
+      row.draggable = false;
+      delete row.dataset.dragging;
+    });
   });
   // Placed under the capsule each time it opens, so it follows the bar if the window is resized.
   el.tvPopover?.addEventListener?.('beforetoggle', (event) => {
@@ -1231,6 +1365,42 @@ export function bindControllerBoard(ctx, runtime, {
     // Right edges line up, so the popover opens under the capsule instead of past the bar's end.
     el.tvPopover.style.left = 'auto';
     el.tvPopover.style.right = `${Math.max(8, Math.round((globalThis.innerWidth || rect.right) - rect.right))}px`;
+  });
+  // The status capsule opens its own popover: the word, the cause, the one fix. Under the capsule, kept in the window.
+  const statusPopover = $('railStatusPopover');
+  const statusCapsule = $('railStatus');
+  statusPopover?.addEventListener?.('beforetoggle', (event) => {
+    if (event.newState !== 'open' || !statusCapsule?.getBoundingClientRect) return;
+    const rect = statusCapsule.getBoundingClientRect();
+    const width = 340;
+    const limit = (globalThis.innerWidth || 1496) - width - 8;
+    statusPopover.style.top = `${Math.round(rect.bottom + 8)}px`;
+    statusPopover.style.left = `${Math.max(8, Math.min(Math.round(rect.left), limit))}px`;
+  });
+  // Light dismiss closes the popover on the press, before the click lands, so remember it was open.
+  let statusWasOpen = false;
+  statusCapsule?.addEventListener?.('pointerdown', () => {
+    statusWasOpen = Boolean(statusPopover?.matches?.(':popover-open'));
+    // A press released off the capsule never clicks, so drop the memory or the next open is swallowed.
+    globalThis.addEventListener?.('pointerup', (up) => {
+      if (!statusCapsule.contains?.(up.target)) statusWasOpen = false;
+    }, { once: true });
+  });
+  statusCapsule?.addEventListener?.('click', (event) => {
+    if (event.target?.closest?.('#railStatusMore')) return;
+    if (statusWasOpen) {
+      statusWasOpen = false;
+      return;
+    }
+    const more = $('railStatusMore');
+    if (more && !more.hidden) more.click();
+  });
+  $('railStatusPopoverLink')?.addEventListener?.('click', (event) => {
+    const section = event.currentTarget?.dataset?.section;
+    statusPopover?.hidePopover?.();
+    if (!section) return;
+    runtime.setSettingsOpen?.(true);
+    setSettingsSection(ctx, section);
   });
   el.readyRun?.addEventListener('click', () => {
     runtime.refreshMicReadiness?.();
@@ -1277,6 +1447,7 @@ export function bindControllerBoard(ctx, runtime, {
     if (event.repeat) return;
     if (runtime.isTypingTarget(event.target)) return;
     if (ctx.state.settingsOpen || ctx.state.viewPanelOpen) return;
+    if (documentImpl.querySelector?.('dialog[open]')) return;
     const key = event.key.toLowerCase();
     // Any focusable target keeps Enter for itself (buttons, links, summaries, dividers); the page body has tabIndex -1.
     const onControl = ['BUTTON', 'A', 'SUMMARY'].includes(event.target?.tagName) || event.target?.tabIndex >= 0;
@@ -1327,11 +1498,13 @@ export function bindControllerBoard(ctx, runtime, {
       }
     }
     renderTvSlot();
+    // The board's composer says where the line goes; the single window's says what it does.
+    el.composer?.setAttribute?.('placeholder', next ? 'Type a line for the TV. It goes out at once.' : 'Type a line to show immediately');
     if (next) {
       renderFullscreenButton();
     } else {
       // Back to a page that fullscreens itself: its own handler owns the pressed state again.
-      if (fullscreenLabel) fullscreenLabel.textContent = 'Full';
+      if (fullscreenLabel) fullscreenLabel.textContent = 'Full screen';
       if (startLabel) startLabel.textContent = 'Start';
       el.fullscreen?.setAttribute?.('title', 'Enter fullscreen');
       el.fullscreen?.setAttribute?.('aria-label', 'Enter fullscreen');
@@ -1519,9 +1692,10 @@ export function bindControllerBoard(ctx, runtime, {
 
   ctx.onBoardChange = render;
   const ticker = setIntervalFn(() => {
+    // The rail's status capsule shows the elapsed time too, so it keeps counting with the board off.
+    renderElapsed();
     if (!active) return;
     renderNextCountdown();
-    renderElapsed();
     renderBanner();
     setText(el.nextSend, describeNextSend(ctx.state, nowFn()));
     setText(el.wordsPerSecond, describeWordsPerSecond(ctx.state));

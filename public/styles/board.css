@@ -794,6 +794,9 @@
 }
 
 #root.is-board .boardPanel button.boardChunkEdit {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   height: auto;
   min-height: 0;
   padding: 0;
@@ -894,6 +897,9 @@
   display: none;
 }
 
+/* "Information" in full only in the wide board-off rail; "Info" everywhere else. */
+.modeFull { display: none; }
+
 .boardGroup,
 .boardSlot {
   display: flex;
@@ -954,10 +960,6 @@
 }
 
 .railStatusElapsed {
-  display: none;
-}
-
-#root.is-board .railStatusElapsed {
   display: block;
   margin-left: auto;
   font-size: 13px;
@@ -1080,7 +1082,7 @@
   display: flex;
   align-items: center;
   gap: var(--chrome-space-2);
-  width: 196px;
+  width: 184px;
   height: 36px;
   min-height: 36px;
   padding: 0 14px;
@@ -1158,7 +1160,7 @@
 }
 
 #root.is-board .boardStatusBar #clear {
-  width: 116px;
+  width: 92px;
   color: #ff9f95;
 }
 
@@ -1991,26 +1993,76 @@
   border-top: 1px solid var(--chrome-separator);
 }
 
-/* At rest a line is its words and its age; the remove button takes the age's place on hover or focus. */
+/* At rest a line is its words and its age; Edit and Remove take the age's place on hover or focus, in a
+   slot 64px wide whether or not they show, so the words never rewrap. */
 #root.is-board .boardChunk {
   position: relative;
+  padding-right: 76px;
 }
 
-#root.is-board .boardChunkRemove {
+#root.is-board .boardChunkAge {
+  position: absolute;
+  top: 9px;
+  right: 12px;
+  width: 52px;
+  text-align: right;
+}
+
+#root.is-board .boardPanel button.boardChunkAction {
   position: absolute;
   top: 6px;
-  right: 8px;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
   opacity: 0;
 }
 
-#root.is-board .boardChunk:hover .boardChunkRemove,
-#root.is-board .boardChunk:focus-within .boardChunkRemove {
+#root.is-board .boardPanel button.boardChunkPencil {
+  right: 44px;
+}
+
+#root.is-board .boardPanel button.boardChunkRemove {
+  right: 12px;
+}
+
+#root.is-board .boardChunkAction .controlIcon {
+  width: 14px;
+  height: 14px;
+}
+
+#root.is-board .boardChunk:hover,
+#root.is-board .boardChunk:focus-within {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+#root.is-board .boardChunk:focus-within {
+  outline: 2px solid var(--chrome-accent);
+  outline-offset: -2px;
+  border-radius: var(--chrome-radius-md);
+}
+
+#root.is-board .boardChunk:hover .boardPanel button.boardChunkAction,
+#root.is-board .boardChunk:hover button.boardChunkAction,
+#root.is-board .boardChunk:focus-within button.boardChunkAction {
   opacity: 1;
 }
 
 #root.is-board .boardChunk:hover .boardChunkAge,
 #root.is-board .boardChunk:focus-within .boardChunkAge {
   opacity: 0;
+}
+
+/* Where nothing can hover, the actions stay up and the age steps aside. */
+@media (hover: none) {
+  #root.is-board .boardChunk button.boardChunkAction {
+    opacity: 1;
+  }
+
+  #root.is-board .boardChunk .boardChunkAge {
+    opacity: 0;
+  }
 }
 
 #root.is-board .boardChunk--interim {
@@ -2239,11 +2291,6 @@
 
 #root.is-board #boardSpeakers[data-editing="true"] .programRowMode {
   pointer-events: auto;
-}
-
-#root.is-board #boardSpeakers[data-editing="true"] .programRow button:not(.programRowUse) {
-  display: grid;
-  place-items: center;
 }
 
 /* The deck is one collapsed row that opens the sliders. */
@@ -2541,4 +2588,150 @@
 #root.is-board .boardPanel button.boardDeckToggle .controlIcon {
   width: 16px;
   height: 16px;
+}
+
+/* ---- Speakers Edit: red minus, drag handle, an inline question, a lifted row and a drop line ---- */
+.programRowMinus,
+.programRowGrip,
+.programRowConfirm {
+  display: none;
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] #boardSpeakerAddToggle,
+#root.is-board #boardSpeakers[data-editing="true"] .boardSpeakersHint {
+  display: none;
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] .programRow {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto 16px;
+  align-items: center;
+  column-gap: 10px;
+  padding-left: 12px;
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] .programRow button.programRowMinus { grid-column: 1; grid-row: 1; }
+#root.is-board #boardSpeakers[data-editing="true"] .programRowName { grid-column: 2; grid-row: 1; }
+#root.is-board #boardSpeakers[data-editing="true"] .programRowMode { grid-column: 3; grid-row: 1; }
+#root.is-board #boardSpeakers[data-editing="true"] .programRowGrip { grid-column: 4; grid-row: 1; }
+
+#root.is-board #boardSpeakers[data-editing="true"] .programRow[data-active="true"]::before {
+  display: none;
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] .programRow[data-active="true"] {
+  box-shadow: none;
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] .programRowName {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] .programRow button.programRowMinus {
+  display: grid;
+  order: -1;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  /* 24px is the smallest hit area; the transparent ring keeps the red disc at 20px. */
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: #ff453a;
+  background-clip: padding-box;
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] .programRowMinus::before {
+  content: "";
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: #ffffff;
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] .programRowGrip {
+  display: block;
+  width: 16px;
+  height: 16px;
+  cursor: grab;
+  touch-action: none;
+  background: var(--board-text-secondary);
+  opacity: 0.6;
+  /* Two columns of three dots, the sprite's own grip. */
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg%3E%3Ccircle cx='9' cy='6' r='1.5'/%3E%3Ccircle cx='15' cy='6' r='1.5'/%3E%3Ccircle cx='9' cy='12' r='1.5'/%3E%3Ccircle cx='15' cy='12' r='1.5'/%3E%3Ccircle cx='9' cy='18' r='1.5'/%3E%3Ccircle cx='15' cy='18' r='1.5'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg%3E%3Ccircle cx='9' cy='6' r='1.5'/%3E%3Ccircle cx='15' cy='6' r='1.5'/%3E%3Ccircle cx='9' cy='12' r='1.5'/%3E%3Ccircle cx='15' cy='12' r='1.5'/%3E%3Ccircle cx='9' cy='18' r='1.5'/%3E%3Ccircle cx='15' cy='18' r='1.5'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+#root.is-board #boardSpeakers .programRow[data-confirm="true"] {
+  background: rgba(255, 69, 58, 0.14);
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] .programRow[data-confirm="true"] button.programRowMinus::before {
+  content: "!";
+  width: auto;
+  height: auto;
+  background: none;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] .programRow[data-confirm="true"] .programRowConfirm {
+  display: flex;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 8px 30px;
+}
+
+#root.is-board #boardSpeakers .programRowQuestion {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 12px;
+  color: #ff9f95;
+}
+
+#root.is-board #boardSpeakers .programRow .programRowConfirm button {
+  display: inline-flex;
+  flex: none;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+#root.is-board #boardSpeakers .programRow .programRowConfirm button.programRowConfirmRemove {
+  background: #d70015;
+  border-color: #d70015;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+#root.is-board #boardSpeakers .programRow[data-dragging="true"] {
+  background: var(--chrome-bg-elevated);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  opacity: 0.95;
+}
+
+#root.is-board #boardSpeakers .programRow[data-drop="before"] {
+  box-shadow: inset 0 2px 0 var(--chrome-accent);
+}
+
+#root.is-board #boardSpeakers .programRow[data-drop="after"] {
+  box-shadow: inset 0 -2px 0 var(--chrome-accent);
+}
+
+#root.is-board #boardSpeakers .boardSpeakersEditHint {
+  display: none;
+  order: 1;
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] .boardSpeakersEditHint {
+  display: block;
 }

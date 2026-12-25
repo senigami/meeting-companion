@@ -795,3 +795,702 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
   background: var(--chrome-bg-control);
   border: 1px solid var(--chrome-separator);
 }
+
+/* ---- Status popover: what the level means, and the one fix ---- */
+.railStatusMore {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.railStatusMore[hidden] {
+  display: none;
+}
+
+.railStatusMore .controlIcon {
+  width: 14px;
+  height: 14px;
+}
+
+.railStatus:has(.railStatusMore:not([hidden])) {
+  cursor: pointer;
+}
+
+.statusPopover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 340px;
+  padding: 14px;
+  border-radius: var(--chrome-radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--chrome-bg-elevated);
+  color: var(--chrome-text);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+.statusPopover:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.statusPopoverHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.statusPopoverIcon {
+  width: 16px;
+  height: 16px;
+  color: var(--status-popover-tint, #ffd27a);
+}
+
+.statusPopoverTitle {
+  margin: 0;
+  flex: 1 1 auto;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.statusPopoverSince {
+  font-size: 12px;
+  color: var(--chrome-text-secondary);
+}
+
+.statusPopoverCause,
+.statusPopoverFix {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.statusPopoverFix {
+  font-weight: 600;
+}
+
+.statusPopoverClears,
+.statusPopoverLink {
+  white-space: nowrap;
+}
+
+.statusPopoverFoot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--chrome-text-secondary);
+}
+
+.statusPopoverLink {
+  flex: none;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--chrome-accent);
+}
+
+.statusPopoverLink[hidden] {
+  display: none;
+}
+
+.statusPopover[data-level="problem"] { --status-popover-tint: #ff6b60; }
+.statusPopover[data-level="dropped"] { --status-popover-tint: #ff9f0a; }
+.statusPopover[data-level="behind"] { --status-popover-tint: #64d2ff; }
+.statusPopover[data-level="clipping"],
+.statusPopover[data-level="quiet"] { --status-popover-tint: #bf5af2; }
+.statusPopover[data-level="silence"] { --status-popover-tint: #ffd60a; }
+
+/* ---- Keyboard shortcuts sheet ---- */
+.shortcutsDialog {
+  /* Sits near the top like the Settings dialog, not centred. */
+  margin-block: 81px auto;
+  width: min(844px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid var(--chrome-separator);
+  border-radius: var(--chrome-radius-lg);
+  background: var(--chrome-bg-elevated);
+  color: var(--chrome-text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  overflow: auto;
+}
+
+.shortcutsDialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.shortcutsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--chrome-separator);
+}
+
+.shortcutsHeader h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.shortcutsHeader button.shortcutsDone {
+  height: 32px;
+  min-height: 0;
+  min-width: 0;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.shortcutsBody {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 26px;
+  padding: 16px 26px 8px;
+  align-items: start;
+}
+
+.shortcutsColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shortcutsGroupTitle {
+  margin: 14px 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--chrome-text-secondary);
+}
+
+.shortcutsList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--chrome-radius-md);
+  background: var(--chrome-bg-control);
+  border: 1px solid var(--chrome-separator);
+  overflow: hidden;
+}
+
+.shortcutsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.shortcutsRow + .shortcutsRow {
+  border-top: 1px solid var(--chrome-separator);
+}
+
+.shortcutsLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.shortcutsNote {
+  font-size: 12px;
+  color: var(--chrome-text-secondary);
+}
+
+.shortcutsKey {
+  flex: none;
+  min-width: 26px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--chrome-separator);
+  font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: center;
+}
+
+.shortcutsFoot {
+  margin: 0;
+  padding: 8px 26px 16px;
+  font-size: 12px;
+  color: var(--chrome-text-secondary);
+}
+
+#sendNow .sendNowLabel {
+  display: none;
+}
+
+/* ---- Board-off rail at a laptop height: Mode first, nothing to scroll, Clear last after a gap ---- */
+@media (min-width: 901px) {
+  #root:not(.is-board) .operatorRail .railBody {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto auto auto auto;
+    align-content: start;
+    gap: 6px;
+    /* Fits at laptop heights; below that every control stays reachable by scrolling instead of being clipped. */
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 0.25rem 0 0;
+  }
+
+  #root:not(.is-board) .operatorRail .railStatus {
+    width: 100%;
+  }
+
+  #root:not(.is-board) .operatorRail .quickControlsSection,
+  #root:not(.is-board) .operatorRail .quickControlsGrid {
+    display: contents;
+  }
+
+  #root:not(.is-board) .operatorRail .quickControlsSection > .section-label {
+    display: none;
+  }
+
+  #root:not(.is-board) .operatorRail .modeBar {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    margin-bottom: 4px;
+  }
+
+  #root:not(.is-board) .operatorRail .section-label {
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: none;
+    color: var(--chrome-text-secondary);
+    margin-bottom: 6px;
+  }
+
+  #root:not(.is-board) .operatorRail .modeGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  #root:not(.is-board) .operatorRail .modeGrid .mode {
+    grid-template-rows: 20px auto;
+    height: 52px;
+    min-height: 0;
+    padding: 6px 4px 4px;
+    gap: 2px;
+  }
+
+  #root:not(.is-board) .operatorRail .modeGrid .mode-label,
+  #root:not(.is-board) .operatorRail .buttonLabel {
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  #root:not(.is-board) .operatorRail .speakerNameRow {
+    margin-top: 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  #root:not(.is-board) .operatorRail .speakerNameLabel {
+    display: none;
+  }
+
+  #root:not(.is-board) .operatorRail .speakerNameRow .iconButton {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+  }
+
+  /* Start and Stop share the first slot, whichever is enabled, with Pause beside it. */
+  #root:not(.is-board) .operatorRail #startListening { grid-row: 2; grid-column: 1; }
+  #root:not(.is-board) .operatorRail #stopListening { grid-row: 2; grid-column: 1; }
+  #root:not(.is-board) .operatorRail #pauseAi { grid-row: 2; grid-column: 2; }
+  #root:not(.is-board) .operatorRail #startListening:disabled,
+  #root:not(.is-board) .operatorRail #stopListening:disabled { display: none; }
+
+  #root:not(.is-board) .operatorRail #startListening,
+  #root:not(.is-board) .operatorRail #stopListening,
+  #root:not(.is-board) .operatorRail #pauseAi {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    height: 36px;
+    min-height: 0;
+    padding: 0 10px;
+    background: var(--chrome-bg-control);
+    border: 1px solid var(--chrome-separator);
+  }
+
+  #root:not(.is-board) .operatorRail .modeShort { display: none; }
+  #root:not(.is-board) .operatorRail .modeFull { display: inline; }
+
+  #root:not(.is-board) .operatorRail .railTranscriptSection {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    margin-top: 6px;
+  }
+
+  #root:not(.is-board) .operatorRail .railTranscriptFrame {
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+
+  #root:not(.is-board) .operatorRail .railSectionHeader #sendNow {
+    display: flex;
+    align-items: center;
+    width: auto;
+    min-width: 0;
+    height: 28px;
+    min-height: 0;
+    padding: 0 10px;
+    border-radius: var(--chrome-radius-sm);
+    background: var(--chrome-accent-fill);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  #root:not(.is-board) .operatorRail #sendNow:disabled {
+    opacity: 0.5;
+  }
+
+  #root:not(.is-board) .operatorRail #sendNow .controlIcon {
+    display: none;
+  }
+
+  #root:not(.is-board) .operatorRail #sendNow .sendNowLabel {
+    display: inline;
+  }
+
+  /* The inset list: Undo, Full screen, TV window, and the board switch. */
+  #root:not(.is-board) .operatorRail #undo,
+  #root:not(.is-board) .operatorRail #fullscreen,
+  #root:not(.is-board) .operatorRail #openOutput,
+  #root:not(.is-board) .operatorRail #boardToggle {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 38px;
+    padding: 0 12px;
+    border-radius: 0;
+    background: var(--chrome-bg-control);
+    border: 0;
+    border-top: 1px solid var(--chrome-separator);
+  }
+
+  #root:not(.is-board) .operatorRail #undo { grid-row: 4; border-top: 0; border-radius: var(--chrome-radius-md) var(--chrome-radius-md) 0 0; margin-top: 6px; }
+  /* One inset group: no gap between its rows. */
+  #root:not(.is-board) .operatorRail #fullscreen { grid-row: 5; margin-top: -6px; }
+  #root:not(.is-board) .operatorRail #openOutput { grid-row: 6; margin-top: -6px; }
+  #root:not(.is-board) .operatorRail #openOutput { border-radius: 0 0 var(--chrome-radius-md) var(--chrome-radius-md); }
+
+  /* The board switch is a symbol in the tool group, after Display, quick controls and collapse. */
+  #root:not(.is-board) .operatorRail #boardToggle {
+    position: absolute;
+    --tool-w: calc((100% - 1.4rem - 20px) / 4);
+    top: 48px;
+    left: calc(0.7rem + 3 * (var(--tool-w) + 6px));
+    width: var(--tool-w);
+    height: 32px;
+    min-height: 0;
+    padding: 0;
+    justify-content: center;
+    background: var(--chrome-bg-control);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--chrome-radius-md);
+  }
+
+  #root:not(.is-board) .operatorRail #boardToggle .buttonLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  #root:not(.is-board) .operatorRail #undo .keyCap {
+    display: inline-block;
+    margin-left: auto;
+  }
+
+  #root:not(.is-board) .operatorRail #openOutput::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin-left: auto;
+    border-radius: 50%;
+    background: var(--chrome-text-secondary);
+  }
+
+  #root:not(.is-board) .operatorRail .quickControlsSection:has(#outputStatus[data-connected="true"]) #openOutput::after {
+    background: #34c759;
+  }
+
+  /* The TV row's dot says it; the words stay for screen readers. */
+  #root:not(.is-board) .operatorRail .outputStatus {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #root:not(.is-board) .operatorRail #outputStatus { grid-row: 8; }
+  #root:not(.is-board) .operatorRail #otherControllerNotice { grid-row: 9; }
+
+  #root:not(.is-board) .operatorRail #clear {
+    grid-row: 10;
+    grid-column: 1 / -1;
+    margin: 10px 0 0;
+    height: 40px;
+    min-height: 0;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    border: 0;
+    background: transparent;
+    color: #ff9f95;
+  }
+
+  #root:not(.is-board) .operatorRail .railTop {
+    min-height: 0;
+    padding-bottom: 0.4rem;
+    gap: 0.5rem;
+  }
+
+  #root:not(.is-board) .operatorRail .railActions {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    gap: 6px;
+  }
+
+  #root:not(.is-board) .operatorRail .railActions .iconButton {
+    width: auto;
+    min-width: 0;
+    height: 32px;
+    min-height: 0;
+    padding: 0;
+    background: var(--chrome-bg-control);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  #root:not(.is-board) .operatorRail #viewButton { order: 1; }
+  #root:not(.is-board) .operatorRail #settingsButton { order: 2; }
+  #root:not(.is-board) .operatorRail #railCollapseToggle { order: 3; }
+
+  #root:not(.is-board) .operatorRail #stopListening .controlIcon {
+    width: 18px;
+    height: 18px;
+  }
+
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #railCollapseToggle .controlIcon {
+    transform: scaleX(-1);
+  }
+
+  /* The 64px strip: status dot, one transport button, the current mode, the TV with its dot. Nothing that needs words. */
+  /* The strip is one column: status, transport, mode, TV, then Display and Settings, with the expand
+     chevron and Clear at the bottom. The wrappers drop out of the layout so each can take its own place. */
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail :is(.railTopBar, .railTop, .railActions, .railBody, .quickControlsSection, .quickControlsGrid, .drawerContent, .quickPanelScroll) {
+    display: contents;
+  }
+
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail { align-items: stretch; }
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail .railStatus { order: 1; }
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail :is(#startListening, #stopListening) { order: 2; }
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #viewButton { order: 5; align-self: center; }
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #settingsButton { order: 6; align-self: center; }
+
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail .railBody {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    align-content: start;
+  }
+
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail .railBody > *,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #startListening,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #stopListening,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #pauseAi,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #undo,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #fullscreen,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #openOutput,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #clear {
+    grid-row: auto;
+    grid-column: 1;
+  }
+
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail .railTranscriptSection,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail .speakerNameRow,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail .modeGrid .mode[aria-pressed="false"],
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #startListening:disabled,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #stopListening:disabled,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #pauseAi,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #undo,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #fullscreen,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #boardToggle,
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #quickPanelToggle {
+    display: none;
+  }
+
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail .modeGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #openOutput {
+    position: relative;
+    justify-content: center;
+    border-radius: var(--chrome-radius-md);
+    padding: 0;
+  }
+
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #openOutput::after {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    margin: 0;
+  }
+
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail .modeBar { order: 3; }
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #openOutput { order: 4; }
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #clear {
+    position: absolute;
+    left: 0.35rem;
+    right: 0.35rem;
+    bottom: 0.5rem;
+    width: auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail .railTop {
+    position: static;
+  }
+
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail #railCollapseToggle {
+    position: absolute;
+    left: 50%;
+    bottom: 3.4rem;
+    translate: -50% 0;
+  }
+
+  html.is-rail-collapsed .railStatusElapsed { display: none; }
+
+  html.is-rail-collapsed #root:not(.is-board) .operatorRail .railActions .iconButton {
+    width: 44px;
+  }
+
+  /* Display docks inside the rail: the same footprint, back chevron, title, Done. */
+  #root:not(.is-board) .viewDrawer {
+    top: 17px;
+    right: 16px;
+    bottom: 113px;
+    width: var(--operator-rail-width, 220px);
+    max-width: none;
+  }
+
+  #root:not(.is-board) .viewDrawerBody {
+    padding: 10px;
+    gap: 10px;
+    min-width: 0;
+    overflow-y: auto;
+  }
+
+  /* As drawn: no "View options" label and no box around each slider. */
+  #root:not(.is-board) .viewDrawerBody > .section-label {
+    display: none;
+  }
+
+  #root:not(.is-board) .viewDrawerBody .range-field,
+  #root:not(.is-board) .viewDrawer .settingsViewCard {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    padding: 0;
+  }
+
+  #root:not(.is-board) .viewDrawerBody > *,
+  #root:not(.is-board) .viewDrawerBody .settingsStack,
+  #root:not(.is-board) .viewDrawerBody .range-field {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #root:not(.is-board) .viewDrawerShell {
+    height: 100%;
+    max-height: none;
+    transform: none;
+    overflow-y: auto;
+  }
+
+  #root:not(.is-board) .viewDrawerHeader {
+    padding: 8px;
+    gap: 4px;
+  }
+
+  #root:not(.is-board) .viewDrawerHeader h2 {
+    flex: 1 1 auto;
+    text-align: center;
+    font-size: 15px;
+  }
+
+  #root:not(.is-board) .viewDrawerBody select,
+  #root:not(.is-board) .viewDrawerBody .field-note {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  #root:not(.is-board) .viewDrawer #closeViewPanel.viewDrawerDone {
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    padding: 4px 6px;
+    border: 0;
+    background: transparent;
+    color: var(--chrome-accent);
+    font-weight: 600;
+  }
+}
+
+.viewDrawerBack {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+}
+
+.viewDrawerBack .controlIcon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (min-width: 901px) {
+  .viewDrawerBack { display: grid; }
+}

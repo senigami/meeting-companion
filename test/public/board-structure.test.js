@@ -131,13 +131,91 @@ test('Settings rows keep their natural height in the fixed dialog, and the Timin
 
 test('the composer and speaker field placeholders say what the line does', async () => {
   const html = await read('../../public/index.html');
-  assert.match(html, /id="manualInput" type="text" placeholder="Type a line for the TV\. It goes out at once\."/);
-  assert.match(html, /id="speakerNameInput"[^>]*placeholder="Type a name for a header card"/);
+  assert.match(html, /id="manualInput" type="text" placeholder="Type a line to show immediately"/);
+  const board = await read('../../public/controller/controller-board.js');
+  assert.match(board, /next \? 'Type a line for the TV\. It goes out at once\.' : 'Type a line to show immediately'/);
+  assert.match(html, /id="speakerNameInput"[^>]*placeholder="Who is speaking"/);
 });
 
-test('a waiting line shows its words and age at rest, with remove and the website pencil only on hover or focus', async () => {
+test('a waiting line shows its words and age at rest; Edit and Remove take a 64px slot on hover or focus, and stay up where nothing can hover', async () => {
   const css = await read('../../public/styles/board.css');
-  assert.match(css, /#root\.is-board \.boardChunkRemove \{[^}]*opacity:\s*0;/s);
-  assert.match(css, /#root\.is-board \.boardChunk:hover \.boardChunkRemove,\s*#root\.is-board \.boardChunk:focus-within \.boardChunkRemove \{\s*opacity:\s*1;/);
+  assert.match(css, /#root\.is-board \.boardPanel button\.boardChunkAction \{[^}]*opacity:\s*0;/s);
+  assert.match(css, /#root\.is-board \.boardChunk:focus-within button\.boardChunkAction \{\s*opacity:\s*1;/);
+  assert.match(css, /@media \(hover: none\) \{\s*#root\.is-board \.boardChunk button\.boardChunkAction \{\s*opacity:\s*1;/);
+  assert.match(css, /#root\.is-board \.boardChunk \{\s*position: relative;\s*padding-right: 76px;/, 'the words keep the same width in every state');
   assert.match(css, /#root\.is-board \.boardSiteEdit \{\s*opacity:\s*0;/);
+});
+
+test('the shortcuts sheet lists the keys the code actually handles, and a button opens it from the tool group', async () => {
+  const html = await read('../../public/index.html');
+  const sheet = html.slice(html.indexOf('id="shortcutsDialog"'), html.indexOf('</dialog>', html.indexOf('id="shortcutsDialog"')));
+  for (const key of ['Return', 'E', 'X', 'N', 'S', 'Delete', 'Alt + Up/Down', 'Ctrl/Cmd + Enter', 'Enter', 'Esc', 'P', 'U', '1', '2', '4', 'O', '/', '?']) {
+    assert.match(sheet, new RegExp(`<kbd class="shortcutsKey">${key.replace('?', '\\?').replace('+', '\\+')}</kbd>`), key);
+  }
+  assert.doesNotMatch(sheet, /<kbd class="shortcutsKey">3<\/kbd>/, 'Song is off the board');
+  const tools = html.slice(html.indexOf('id="boardToolSlot"'), html.indexOf('</div>', html.indexOf('id="boardToolSlot"')));
+  assert.match(tools, /id="boardShortcutsButton"/);
+  const source = await read('../../public/controller/start-app.js');
+  assert.match(source, /e\.key === '\?'/);
+  assert.match(source, /isTypingTarget/, 'a field swallows the key before the sheet sees it');
+  const controller = await read('../../public/controller/controller-board.js');
+  assert.match(controller, /planMove\(\$\(id\), \$\('boardToolSlot'\), \$\('boardShortcutsButton'\)\)/, 'the ? button stays last, before the divider and Clear');
+});
+
+test('the status capsule has a popover and Settings opens on Reading pace with Display left in Timing', async () => {
+  const html = await read('../../public/index.html');
+  assert.match(html, /id="railStatusPopover"[^>]*\spopover/);
+  assert.match(html, /Clears by itself once it is fixed\./);
+  const pace = html.slice(html.indexOf('data-settings-section="pace"'), html.indexOf('data-settings-section="timing"'));
+  for (const id of ['pacePreviewText', 'summaryMaxWords', 'summaryInterval', 'prayerInterval', 'readingPaceProfileSelect']) assert.match(pace, new RegExp(`id="${id}"`), id);
+  assert.doesNotMatch(pace, /showDisplayCountdown/);
+  const navs = [...html.matchAll(/data-settings-nav="([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(navs.slice(0, 3), ['alerts', 'pace', 'timing']);
+});
+
+test('increased contrast is controller only: one block in contrast.css, imported last, and the TV stylesheet never loads it', async () => {
+  const css = await read('../../public/styles/contrast.css');
+  assert.match(css, /@media \(prefers-contrast: more\)/);
+  assert.match(css, /background-image: none !important/, 'the card gradient goes');
+  // The computed-style sweep (every visible element on the board, the board-off rail and each Settings pane, under
+  // prefers-contrast: more) finds no alpha below 1 in a background or border colour. These are the only things that
+  // stay translucent or shaded on purpose, and each has a rule here or a reason:
+  assert.match(css, /body \.mode-icon \{\s*background-color: #f2f2f7 !important/, 'glyph masks are solid');
+  assert.match(css, /box-shadow: inset 0 0 0 2px #ffffff !important/, 'the white ring on the selected mode, Send now and the primary buttons is the one intended shadow');
+  assert.match(css, /body :is\(button, input, select, textarea\):not\(/, 'every other control gets a solid fill');
+  assert.match(css, /body input\[type="checkbox"\]:checked \{\s*background-color: var\(--chrome-accent-fill\) !important/, 'a switch still says on by colour');
+  assert.match(css, /body \.programRowMinus \{\s*background-color: #d70015 !important/, 'the remove minus stays red');
+  // The TV canvas preview (.display-panel) is the TV's own surface and is left as it is.
+  assert.doesNotMatch(css, /\.display-panel/);
+  const entry = await read('../../public/style.css');
+  assert.ok(entry.trimEnd().endsWith('@import url("./styles/contrast.css");'), 'last, so it follows board.css');
+  const output = await read('../../public/styles/output.css');
+  assert.doesNotMatch(output, /prefers-contrast|contrast\.css/);
+  const html = await read('../../public/output.html');
+  assert.doesNotMatch(html, /contrast/);
+  const others = (await Promise.all(['base', 'board', 'controls', 'layout', 'settings'].map((name) => read(`../../public/styles/${name}.css`)))).join('\n');
+  assert.doesNotMatch(others, /prefers-contrast/, 'one block, in contrast.css');
+});
+
+test('a speaker row in Edit has a red minus, a grip and an inline question, and nothing is removed until Remove', async () => {
+  const view = await read('../../public/controller/view.js');
+  for (const name of ['programRowMinus', 'programRowGrip', 'programRowConfirm', 'programRowQuestion', 'programRowCancel', 'programRowConfirmRemove']) assert.match(view, new RegExp(name), name);
+  const board = await read('../../public/controller/controller-board.js');
+  assert.match(board, /programRowConfirmRemove[\s\S]{0,200}runtime\.removeProgramEntry/);
+  assert.match(board, /event\.altKey/);
+  const css = await read('../../public/styles/board.css');
+  assert.match(css, /\.programRow\[data-drop="before"\]/);
+  assert.match(css, /\.programRow\[data-confirm="true"\]/);
+});
+
+test('the board-off rail leads with Mode, drops the product name, and docks Display inside it', async () => {
+  const html = await read('../../public/index.html');
+  assert.doesNotMatch(html, /class="railBrand"/);
+  assert.match(html, /<use href="#icon-chevrons-right">/);
+  assert.match(html, /<use href="#icon-panel-bottom">/);
+  assert.match(html, /id="viewPanelBack"/);
+  const css = await read('../../public/styles/controls.css');
+  assert.match(css, /#root:not\(\.is-board\) \.operatorRail \.modeBar \{\s*grid-row: 1;/);
+  assert.match(css, /#root:not\(\.is-board\) \.operatorRail #clear \{\s*grid-row: 10;/);
+  assert.match(css, /#root:not\(\.is-board\) \.viewDrawer \{[^}]*width: var\(--operator-rail-width/s);
 });
