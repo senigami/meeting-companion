@@ -1996,7 +1996,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -2442,6 +2442,11 @@
 }
 
 #root.is-board .boardPanel button.boardDeckToggle {
-  min-height: 56px;
+  min-height: 46px;
   padding: 6px 12px;
+}
+
+#root.is-board .boardPanel button.boardDeckToggle .controlIcon {
+  width: 16px;
+  height: 16px;
 }
