@@ -177,6 +177,9 @@ const STORAGE = {
   programList: 'programList'
 };
 
+// Audio levels an incidental status writer (a summarize reply landing) must not displace while
+// they are active; their own owner clears them. Problem is deliberately absent (#212).
+const PROTECTED_AUDIO_LEVELS = new Set(['clipping', 'quiet', 'silence']);
 const CLEAR_ARM_TIMEOUT_MS = 3000;
 
 // How long one card holds the wall before the next one from the same summarize result goes up.
@@ -1655,6 +1658,15 @@ export function createRuntime(ctx, deps = {}) {
     return transcriptionDriver.isLive ? 'listening' : 'manual';
   }
 
+  // A summarize reply landing says nothing about the microphone, so its status write must never
+  // displace a protected audio level (clipping, quiet, silence) that is still active -- those
+  // clear on their own owner's edge (INV-10). Returns the options for an incidental writer:
+  // undefined (status text only, rail untouched) while one is showing, else the given level.
+  // 'problem' is deliberately not protected (#212).
+  function incidentalStatusOptions(level) {
+    return PROTECTED_AUDIO_LEVELS.has(ctx.state.railStatusLevel) ? undefined : { level };
+  }
+
   async function ensureSummarizationDriver() {
     if (!summarizationDriver || summarizationDriver.id !== ctx.state.summarizationSource) {
       summarizationDriver = buildSummarizationDriver();
@@ -2162,6 +2174,12 @@ export function createRuntime(ctx, deps = {}) {
       // surfacing at all, and only without that promise.
       if (maxRuns > MAX_DRAIN_RUNS_PER_TICK) {
         updateStatus(ctx, 'A large backlog remained after the flush; some speech may not have been summarized.');
+        const waiting = ctx.state.transcriptChunks.length;
+        flashRailNote(
+          ctx,
+          `${waiting} ${waiting === 1 ? 'piece' : 'pieces'} of speech ${waiting === 1 ? 'is' : 'are'} still waiting to be summarized.`,
+          { setTimeoutFn, clearTimeoutFn }
+        );
       }
     }
   }
@@ -2466,7 +2484,7 @@ export function createRuntime(ctx, deps = {}) {
         updateStatus(
           ctx,
           'Reply did not summarize the transcript; retrying.',
-          ctx.state.summarizeFailureAlertActive ? { level: 'problem' } : { level: recoveredLevel }
+          ctx.state.summarizeFailureAlertActive ? { level: 'problem' } : incidentalStatusOptions(recoveredLevel)
         );
         return false;
       }
@@ -2485,7 +2503,7 @@ export function createRuntime(ctx, deps = {}) {
         // against exactly the entry it produced.
         const historyTurn = { spoken: recent, shown: result.line };
         addLine(result.line, { source: 'ai', mode: sendMode, speaker: sendSpeaker, paced: true, historyTurn, sourceText: recent });
-        updateStatus(ctx, `Added: ${result.line}`, { level: recoveredLevel });
+        updateStatus(ctx, `Added: ${result.line}`, incidentalStatusOptions(recoveredLevel));
         // Same `recent`/result.line the recording above logs, so history and the recording can
         // never disagree. Capped at the most recent 6 turns; the server independently caps at 8.
         // Capped generously by count here (well past SUMMARY_HISTORY_WINDOW_MS at any real interval)
@@ -2495,7 +2513,7 @@ export function createRuntime(ctx, deps = {}) {
         ctx.state.summaryHistory = [...ctx.state.summaryHistory, historyTurn].slice(-30);
         return true;
       } else {
-        updateStatus(ctx, result.reason || 'No new useful line.', { level: recoveredLevel });
+        updateStatus(ctx, result.reason || 'No new useful line.', incidentalStatusOptions(recoveredLevel));
         return true;
       }
     } catch (error) {
@@ -2603,7 +2621,8 @@ export function createRuntime(ctx, deps = {}) {
     renderDisplay(ctx);
 
     let message = changed ? `Mode changed to ${mode}. Starting fresh.` : `Starting fresh in ${mode} mode.`;
-    if (enteringSong && ctx.state.listening && !ctx.state.paused) {
+    const autoPausing = enteringSong && ctx.state.listening && !ctx.state.paused;
+    if (autoPausing) {
       ctx.state.songAutoPaused = true;
       void pauseAi();
       message = 'Song mode. Microphone paused -- type the hymn.';
@@ -2617,7 +2636,9 @@ export function createRuntime(ctx, deps = {}) {
       ctx.state.songAutoPaused = false;
       void resumeAi();
     }
-    updateStatus(ctx, message);
+    // Auto-pause stops the microphone, so the rail says Paused (clearing any audio-quality note)
+    // rather than leaving "Listening" up through the whole hymn; resumeAi writes Listening itself.
+    updateStatus(ctx, message, autoPausing ? { level: 'paused' } : undefined);
     // updateStatus with no level writes only to #status, which lives inside the settings dialog --
     // unreadable during a meeting, when the panel is closed and this button is the one the operator
     // presses most. Pressing the mode you are already on changes nothing else on screen either (the
