@@ -961,26 +961,24 @@ button.providerOption.active .providerStatus {
   color: var(--chrome-text);
 }
 
-/* Each reading-load slider is a row: the name at the left, the slider in the middle, the value at the right. */
-[data-settings-section="pace"] .range-field {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px 120px;
-  align-items: center;
-  column-gap: 12px;
+/* Each reading-load slider is a row: the name at the left, the slider in a shared column, the value at the right. */
+.settingsDetail [data-settings-section="pace"] .range-field {
+  grid-template-columns: minmax(0, 1fr) 200px 140px;
+  grid-template-areas: "head control value" "note note note";
 }
 
-[data-settings-section="pace"] .range-head {
+.settingsDetail [data-settings-section="pace"] .range-field .range-head {
   display: contents;
 }
 
-[data-settings-section="pace"] .range-head label { grid-column: 1; grid-row: 1; }
-[data-settings-section="pace"] .range-field > input[type="range"] { grid-column: 2; grid-row: 1; }
-[data-settings-section="pace"] .range-head output {
-  grid-column: 3;
-  grid-row: 1;
-  text-align: right;
+.settingsDetail [data-settings-section="pace"] .range-head label {
+  grid-area: head;
+}
+
+.settingsDetail [data-settings-section="pace"] .range-head output {
+  grid-area: value;
+  justify-self: end;
+  white-space: nowrap;
   color: var(--chrome-text);
   font-weight: 400;
 }
-
-[data-settings-section="pace"] .range-field > :not(.range-head):not(input[type="range"]) { grid-column: 1 / -1; }

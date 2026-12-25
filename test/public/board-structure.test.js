@@ -177,6 +177,14 @@ test('increased contrast is controller only: one block in contrast.css, imported
   const css = await read('../../public/styles/contrast.css');
   assert.match(css, /@media \(prefers-contrast: more\)/);
   assert.match(css, /background-image: none !important/, 'the card gradient goes');
+  // The computed-style sweep (every visible element on the board, the board-off rail and each Settings pane, under
+  // prefers-contrast: more) finds no alpha below 1 in a background or border colour. These are the only things that
+  // stay translucent or shaded on purpose, and each has a rule here or a reason:
+  assert.match(css, /body \.mode-icon \{\s*background-color: #f2f2f7 !important/, 'glyph masks are solid');
+  assert.match(css, /box-shadow: inset 0 0 0 2px #ffffff !important/, 'the white ring on the selected mode, Send now and the primary buttons is the one intended shadow');
+  assert.match(css, /body :is\(button, input, select, textarea\):not\(/, 'every other control gets a solid fill');
+  // The TV canvas preview (.display-panel) is the TV's own surface and is left as it is.
+  assert.doesNotMatch(css, /\.display-panel/);
   const entry = await read('../../public/style.css');
   assert.ok(entry.trimEnd().endsWith('@import url("./styles/contrast.css");'), 'last, so it follows board.css');
   const output = await read('../../public/styles/output.css');

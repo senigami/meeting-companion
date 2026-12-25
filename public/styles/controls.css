@@ -1257,7 +1257,8 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
     grid-row: 10;
     grid-column: 1 / -1;
     margin: 10px 0 0;
-    min-height: 40px;
+    height: 40px;
+    min-height: 0;
     display: flex;
     justify-content: center;
     gap: 8px;

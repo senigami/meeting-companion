@@ -21,8 +21,26 @@
     border-color: #8e8e93 !important;
   }
 
-  body :is(.mode-icon) {
-    opacity: 1;
+  body .mode-icon {
+    background-color: #f2f2f7 !important;
+  }
+
+  /* Any control that is not already a solid accent or selected state gets a solid fill. */
+  body :is(button, input, select, textarea):not(.primary, .active, [aria-pressed="true"], .mode, .boardSendNow, .boardBigSend, #sendNow, #clear, .iconButton) {
+    background-color: #3a3a3c !important;
+  }
+
+  body :is(.iconButton, .boardIconButton, .boardChunkAction) {
+    border-color: #8e8e93 !important;
+  }
+
+  body :is(#clear, #clear.is-armed) {
+    background-color: #4a1f1c !important;
+    border-color: #ff9f95 !important;
+  }
+
+  body :is(.settingsAlertBadge, #serviceRegistrationState) {
+    background-color: #5a4a1c !important;
   }
 
   /* Every translucent fill becomes its solid equivalent. */
