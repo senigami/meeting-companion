@@ -140,3 +140,12 @@ test('with nothing held the last card sent stays on screen and Send, Edit and Re
   assert.equal(elements.boardNextRejectButton.disabled, true);
   assert.equal(elements.boardNextHeardText.textContent, 'Said earlier');
 });
+
+test('the held card edge takes that card\'s own mode, not the mode selected now', () => {
+  const { board, elements } = bannerPage({ cards: ['A prayer.'], heard: ['x'], modes: ['prayer'], remainingMs: 2000 }, { mode: 'speaker' });
+  board.setTvConnected(true);
+  assert.equal(elements.boardNextCard.dataset.cardMode, 'prayer');
+  const idle = bannerPage({}, { mode: 'song' });
+  idle.board.setTvConnected(true);
+  assert.equal(idle.elements.boardNextCard.dataset.cardMode, 'song', 'nothing held falls back to the selected mode');
+});

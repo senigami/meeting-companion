@@ -3730,6 +3730,8 @@ export function createRuntime(ctx, deps = {}) {
       cards: cardHold.entries().map(heldText),
       // What was said, for the card's "Heard" line on the board.
       heard: cardHold.entries().map((entry) => entry.items[0]?.sourceText || ''),
+      // The mode each card will go out in, which can differ from the mode selected now.
+      modes: cardHold.entries().map((entry) => entry.mode),
       remainingMs: cardHold.headRemainingMs(),
       editing: cardHold.isEditing(),
       held: cardHold.isHeld(),

@@ -488,8 +488,8 @@ export function bindControllerBoard(ctx, runtime, {
       el.display.dataset.website = String(Boolean(tvConnected && videoShowing));
       el.display.dataset.websiteLabel = videoShowing?.label || '';
     }
-    // The held card's edge takes the mode it will go out in.
-    if (el.nextCard?.dataset) el.nextCard.dataset.cardMode = ctx.state.mode || 'speaker';
+    // The held card's edge takes the mode it was held in; the selected mode is only the fallback when nothing is held.
+    if (el.nextCard?.dataset) el.nextCard.dataset.cardMode = runtime.holdState().modes?.[0] || ctx.state.mode || 'speaker';
   }
 
   // One toolbar slot, two buttons with one showing: with no TV window connected the rail's own Open TV
