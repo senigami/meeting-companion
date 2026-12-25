@@ -2580,11 +2580,13 @@ export function createRuntime(ctx, deps = {}) {
     // old one's leftover content is still being sent.
     await startNewSpeaker();
 
+    // Re-read after the await: an overlapping press to the same mode has already switched it.
+    const switched = changed && ctx.state.mode !== mode;
     ctx.state.mode = mode;
     // Only a real switch is a break in the record; pressing the mode you are already on is the
     // new-speaker gesture and changes nothing the review page draws. Written before the song
-    // branch below so the Music line it adds lands after the switch in the file (#127).
-    if (changed) queueRecord(() => buildModeChangeRecord({ at: nowFn(), mode }));
+    // branch below so the Music line it adds lands after the switch in the file.
+    if (switched) queueRecord(() => buildModeChangeRecord({ at: nowFn(), mode }));
     applyPacing();
     if (transcriptionDriver && typeof transcriptionDriver.setMode === 'function') {
       transcriptionDriver.setMode(mode);

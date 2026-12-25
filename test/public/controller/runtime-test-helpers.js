@@ -335,10 +335,6 @@ export async function withRuntimeHarness(options, callback) {
     // is what makes a FAILING assertion in a mic-test still fail: without this, the throw skips the
     // test's own cleanup and the whole suite hangs instead of reporting the failure (2026-07-30).
     try { harness.runtime?.stopAudioLevelTest?.(); } catch {}
-    // startLoop() (reached from startListening and setSummaryInterval) leaves a real setInterval in
-    // ctx.state.loopHandle that no test stops. It kept `node --test` alive for ~120s after the
-    // last test finished (#210), so teardown clears it.
-    clearInterval(harness.ctx?.state?.loopHandle);
     harness.restore();
   }
 }

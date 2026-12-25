@@ -127,7 +127,8 @@ export function buildSessionReviewHtml(id, ndjsonText, { showCorrections = false
   // matched by position, since two rows can share an `at`.
   const modeChangeBreakIndexes = new Set();
   for (const record of records.filter((r) => r.t === 'mode-change')) {
-    const index = visibleSummaries.findIndex((s) => String(s.at).localeCompare(String(record.at)) >= 0);
+    // Mode must match too: the last old-mode summary can share the switch's millisecond.
+    const index = visibleSummaries.findIndex((s) => s.mode === record.mode && String(s.at).localeCompare(String(record.at)) >= 0);
     if (index !== -1) modeChangeBreakIndexes.add(index);
   }
 

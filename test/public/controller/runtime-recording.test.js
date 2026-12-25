@@ -791,3 +791,14 @@ test('modes into and out of song are each recorded, and pressing the current mod
     assert.deepEqual(modes, ['song', 'speaker']);
   });
 });
+
+test('two overlapping presses to the same new mode queue one mode-change record', async () => {
+  await withRuntimeHarness({
+    stateOverrides: baseState({ mode: 'speaker' })
+  }, async ({ ctx, runtime }) => {
+    await Promise.all([runtime.setMode('information'), runtime.setMode('information')]);
+
+    const modes = ctx.state.recordingQueue.filter((r) => r.t === 'mode-change').map((r) => r.mode);
+    assert.deepEqual(modes, ['information']);
+  });
+});

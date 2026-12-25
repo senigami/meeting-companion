@@ -411,3 +411,23 @@ test('the review page links a real stylesheet rather than an inline <style> bloc
   assert.doesNotMatch(response.body, /<style>/);
   assert.match(response.body, /<link rel="stylesheet" href="\/sessions\/style\.css">/);
 });
+
+test('an old-mode summary sharing the switch millisecond gets no mode-change border', async () => {
+  const ndjson = [
+    JSON.stringify({ t: 'header', at: '2026-08-23T16:00:00.000Z', appCommit: 'abc', promptHash: 'ph', maxWords: 10, provider: 'openai', intervalSeconds: 20 }),
+    JSON.stringify({ t: 'summary', at: '2026-08-23T16:01:00.000Z', mode: 'speaker', consumedIds: [], sent: 'one', returned: 'First line.', ok: true }),
+    JSON.stringify({ t: 'summary', at: '2026-08-23T16:02:00.000Z', mode: 'speaker', consumedIds: [], sent: 'two', returned: 'Last speaker line.', ok: true }),
+    JSON.stringify({ t: 'mode-change', at: '2026-08-23T16:02:00.000Z', mode: 'information' }),
+    JSON.stringify({ t: 'summary', at: '2026-08-23T16:03:00.000Z', mode: 'information', consumedIds: [], sent: 'three', returned: 'First notice.', ok: true })
+  ].join('\n') + '\n';
+  const response = await invoke(createApp({
+    sessionRecorder: {
+      async appendRecords() { return { ok: true, written: 0 }; },
+      async listRecordings() { return []; },
+      async readRecording() { return ndjson; }
+    }
+  }), { method: 'GET', url: '/sessions/session-a/review' });
+  const rows = response.body.split('<tr');
+  assert.doesNotMatch(rows.find((r) => r.includes('Last speaker line.')), /mode-change/);
+  assert.match(rows.find((r) => r.includes('First notice.')), /class="mode-change"/);
+});
