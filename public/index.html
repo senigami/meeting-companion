@@ -10,22 +10,70 @@
   <div id="root" class="app-shell meetingShell">
     <header id="boardStatusBar" class="boardStatusBar boardOnly" aria-label="Controller status">
       <div id="boardStatusSlot" class="boardStatusSlot"></div>
-      <span id="boardTvStatus" class="boardTvStatus" data-connected="false">TV window: not connected</span>
-      <span id="boardOtherController" class="boardOtherController" role="status" hidden></span>
-      <span id="boardSpeed" class="boardSpeed"></span>
-      <span id="boardNextSend" class="boardNextSend" role="timer" aria-live="off">Not running</span>
+      <div id="boardControlSlot" class="boardSlot" role="group" aria-label="Listening controls"></div>
       <button id="boardSendNow" type="button" class="boardSendNow primary" aria-keyshortcuts="s" title="Send now: summarize everything waiting (S)" disabled>Send now (S)</button>
-    </header>
-
-    <div id="boardTvHead" class="boardTvHead boardOnly">
-      <h2 class="boardTitle">On the TV now</h2>
+      <div id="boardModeSlot" class="boardSlot"></div>
       <label class="boardCheck" for="holdTv">
         <input id="holdTv" type="checkbox" />
         Hold TV
         <span id="holdTvCount" class="boardCount" aria-live="polite"></span>
       </label>
-      <button id="boardDiscardHeld" type="button" class="boardDiscard" disabled>Discard held</button>
+      <div id="boardToolSlot" class="boardSlot" role="group" aria-label="Display and settings"></div>
+      <span class="boardReady" role="group" aria-label="Ready check">
+        <span id="boardReadyMic" class="readyCheckDot" role="img" aria-label="Mic not checked yet" title="Mic not checked yet"></span>
+        <span id="boardReadyAi" class="readyCheckDot" role="img" aria-label="AI not checked yet" title="AI not checked yet"></span>
+        <span id="boardReadyDisplay" class="readyCheckDot" role="img" aria-label="TV not checked yet" title="TV not checked yet"></span>
+      </span>
+      <span id="boardTvStatus" class="boardTvStatus" data-connected="false">TV window: not connected</span>
+      <span id="boardOtherController" class="boardOtherController" role="status" hidden></span>
+      <span id="boardSpeed" class="boardSpeed"></span>
+      <span id="boardNextSend" class="boardNextSend" role="timer" aria-live="off">Not running</span>
+      <div id="boardNoteSlot" class="boardNoteSlot"></div>
+    </header>
+
+    <div id="boardLeft" class="boardColumn boardOnly">
+    <section id="boardWaiting" class="boardPanel boardOnly" aria-labelledby="boardWaitingTitle">
+      <h2 id="boardWaitingTitle" class="boardTitle">Waiting to be sent</h2>
+      <p id="boardWaitingEmpty" class="boardEmpty">Nothing is waiting.</p>
+      <ul id="boardWaitingList" class="boardWaitingList"></ul>
+      <button id="boardDiscardWaiting" type="button" class="boardDiscard" disabled>Discard all waiting</button>
+    </section>
+    <section id="boardSignVideo" class="boardPanel boardOnly" aria-labelledby="boardSignVideoTitle">
+      <div class="boardNextHead">
+        <h2 id="boardSignVideoTitle" class="boardTitle">External content</h2>
+        <button id="boardSignVideoBack" type="button" class="primary boardRowButton" hidden>Back to cards</button>
+        <button id="boardSignVideoAddToggle" type="button" class="boardRowButton" aria-expanded="false" aria-controls="boardSignVideoList">+ Add</button>
+      </div>
+      <p id="boardSignVideoEmpty" class="boardEmpty">No websites saved yet.</p>
+      <ul id="boardSignVideoList" class="boardSiteList boardEditList"></ul>
+      <p id="boardSignVideoState" class="boardNextQueue" role="status"></p>
+    </section>
     </div>
+
+    <section id="boardNext" class="boardPanel boardOnly" aria-labelledby="boardNextTitle">
+      <div class="boardNextHead">
+        <h2 id="boardNextTitle" class="boardTitle">Next card</h2>
+        <span id="boardNextQueue" class="boardNextQueue" role="status"></span>
+        <button id="boardDiscardHeld" type="button" class="boardDiscard boardRowButton" disabled>Discard held</button>
+        <button id="boardNextRejectButton" type="button" class="boardRowButton" aria-keyshortcuts="x" aria-label="Reject this card (X)" title="Reject this card (X)">X</button>
+      </div>
+      <div id="boardNextCard" class="boardNextCard">
+        <div class="boardNextRow">
+          <textarea id="boardNextEdit" class="boardNextEdit" rows="2" aria-label="Next card. Click to edit, Enter sends, Escape cancels." placeholder="No card is waiting." readonly></textarea>
+          <div id="boardNextEditActions" class="boardNextEditActions" hidden>
+            <button id="boardNextSave" type="button">Save</button>
+            <button id="boardNextSendNow" type="button" class="primary" aria-keyshortcuts="Enter">Send now</button>
+            <span class="boardNextHint">Enter sends, Esc cancels</span>
+          </div>
+        </div>
+        <progress id="boardNextProgress" class="boardNextProgress" max="1" value="0" aria-hidden="true"></progress>
+        <p id="boardNextCountdown" class="boardNextCountdown" aria-live="off"></p>
+      </div>
+      <p id="boardRejected" class="boardRejected" role="status" hidden>
+        <span id="boardRejectedText"></span>
+        <button id="boardRejectUndo" type="button" class="boardRowButton">Undo</button>
+      </p>
+    </section>
 
     <main id="display" class="display-panel displayPanel" tabindex="-1" aria-label="Large print meeting summary">
       <div
@@ -37,56 +85,63 @@
         aria-atomic="false"
       >
         <div id="transcriptStack" class="transcript-stack"></div>
+        <div id="boardDraftCard" class="boardDraftCard" hidden>
+          <textarea id="boardDraftEdit" class="boardDraftEdit" rows="2" aria-label="New card. Enter sends it to the TV, Escape discards it." placeholder="Type a card to show on the TV"></textarea>
+          <div class="boardDraftActions">
+            <button id="boardDraftSend" type="button" class="primary" aria-keyshortcuts="Enter">Send</button>
+            <button id="boardDraftDiscard" type="button" class="boardRowButton" aria-label="Discard this card (Escape)" title="Discard (Esc)">X</button>
+          </div>
+        </div>
       </div>
       <div id="displayCountdown" class="displayCountdown" data-state="idle" aria-hidden="true">
         <div id="displayCountdownFill" class="displayCountdownFill"></div>
       </div>
+      <button id="boardNewCard" type="button" class="boardNewCard boardOnly" aria-keyshortcuts="n">New card (N)</button>
+      <div id="boardSourceDivider" class="boardSourceDivider boardOnly" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize the source text column" aria-valuemin="30" aria-valuemax="80" aria-valuenow="60"></div>
     </main>
 
-    <div id="boardStage" class="boardStage boardOnly">
-      <section id="boardNext" class="boardPanel" aria-labelledby="boardNextTitle">
-        <h2 id="boardNextTitle" class="boardTitle">Next card</h2>
-        <p id="boardNextEmpty" class="boardEmpty">No card is being held.</p>
-        <div id="boardNextCard" class="boardNextCard" hidden>
-          <p id="boardNextText" class="boardNextText"></p>
-          <textarea id="boardNextEdit" class="boardNextEdit" rows="3" aria-label="Edit the next card. Enter sends it, Escape cancels." hidden></textarea>
-          <p id="boardNextCountdown" class="boardNextCountdown" aria-live="off"></p>
-          <p id="boardNextQueue" class="boardNextQueue"></p>
-          <div class="boardActions">
-            <button id="boardNextSendButton" type="button" class="primary" aria-keyshortcuts="Enter">Send now (Enter)</button>
-            <button id="boardNextEditButton" type="button" aria-keyshortcuts="e">Edit (E)</button>
-            <button id="boardNextRejectButton" type="button" aria-keyshortcuts="x">Reject (X)</button>
-          </div>
-        </div>
-        <p id="boardRejected" class="boardRejected" role="status" hidden>
-          <span id="boardRejectedText"></span>
-          <button id="boardRejectUndo" type="button" class="boardRowButton">Undo</button>
-        </p>
-        <div class="boardHoldRow">
-          <label for="holdSecondsInput">Hold each card for <output id="holdSecondsValue" for="holdSecondsInput">3s</output></label>
-          <input id="holdSecondsInput" type="range" min="0" max="10" step="1" value="3" />
-        </div>
-      </section>
+    <div id="boardRight" class="boardColumn boardOnly">
+    <section id="boardDeck" class="boardPanel boardOnly" aria-labelledby="boardDeckTitle">
+      <h2 id="boardDeckTitle" class="boardTitle">Deck</h2>
+      <div id="boardRateRow" class="boardRateRow">
+        <p id="boardWordsPerSecond" class="boardWordsPerSecond" role="status"></p>
+        <label class="boardLock" for="boardRateLock" title="Locked: words per card and update speed move together and hold the same words per second. Unlocked: each moves on its own.">
+          <input id="boardRateLock" type="checkbox" checked />
+          <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-lock"></use></svg>
+          Lock
+        </label>
+      </div>
+      <div id="boardHoldRow" class="boardHoldRow">
+        <label for="holdSecondsInput">Hold each card</label>
+        <input id="holdSecondsInput" type="range" min="0" max="10" step="1" value="3" />
+        <output id="holdSecondsValue" for="holdSecondsInput">3s</output>
+      </div>
+    </section>
 
-      <section id="boardSignVideo" class="boardPanel" aria-labelledby="boardSignVideoTitle">
-        <h2 id="boardSignVideoTitle" class="boardTitle">Sign video</h2>
-        <p id="boardSignVideoEmpty" class="boardEmpty">No links saved. Add them in Settings.</p>
-        <div id="boardSignVideoControls" class="boardActions">
-          <label for="boardSignVideoSelect" class="boardVisuallyHidden">Video to show</label>
-          <select id="boardSignVideoSelect"></select>
-          <button id="boardSignVideoShow" type="button">Show video</button>
-          <button id="boardSignVideoBack" type="button" class="primary" hidden>Back to cards</button>
+    <section id="boardSpeakers" class="boardPanel boardOnly" aria-labelledby="boardSpeakersTitle">
+      <div class="boardNextHead">
+        <h2 id="boardSpeakersTitle" class="boardTitle">Speakers</h2>
+        <button id="boardSpeakerAddToggle" type="button" class="boardRowButton" aria-expanded="false" aria-controls="boardSpeakerAdd">+ Add</button>
+      </div>
+      <div id="boardSpeakersWho" class="boardSpeakersWho"></div>
+      <div id="boardSpeakersList" class="boardEditList">
+        <div id="boardSpeakerAdd" class="boardAddForm boardSpeakerAdd" hidden>
+          <label for="boardSpeakerAddName" class="boardVisuallyHidden">Name</label>
+          <input id="boardSpeakerAddName" type="text" maxlength="120" placeholder="Name" autocomplete="off" />
+          <label for="boardSpeakerAddMode" class="boardVisuallyHidden">Mode</label>
+          <select id="boardSpeakerAddMode">
+            <option value="speaker">Speaker</option>
+            <option value="information">Info</option>
+            <option value="song">Song</option>
+            <option value="prayer">Prayer</option>
+          </select>
+          <button id="boardSpeakerAddSubmit" type="button">Add</button>
         </div>
-        <p id="boardSignVideoState" class="boardNextQueue" role="status"></p>
-      </section>
-
-      <section id="boardWaiting" class="boardPanel" aria-labelledby="boardWaitingTitle">
-        <h2 id="boardWaitingTitle" class="boardTitle">Waiting to be sent</h2>
-        <p id="boardWaitingEmpty" class="boardEmpty">Nothing is waiting.</p>
-        <ul id="boardWaitingList" class="boardWaitingList"></ul>
-        <button id="boardDiscardWaiting" type="button" class="boardDiscard" disabled>Discard all waiting</button>
-      </section>
+      </div>
+    </section>
     </div>
+    <div id="boardLeftDivider" class="boardColumnDivider boardOnly" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize the left column" aria-valuemin="240" aria-valuenow="300"></div>
+    <div id="boardRightDivider" class="boardColumnDivider boardOnly" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize the right column" aria-valuemin="240" aria-valuenow="360"></div>
 
     <aside id="panel" class="panel operatorRail controlPanel" aria-label="Helper controls">
       <div
@@ -336,27 +391,23 @@
                      shows must always clear the readability floor, even though the server-side
                      prompt clamp (summary-prompt.js) technically allows lower. -->
                 <input id="summaryMaxWords" class="sliderInput" type="range" min="10" max="24" step="1" />
-                <div class="field-note">How much reads at once. On Auto, the update speed below follows from this and the <a href="#readingPaceProfileField">reading pace</a>. Moving the update speed takes over from this slider.</div>
+                <div class="field-note">How much reads at once. The update speed below moves with it, using the <a href="#readingPaceProfileField">reading pace</a>.</div>
               </div>
               <div class="range-field" id="summaryIntervalField">
                 <div class="range-head">
                   <label for="summaryInterval">Update speed</label>
                   <output id="summaryIntervalValue" for="summaryInterval"></output>
                 </div>
-                <!-- Auto follows words per card and the reader's pace (#56). Moving the slider sets
-                     the interval by hand and the word limit follows it; see pacing.js. -->
+                <!-- Words per card and this slider always move together; see pacing.js. -->
                 <input id="summaryInterval" class="sliderInput" type="range" min="2" max="30" step="1" />
-                <div class="field-note">
-                  How often a card goes out. A shorter time also means shorter cards. It takes effect with the next batch of speech.
-                  <button id="summaryIntervalAuto" type="button" class="ghost">Auto</button>
-                </div>
+                <div class="field-note">How often a card goes out. A shorter time also means shorter cards, and the words per card move with it. It takes effect with the next batch of speech.</div>
               </div>
               <div class="range-field" id="prayerIntervalField">
                 <div class="range-head">
                   <label for="prayerInterval">Prayer speed</label>
                   <output id="prayerIntervalValue" for="prayerInterval"></output>
                 </div>
-                <input id="prayerInterval" class="sliderInput" type="range" min="5" max="20" step="1" value="8" />
+                <input id="prayerInterval" class="sliderInput" type="range" min="5" max="20" step="1" value="14" />
                 <div class="field-note">Prayer mode uses its own speed, with shorter cards. A prayer that ends in amen goes out at once.</div>
               </div>
               <div class="range-field" id="readingPaceProfileField">
@@ -483,10 +534,10 @@
                 <label for="summaryStyle">Summary style</label>
               </div>
               <select id="summaryStyle">
-                <option value="standard">Standard</option>
                 <option value="simple">Simple</option>
+                <option value="standard">Standard</option>
               </select>
-              <div class="field-note">Standard is the reader rules every talk has used. Simple is a shorter request that only asks for the meaning in about the card's word count. Standard always makes one request. Simple reads speech over 60 words in two steps.</div>
+              <div class="field-note">Simple (the default) is a shorter request that only asks for the meaning in about the card's word count. Standard is the reader rules every talk used before. Standard always makes one request. Simple reads speech over 60 words in two steps.</div>
             </div>
           </section>
 
@@ -524,13 +575,13 @@
 
           <section class="settingsCard programCard" data-settings-section="program">
             <div class="section-label">Program</div>
-            <p class="field-note">Type the order of service for this meeting -- name and mode -- so the speaker-name field above suggests them and the send button can show one as a header card. Per-meeting only; nothing here is saved between meetings.</p>
+            <p class="field-note">Type the order of service for this meeting -- name and mode -- so the speaker-name field above suggests them and the send button can show one as a header card. Kept in this browser between meetings (names and modes only). On the control deck the same list is edited under Speakers.</p>
             <div id="programList" class="programList"></div>
             <div class="button-grid button-grid-secondary">
               <button id="programAddRow" type="button">Add entry</button>
             </div>
             <div class="signVideoCard">
-              <div class="section-label">Sign video links</div>
+              <div class="section-label">Websites</div>
               <ul id="signVideoList" class="signVideoList"></ul>
               <p id="signVideoEmpty" class="field-note">No links saved yet.</p>
               <div class="signVideoAdd">
@@ -538,10 +589,10 @@
                 <input id="signVideoLabel" type="text" maxlength="60" autocomplete="off" />
                 <label for="signVideoUrl">Web address</label>
                 <input id="signVideoUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://" />
-                <button id="signVideoAdd" type="button">Add link</button>
+                <button id="signVideoAdd" type="button">Add website</button>
               </div>
               <p id="signVideoMessage" class="field-note" role="status"></p>
-              <p class="field-note">Only web addresses that start with http or https. A link to a video file (mp4, webm or m3u8) plays inside the TV window. Any other link opens in the TV window itself. Unlike the program above, these links are kept in this browser between meetings.</p>
+              <p class="field-note">Websites must start with https. A link to a video file (mp4, webm or m3u8) plays inside the TV window, and any other website is shown inside the TV window too, so full screen stays on. These websites are kept in this browser between meetings, and on the control deck they are edited under External content.</p>
             </div>
           </section>
 
@@ -688,6 +739,10 @@
       <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
       <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
     </symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24">
+      <rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
     <symbol id="icon-alert" viewBox="0 0 24 24">
       <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
       <path d="M12 9v4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
@@ -719,6 +774,21 @@
     <symbol id="icon-send" viewBox="0 0 24 24">
       <path d="M21 3 10 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="m21 3-7 18-4-7-7-4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-pencil" viewBox="0 0 24 24">
+      <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="m13.5 6.5 4 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-arrow-up" viewBox="0 0 24 24">
+      <path d="M12 20V4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="m5 11 7-7 7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-arrow-down" viewBox="0 0 24 24">
+      <path d="M12 4v16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="m5 13 7 7 7-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-grip" viewBox="0 0 24 24">
+      <g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g>
     </symbol>
     <symbol id="icon-arrow-right" viewBox="0 0 24 24">
       <path d="M4 12h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>

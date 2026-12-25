@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SUMMARY_STYLE,
   clampSummaryMaxWordsOverride,
   sliderPositionFromFontSize,
   FONT_FAMILY_CSS_VALUES
@@ -628,6 +629,8 @@ export const setPanelOpen = setSettingsOpen;
 export function setViewPanelOpen(ctx, open, { focusReturn = false } = {}) {
   const next = Boolean(open);
   ctx.state.viewPanelOpen = next;
+  // The TV shows its own sample card while this is open.
+  ctx.onWallChange?.(ctx);
 
   if (ctx.state.viewPanelCloseHandle) {
     clearTimeout(ctx.state.viewPanelCloseHandle);
@@ -954,7 +957,7 @@ export function updateSummaryIntervalControl(ctx) {
   const autoSeconds = ctx.state.autoIntervalSeconds ?? ctx.state.summaryIntervalSeconds;
   const shown = override ?? autoSeconds;
   ctx.dom.summaryIntervalInput.value = String(shown);
-  ctx.dom.summaryIntervalInput.setAttribute('aria-valuetext', override === null ? `Auto, ${shown}s` : `${shown}s`);
+  ctx.dom.summaryIntervalInput.setAttribute('aria-valuetext', `${shown}s`);
   ctx.dom.summaryIntervalInput.disabled = false;
   ctx.dom.summaryIntervalInput.removeAttribute('aria-readonly');
   // exceedsMax is the inverse of the old belowFloor case (Ansel): the reader's pace needs MORE time
@@ -963,13 +966,10 @@ export function updateSummaryIntervalControl(ctx) {
   // clamped number that looks like a normal cadence. It describes Auto only; a hand-set interval
   // carries its own word limit.
   const exceedsMax = override === null && Boolean(ctx.state.summaryIntervalBudget?.exceedsMax);
-  ctx.dom.summaryIntervalValue.textContent = override !== null
-    ? `${shown}s`
-    : exceedsMax
-      ? `Auto, ${shown}s, too short for this reader at this many words`
-      : `Auto, ${shown}s`;
+  ctx.dom.summaryIntervalValue.textContent = exceedsMax
+    ? `${shown}s, too short for this reader at this many words`
+    : `${shown}s`;
   ctx.dom.summaryIntervalValue.classList?.toggle?.('is-belowFloor', exceedsMax);
-  if (ctx.dom.summaryIntervalAuto) ctx.dom.summaryIntervalAuto.disabled = override === null;
   updateSliderFill(ctx.dom.summaryIntervalInput);
   updatePrayerIntervalControl(ctx);
 }
@@ -998,18 +998,6 @@ export function updateSummaryMaxWordsControl(ctx) {
   // runtime.js's setWordsPerCard) makes every reachable position a usable one by construction.
   ctx.dom.summaryMaxWordsInput.value = String(clampSummaryMaxWordsOverride(ctx.state.summaryMaxWords));
   const budget = ctx.state.readingBudget;
-  // While the update speed is set by hand it decides the word limit, so this slider would be a dead
-  // control. Say so and switch it off until Auto is back.
-  if (ctx.state.speedOverrideSeconds != null) {
-    const words = ctx.state.mainPacing?.maxWords;
-    const handText = words ? `${pluraliseWords(words)}, set by the update speed` : 'set by the update speed';
-    ctx.dom.summaryMaxWordsInput.disabled = true;
-    ctx.dom.summaryMaxWordsInput.setAttribute('aria-valuetext', handText);
-    ctx.dom.summaryMaxWordsValue.textContent = handText;
-    ctx.dom.summaryMaxWordsValue.classList.toggle('is-marginal', false);
-    updateSliderFill(ctx.dom.summaryMaxWordsInput);
-    return;
-  }
   ctx.dom.summaryMaxWordsInput.disabled = false;
   // "marginal" still means what it always meant: a chosen count that clears the floor with no room
   // to spare (Ansel's ruling -- a boundary met at zero margin is brittle even though it is honest).
@@ -1019,7 +1007,7 @@ export function updateSummaryMaxWordsControl(ctx) {
   // to it can no longer be tabbed to at all now that it is genuinely disabled -- a screen-reader
   // operator who never lands on that other control must still be told this many words is too slow for
   // this reader to fit in the app's interval ceiling.
-  const exceedsMax = Boolean(ctx.state.summaryIntervalBudget?.exceedsMax);
+  const exceedsMax = ctx.state.speedOverrideSeconds == null && Boolean(ctx.state.summaryIntervalBudget?.exceedsMax);
   const text = exceedsMax
     ? `${pluraliseWords(ctx.state.summaryMaxWords)}, too many for this reader to read in time`
     : budget?.marginal
@@ -1069,7 +1057,7 @@ export function syncViewerControls(ctx) {
   }
   syncSpeechLanguageControl(ctx);
   if (ctx.dom.summaryStyleSelect) {
-    ctx.dom.summaryStyleSelect.value = ctx.state.summaryStyle || 'standard';
+    ctx.dom.summaryStyleSelect.value = ctx.state.summaryStyle || DEFAULT_SUMMARY_STYLE;
   }
   if (ctx.dom.fontWeightInput) {
     ctx.dom.fontWeightInput.value = String(ctx.state.fontWeight);
@@ -1096,6 +1084,7 @@ export function applyViewerSettings(ctx) {
 export function setDisplayMarginGuidesVisible(ctx, visible) {
   ctx.state.displayMarginGuidesVisible = Boolean(visible);
   updateDisplayMarginGuides(ctx);
+  ctx.onWallChange?.(ctx);
 }
 
 export function syncSettingsPanel(ctx) {
@@ -1153,14 +1142,19 @@ const MIC_FIX_TEXT = {
 export function renderReadyCheck(ctx) {
   const mic = checkMicReady(ctx);
   renderReadyCheckRow(ctx.dom.readyCheckMicDot, ctx.dom.readyCheckMicFix, mic.ready, {
-    fix: MIC_FIX_TEXT[mic.reason] || ''
+    fix: MIC_FIX_TEXT[mic.reason] || '',
+    mirror: ctx.dom.boardReadyMicDot,
+    name: 'Mic',
+    unchecked: !mic.ready && mic.reason === 'unknown'
   });
 
   const activeSummaryProvider = ctx.state.summarizationSource === 'claude' ? 'claude' : 'openai';
   renderReadyCheckRow(ctx.dom.readyCheckAiDot, ctx.dom.readyCheckAiFix, checkAiReady(ctx), {
     fix: activeSummaryProvider === 'claude'
       ? 'Claude key is missing. Add one in AI services, or switch to OpenAI.'
-      : 'OpenAI key is missing. Add one in AI services, or switch to Claude.'
+      : 'OpenAI key is missing. Add one in AI services, or switch to Claude.',
+    mirror: ctx.dom.boardReadyAiDot,
+    name: 'AI'
   });
 
   // Green while no TV window has ever connected (the display is this page); once one has, it is the
@@ -1170,10 +1164,12 @@ export function renderReadyCheck(ctx) {
   const videoShowing = Boolean(ctx.state.videoShowing);
   const displayReady = !ctx.state.tvEverConnected || Boolean(ctx.state.tvConnected) || videoShowing;
   renderReadyCheckRow(ctx.dom.readyCheckDisplayDot, ctx.dom.readyCheckDisplayFix, displayReady, {
-    fix: 'TV window not connected. Open it again with Open TV window.'
+    fix: 'TV window not connected. Open it again with Open TV window.',
+    mirror: ctx.dom.boardReadyDisplayDot,
+    name: 'TV'
   });
   if (videoShowing && ctx.dom.readyCheckDisplayFix) {
-    ctx.dom.readyCheckDisplayFix.textContent = 'TV is showing a video';
+    ctx.dom.readyCheckDisplayFix.textContent = 'TV is showing a website';
     ctx.dom.readyCheckDisplayFix.hidden = false;
   }
 }
@@ -1197,10 +1193,19 @@ function checkAiReady(ctx) {
   return activeSummaryProvider === 'claude' ? Boolean(ctx.state.anthropicReady) : Boolean(ctx.state.openAiReady);
 }
 
-function renderReadyCheckRow(dot, fixNode, ready, { fix } = {}) {
+function renderReadyCheckRow(dot, fixNode, ready, { fix, mirror, name, unchecked = false } = {}) {
   if (dot) {
     dot.classList?.toggle?.('is-ready', ready);
-    dot.classList?.toggle?.('is-not-ready', !ready);
+    dot.classList?.toggle?.('is-not-ready', !ready && !unchecked);
+  }
+  // The board's top bar shows the same verdict as a dot; its label carries the fix for the not-ready
+  // case. A check that has not run yet stays grey: red is for a real problem only.
+  if (mirror) {
+    mirror.classList?.toggle?.('is-ready', ready);
+    mirror.classList?.toggle?.('is-not-ready', !ready && !unchecked);
+    const label = ready ? `${name} ready` : unchecked ? `${name} not checked yet` : `${name} not ready. ${fix || ''}`.trim();
+    mirror.setAttribute?.('aria-label', label);
+    mirror.title = label;
   }
   if (fixNode) {
     fixNode.textContent = ready ? '' : fix || '';
@@ -1208,8 +1213,8 @@ function renderReadyCheckRow(dot, fixNode, ready, { fix } = {}) {
   }
 }
 
-// Per-meeting program list (Steve's spec, 2026-08-17): typed fresh each meeting, no persistence --
-// see ctx.state.program in start-app.js. This module only renders rows from state; start-app.js
+// Program list: names and modes only, kept in localStorage (programList) so a refresh keeps the
+// speakers; see ctx.state.program in start-app.js. This module only renders rows from state; start-app.js
 // owns the delegated listeners (add/remove/edit), same split as the transcript-delete button below.
 export function renderProgramPanel(ctx) {
   const container = ctx.dom.programList;
@@ -1259,15 +1264,20 @@ function buildProgramRow(entry, index) {
   }
   modeSelect.value = entry.mode || 'speaker';
 
-  const removeBtn = createNode('button');
-  removeBtn.type = 'button';
-  removeBtn.className = 'programRowRemove';
-  removeBtn.textContent = 'Remove';
-  if (typeof removeBtn.setAttribute === 'function') {
-    removeBtn.setAttribute('aria-label', 'Remove program entry');
-  }
+  const rowButton = (className, text, label) => {
+    const button = createNode('button');
+    button.type = 'button';
+    button.className = className;
+    button.textContent = text;
+    if (typeof button.setAttribute === 'function') button.setAttribute('aria-label', label);
+    return button;
+  };
+  const useBtn = rowButton('programRowUse', 'Use', 'Use as the current speaker');
+  const upBtn = rowButton('programRowUp', '\u2191', 'Move program entry up');
+  const downBtn = rowButton('programRowDown', '\u2193', 'Move program entry down');
+  const removeBtn = rowButton('programRowRemove', '\u00d7', 'Remove program entry');
 
-  row.append(nameInput, modeSelect, removeBtn);
+  row.append(nameInput, modeSelect, useBtn, upBtn, downBtn, removeBtn);
   return row;
 }
 
@@ -1410,6 +1420,13 @@ function createTranscriptCard(item, active = false, { showSpeaker = false, speak
     body.className = 'transcript-text';
     body.textContent = item.text || '';
     article.append(meta, body);
+    // Controller page only, and only the board shows it (board.css); the TV never receives it.
+    if (item.sourceText && !isSample) {
+      const source = createNode('p');
+      source.className = 'transcript-source';
+      source.textContent = item.sourceText;
+      article.append(source);
+    }
   }
 
   // The sample placeholder isn't a real captured line -- nothing to delete. Every other card gets

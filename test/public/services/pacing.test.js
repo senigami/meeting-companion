@@ -8,8 +8,8 @@ import {
   pacingFor,
   wordsForInterval
 } from '../../../public/services/pacing.js';
-import { MIN_PROMPT_WORDS } from '../../../public/services/reading-pace.js';
-import { SUMMARY_MAX_WORDS } from '../../../public/services/summary-prompt.js';
+import { MIN_PROMPT_WORDS, USABLE_CARD_WORDS_FLOOR } from '../../../public/services/reading-pace.js';
+import { SUMMARY_MAX_WORDS, MAX_WORDS_MAX } from '../../../public/services/summary-prompt.js';
 
 test('a shorter interval never gives a longer card, and a much shorter one gives a shorter card', () => {
   for (const wpm of [30, 45, 60, 90]) {
@@ -44,11 +44,17 @@ test('a hand-set interval drives both the interval and the word limit, in every 
 });
 
 test('prayer uses its own interval and a shorter word limit than the same reader gets in auto', () => {
-  const auto = pacingFor({ mode: 'speaker', medianWpm: 60, autoIntervalSeconds: 20, autoWords: 14 });
+  const auto = pacingFor({ mode: 'speaker', medianWpm: 60, autoIntervalSeconds: 20, autoWords: 20 });
   const prayer = pacingFor({ mode: 'prayer', medianWpm: 60, autoIntervalSeconds: 20, autoWords: 14 });
   assert.equal(prayer.source, 'prayer');
   assert.equal(prayer.intervalSeconds, PRAYER_INTERVAL_DEFAULT_SECONDS);
   assert.ok(prayer.maxWords < auto.maxWords);
+});
+
+test('prayer speed defaults to 14 seconds, and a saved value still wins', () => {
+  assert.equal(PRAYER_INTERVAL_DEFAULT_SECONDS, 14);
+  assert.equal(clampPrayerIntervalSeconds(undefined), 14);
+  assert.equal(clampPrayerIntervalSeconds('8'), 8);
 });
 
 test('prayer ignores the main slider and follows its own, within 5 to 20 seconds', () => {
@@ -75,4 +81,15 @@ test('clearing the override returns to the auto values', () => {
   const base = { mode: 'speaker', medianWpm: 60, autoIntervalSeconds: 20, autoWords: 14 };
   assert.equal(pacingFor({ ...base, speedOverrideSeconds: 8 }).source, 'override');
   assert.deepEqual(pacingFor({ ...base, speedOverrideSeconds: null }), { intervalSeconds: 20, maxWords: 14, source: 'auto' });
+});
+
+test('explicit words are held to the words-per-card slider range, and a non-number falls back to the derived words', () => {
+  const base = { mode: 'speaker', medianWpm: 60, speedOverrideSeconds: 10, autoIntervalSeconds: 28, autoWords: 14 };
+  assert.equal(pacingFor({ ...base, explicitWords: 0 }).maxWords, USABLE_CARD_WORDS_FLOOR);
+  assert.equal(pacingFor({ ...base, explicitWords: -5 }).maxWords, USABLE_CARD_WORDS_FLOOR);
+  assert.equal(pacingFor({ ...base, explicitWords: 1e9 }).maxWords, MAX_WORDS_MAX);
+  assert.equal(pacingFor({ ...base, explicitWords: 17 }).maxWords, 17);
+  const derived = wordsForInterval(60, 10);
+  assert.equal(pacingFor({ ...base, explicitWords: NaN }).maxWords, derived);
+  assert.equal(pacingFor({ ...base, explicitWords: Infinity }).maxWords, derived);
 });

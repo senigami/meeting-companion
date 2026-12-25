@@ -49,8 +49,8 @@ export function splitAtCount(text, count) {
 
 // Drops the words already committed from the front of newer text for the same utterance. Chrome
 // sometimes rewrites earlier words between an interim and its final, so three ways are tried in
-// order: the committed words match the start exactly; the last few committed words are found near
-// the start; or, failing both, the same number of words is dropped.
+// order: the committed words match the start exactly, or the last few committed words are found near
+// the start. Anything else is left whole (see the end of the function).
 const ANCHOR_WORDS = 3;
 const ANCHOR_SLACK = 6;
 
@@ -71,13 +71,9 @@ export function stripConsumedPrefix(text, consumed) {
     }
   }
 
-  // Chrome can rewrite words inside the committed head, so a text that still starts the way the head
-  // started is the same utterance and is trimmed by count. One that does not is a different
-  // utterance: it is left whole, because dropping words from it would lose speech nobody can repeat.
-  const sameStart = prefix.slice(0, 3).every((word, i) => normalized[i] === word);
-  if (sameStart && prefix.length <= words.length) {
-    return { text: words.slice(prefix.length).join(' '), how: 'count', matched: false };
-  }
+  // No match: a different utterance, or words Chrome rewrote inside the head (a count change such as
+  // "gonna" to "going to", or "1 4 2" to "142"). Either way the text is left whole, because dropping
+  // words by count could lose speech nobody can repeat; a repeat is the safe error.
   return { text: words.join(' '), how: 'mismatch', matched: false };
 }
 

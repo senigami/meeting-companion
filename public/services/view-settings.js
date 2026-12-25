@@ -44,6 +44,9 @@ export const speechLanguageOptions = ['en', 'auto'];
 // 'standard' is the reader-rules prompt every talk has used; 'simple' is the shorter meeting-context
 // prompt. Anything else (a stale stored value, a hand-built request) is standard.
 export const summaryStyleOptions = ['standard', 'simple'];
+// What a profile with no saved choice starts on. clampSummaryStyle still falls back to standard, which
+// is what the server and the prompt builder treat an unknown style as.
+export const DEFAULT_SUMMARY_STYLE = 'simple';
 // The actual CSS font-family value for each id above -- kept next to the id list so the two can
 // never drift apart. Always ends in the same system stack base.css already uses everywhere else,
 // so a script this font doesn't cover (the app already sees Korean, Arabic, Japanese mixed into

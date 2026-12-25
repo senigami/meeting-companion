@@ -20,7 +20,9 @@ test('the output page has no rail, no settings and no controls', async () => {
   const html = await read('../../public/output.html');
 
   assert.doesNotMatch(html, /id="panel"|<aside\b/);
-  assert.doesNotMatch(html, /settings|manualBar|<button\b|<input\b|<select\b|<textarea\b/i);
+  // The one control is the prompt that appears when the browser refuses a full screen request.
+  const withoutPrompt = html.replace(/<button id="fullscreenPrompt"[^>]*>[^<]*<\/button>/, '');
+  assert.doesNotMatch(withoutPrompt, /settings|manualBar|<button\b|<input\b|<select\b|<textarea\b/i);
 });
 
 test('the only script on the output page is the module, with no inline code', async () => {
@@ -52,4 +54,16 @@ test('the output page plays a direct video from the snapshot, checked again on t
   assert.match(js, /sanitizeMedia\(/);
   assert.match(js, /createVideoElement\(/);
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|document\.write/);
+});
+
+test('the framed website is sandboxed and can never navigate the TV page', async () => {
+  const js = await read('../../public/output/output.js');
+  const sandbox = js.match(/setAttribute\('sandbox', '([^']*)'\)/);
+
+  assert.ok(sandbox, 'the iframe gets a sandbox attribute');
+  assert.deepEqual(
+    sandbox[1].split(' ').sort(),
+    ['allow-forms', 'allow-popups', 'allow-presentation', 'allow-same-origin', 'allow-scripts']
+  );
+  assert.doesNotMatch(sandbox[1], /top-navigation/);
 });

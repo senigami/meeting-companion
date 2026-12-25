@@ -242,7 +242,7 @@ dialog.settingsOverlay[hidden] {
 
 .programRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto auto;
   align-items: center;
   gap: 0.5rem;
 }
@@ -567,69 +567,13 @@ button.providerOption.active .providerStatus {
 }
 
 /*
- * Native <input type="range">, heavily styled -- not a JS-recreated
- * slider. Touch drag, tap-to-jump, keyboard arrows, and screen-reader
- * support all come from the browser for free and are already correct;
- * a hand-rolled slider (this app's previous custom implementation, and
- * briefly a vendored noUiSlider) only recreates that behavior worse.
- * CSS gets the big-thumb, filled-track, Apple-style look the rest of
- * the way there.
+ * Plain native <input type="range">: the browser draws the track and thumb, so touch drag, tap-to-jump,
+ * keyboard arrows and screen-reader support come with it. Only the width and the accent colour are set.
  */
 .sliderInput {
-  appearance: none;
-  -webkit-appearance: none;
   width: 100%;
-  height: 0.5rem;
-  /*
-   * The thumb (2rem) overflows the track (0.5rem) by 0.75rem on each
-   * side -- that's the minimum top margin that keeps it clear of the
-   * label row above; the old 1.25rem/0.75rem was well past what the
-   * thumb actually needs and was most of the "too much space" between
-   * the label and the slider.
-   */
-  margin: 0.75rem 0 0.4rem;
-  border-radius: 999px;
-  background: linear-gradient(
-    to right,
-    var(--chrome-accent) 0%,
-    var(--chrome-accent) var(--slider-fill, 50%),
-    var(--chrome-bg-control) var(--slider-fill, 50%),
-    var(--chrome-bg-control) 100%
-  );
-  border: 1px solid var(--chrome-separator);
-  outline: none;
-}
-
-.sliderInput::-webkit-slider-thumb {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  background: var(--chrome-text);
-  border: 1px solid var(--chrome-separator);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-  cursor: grab;
-}
-
-.sliderInput::-moz-range-thumb {
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  background: var(--chrome-text);
-  border: 1px solid var(--chrome-separator);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-  cursor: grab;
-}
-
-.sliderInput::-moz-range-track {
-  background: transparent;
-  border: 0;
-}
-
-.sliderInput:active::-webkit-slider-thumb,
-.sliderInput:active::-moz-range-thumb {
-  cursor: grabbing;
+  margin: 0.4rem 0;
+  accent-color: var(--chrome-accent);
 }
 
 .sliderInput:focus-visible {
@@ -734,14 +678,15 @@ button.providerOption.active .providerStatus {
 
 .signVideoList li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
 
-.signVideoLabel {
+.signVideoLabel,
+.signVideoUrl {
   flex: 1 1 auto;
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .signVideoAdd {

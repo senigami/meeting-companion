@@ -7,7 +7,9 @@ import {
   describeHoldCountdown,
   describeNextSend,
   isBoardActive,
-  nextBoardPreference
+  nextBoardPreference,
+  sourceDividerCentre,
+  sourceSplitAt
 } from '../../../public/controller/controller-board.js';
 
 test('the board follows the TV window unless the operator forced it', () => {
@@ -109,6 +111,20 @@ test('the board class follows the TV connection, and Hold goes back to off with 
   assert.deepEqual(calls.at(-1), ['seconds', 0], 'board off means no hold at all');
 });
 
+test('the board Send now button is enabled by finished chunks or by held text, and disabled by neither', () => {
+  const { board, elements, ctx } = boardPage();
+  board.setTvConnected(true);
+  assert.equal(elements.boardSendNow.disabled, true);
+  ctx.state.transcriptPreview = 'we thank thee for this day';
+  board.setTvConnected(true);
+  board.refresh();
+  assert.equal(elements.boardSendNow.disabled, false, 'held text alone enables it');
+  ctx.state.transcriptPreview = '';
+  ctx.state.transcriptChunks = [{ text: 'Hello there.', at: 1, mode: 'speaker' }];
+  board.refresh();
+  assert.equal(elements.boardSendNow.disabled, false, 'a finished chunk enables it');
+});
+
 test('a stored manual choice forces the board on with no TV window, and survives it disconnecting', () => {
   const { board, elements } = boardPage('on');
   assert.equal(elements.root.classList.contains('is-board'), true);
@@ -122,4 +138,15 @@ test('a page without the board markup gets an inert board', () => {
   assert.equal(board.isActive(), false);
   board.setTvConnected(true);
   assert.equal(board.isActive(), false);
+});
+
+test('the source divider centre is the middle of the gap at every split, and drag inverts it', () => {
+  const grid = { contentLeft: 40, contentWidth: 800, gap: 12 };
+  assert.equal(sourceDividerCentre({ ...grid, split: 60 }), 40 + 480 + 6);
+  assert.equal(sourceDividerCentre({ ...grid, split: 30 }), 40 + 240 + 6);
+  for (const split of [30, 45, 60, 80]) {
+    const x = sourceDividerCentre({ ...grid, split });
+    assert.equal(Math.round(sourceSplitAt({ ...grid, x })), split);
+  }
+  assert.equal(sourceSplitAt({ contentLeft: 0, contentWidth: 0, gap: 12, x: 5 }), 60);
 });

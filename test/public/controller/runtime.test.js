@@ -5629,8 +5629,9 @@ test('sendHeaderLine with blank text does nothing, same as any other empty manua
   });
 });
 
-test('the program list is added to, edited, and removed from without touching localStorage (per-meeting only)', async () => {
-  await withRuntimeHarness({}, async ({ ctx, runtime }) => {
+test('the program list is added to, edited, moved and removed from, and each change is kept in localStorage', async () => {
+  const localStorageValues = {};
+  await withRuntimeHarness({ localStorageValues }, async ({ ctx, runtime }) => {
     runtime.addProgramEntry();
     assert.deepEqual(ctx.state.program, [{ name: '', mode: 'speaker' }]);
 
@@ -5640,8 +5641,13 @@ test('the program list is added to, edited, and removed from without touching lo
     runtime.addProgramEntry();
     assert.equal(ctx.state.program.length, 2);
 
-    runtime.removeProgramEntry(0);
+    runtime.moveProgramEntry(0, 1);
+    assert.deepEqual(ctx.state.program, [{ name: '', mode: 'speaker' }, { name: 'Opening hymn', mode: 'song' }]);
+    assert.equal(localStorageValues.programList, JSON.stringify(ctx.state.program));
+
+    runtime.removeProgramEntry(1);
     assert.deepEqual(ctx.state.program, [{ name: '', mode: 'speaker' }]);
+    assert.equal(localStorageValues.programList, JSON.stringify([{ name: '', mode: 'speaker' }]));
   });
 });
 

@@ -39,7 +39,7 @@ function recordingSummarizer(seen, line = 'A card.') {
   return { id: 'openai', summarize: async (args) => { seen.push(args); return { line }; } };
 }
 
-test('moving the update speed sets the interval for the next period and Auto brings the reading-pace value back', async () => {
+test('moving the update speed sets the interval for the next period and clearing it brings the reading-pace value back', async () => {
   await withRuntimeHarness({
     createTranscriptionDriverFn: () => quietDriver,
     createSummarizationDriverFn: () => recordingSummarizer([]),
@@ -60,9 +60,9 @@ test('moving the update speed sets the interval for the next period and Auto bri
 
     runtime.setSpeedOverride(null);
     assert.equal(ctx.state.speedOverrideSeconds, null);
-    assert.equal(ctx.state.summaryIntervalSeconds, 20, 'Auto returns to the reading-pace interval');
+    assert.equal(ctx.state.summaryIntervalSeconds, 20, 'clearing the speed returns to the reading-pace interval');
     assert.equal(ctx.state.pacing.source, 'auto');
-    assert.equal(elements.summaryIntervalValue.textContent, 'Auto, 20s');
+    assert.equal(elements.summaryIntervalValue.textContent, '20s');
     assert.equal(elements.railTranscriptProgressFill.style.transitionDuration, '20s');
     clearInterval(ctx.state.loopHandle);
   });
@@ -158,7 +158,7 @@ test('prayer runs on its own interval with a shorter word limit, and leaving pra
   }, async ({ ctx, runtime }) => {
     await runtime.startListening();
     await runtime.setMode('prayer');
-    assert.equal(ctx.state.summaryIntervalSeconds, 8, 'prayer default is 8 seconds');
+    assert.equal(ctx.state.summaryIntervalSeconds, 14, 'prayer default is 14 seconds');
     assert.equal(ctx.state.pacing.source, 'prayer');
 
     runtime.setPrayerInterval(12);
@@ -186,7 +186,7 @@ test('the word limit comes from the bucket\'s own mode at drain time, not the mo
     ...c,
     createSummarizationDriverFn: () => recordingSummarizer(seen),
     stateOverrides: {
-      mode: 'speaker', summaryIntervalSeconds: 20, autoIntervalSeconds: 20, summaryMaxWords: 14,
+      mode: 'speaker', summaryIntervalSeconds: 20, autoIntervalSeconds: 20, summaryMaxWords: 20,
       readingPaceProfile: { medianWpm: 60 }
     }
   }, async ({ ctx, runtime }) => {
@@ -194,7 +194,7 @@ test('the word limit comes from the bucket\'s own mode at drain time, not the mo
     await runtime.summarizeCurrentText();
     assert.equal(seen[0].mode, 'prayer');
     assert.equal(seen[0].maxWords, runtime.pacingForMode('prayer').maxWords);
-    assert.notEqual(seen[0].maxWords, 14);
+    assert.notEqual(seen[0].maxWords, 20);
   });
 });
 
@@ -380,7 +380,7 @@ test('showing a video holds cards and puts the video in the TV snapshot, and Bac
     runtime.setHoldSeconds(0);
     runtime.showVideo({ label: 'Conference talk', url: 'https://example.org/media/talk.mp4?token=secret' });
     assert.equal(runtime.holdState().held, true);
-    assert.deepEqual(runtime.videoState(), { label: 'Conference talk', turnedOnHold: true, direct: true });
+    assert.deepEqual(runtime.videoState(), { label: 'Conference talk', turnedOnHold: true, direct: true, frame: false });
     assert.deepEqual(buildWallSnapshot(ctx.state, { sessionId: 's', rev: 1 }).media, {
       type: 'video', url: 'https://example.org/media/talk.mp4?token=secret', label: 'Conference talk'
     });
@@ -408,13 +408,22 @@ test('a hold the operator had already set stays on after the video ends', async 
   });
 });
 
-test('a web page link holds cards but puts nothing in the TV snapshot', async () => {
+test('a website holds cards and rides the TV snapshot as a frame, with a YouTube watch link turned into its embed address', async () => {
   const c = clock();
   await withRuntimeHarness({ ...c }, async ({ ctx, runtime }) => {
-    runtime.showVideo({ label: 'Church site', url: 'https://example.org/watch?v=abc' });
-    assert.equal(runtime.videoState().direct, false);
-    assert.equal(buildWallSnapshot(ctx.state, { sessionId: 's', rev: 1 }).media, null);
+    runtime.showVideo({ label: 'Church site', url: 'https://example.org/page' });
+    assert.equal(runtime.videoState().direct, true, 'the TV page stays here and keeps answering');
+    const snapshot = buildWallSnapshot(ctx.state, { sessionId: 's', rev: 1 });
+    assert.equal(snapshot.media, null);
+    assert.deepEqual(snapshot.frame, { url: 'https://example.org/page', label: 'Church site' });
     assert.equal(runtime.holdState().held, true);
+
+    runtime.hideVideo();
+    runtime.showVideo({ label: 'Talk', url: 'https://www.youtube.com/watch?v=abcdefghijk' });
+    assert.equal(buildWallSnapshot(ctx.state, { sessionId: 's', rev: 2 }).frame.url, 'https://www.youtube.com/embed/abcdefghijk');
+    assert.equal(ctx.state.videoShowing.label, 'Talk');
+    runtime.hideVideo();
+    assert.equal(buildWallSnapshot(ctx.state, { sessionId: 's', rev: 3 }).frame, null);
   });
 });
 

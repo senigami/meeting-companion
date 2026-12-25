@@ -95,8 +95,9 @@ export function createApp({
     //
     // media-src 'self' https: is for the sign video on the TV page: without it every direct
     // video file from another host is blocked and the page shows a dead player. https: only,
-    // nothing wider, and it opens no script or connect path.
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; media-src 'self' https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    // nothing wider, and it opens no script or connect path. frame-src https: is the same for a
+    // website the TV page shows in a frame; it allows no script or connect either.
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; media-src 'self' https:; frame-src https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
 

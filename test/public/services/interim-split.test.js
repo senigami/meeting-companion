@@ -84,11 +84,20 @@ test('when Chrome rewrites earlier words the last committed words still anchor t
   assert.equal(result.text, 'and then we drove home');
 });
 
-test('a text that starts like the head but was rewritten inside it is trimmed by count', () => {
-  const consumed = wordsIn('we met at about twenty five people on saturday');
-  const result = stripConsumedPrefix('We met at roughly 25 individuals on Saturday and then went home', consumed);
-  assert.equal(result.how, 'count');
-  assert.equal(result.text, 'then went home');
+test('a rewrite inside the head that changes the word count keeps every word', () => {
+  const consumed = wordsIn('i think we are gonna go');
+  const final = 'I think we are going to go to church today';
+  const result = stripConsumedPrefix(final, consumed);
+  assert.equal(result.how, 'mismatch');
+  assert.equal(result.text, final);
+});
+
+test('numbers spoken versus written do not match, so the final is kept whole (Send now cut)', () => {
+  const consumed = wordsIn('we sang hymn 1 4 2');
+  const final = 'We sang hymn 142 today and then we prayed.';
+  const result = stripConsumedPrefix(final, consumed);
+  assert.equal(result.matched, false);
+  assert.equal(result.text, final);
 });
 
 test('a text that does not start like the head is a different utterance and is left whole', () => {

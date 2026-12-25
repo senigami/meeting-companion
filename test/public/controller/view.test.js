@@ -1751,3 +1751,19 @@ test('a hidden document snaps and trims instead of waiting for an animation that
     h.restore();
   }
 });
+
+test('renderReadyCheck leaves the Settings mic dot grey, not red, while the mic has not been checked yet', () => {
+  const originalWindow = global.window;
+  global.window = { SpeechRecognition: function SpeechRecognition() {} };
+
+  try {
+    const ctx = createReadyCheckCtx({ transcriptionSource: 'browser', micReady: false });
+
+    renderReadyCheck(ctx);
+
+    assert.equal(ctx.dom.readyCheckMicDot.classList.contains('is-ready'), false);
+    assert.equal(ctx.dom.readyCheckMicDot.classList.contains('is-not-ready'), false);
+  } finally {
+    global.window = originalWindow;
+  }
+});
