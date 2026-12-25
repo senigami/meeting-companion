@@ -365,3 +365,28 @@ test('a second press on the open status capsule closes the popover instead of re
   capsuleHandlers.click({ target });
   assert.equal(clicks, 2, 'a later press opens it again');
 });
+
+test('a press on the open capsule released elsewhere does not swallow the next open', () => {
+  const capsuleHandlers = {};
+  let clicks = 0;
+  let open = true;
+  const more = fakeElement({ click() { clicks += 1; open = !open; } });
+  boardPage('on', {
+    railStatus: fakeElement({ addEventListener(type, fn) { capsuleHandlers[type] = fn; }, contains: () => false }),
+    railStatusMore: more,
+    railStatusPopover: fakeElement({ matches: () => open })
+  });
+  const target = { closest: () => null };
+  const saved = globalThis.addEventListener;
+  let pointerUp = null;
+  globalThis.addEventListener = (type, fn) => { if (type === 'pointerup') pointerUp = fn; };
+  try {
+    capsuleHandlers.pointerdown({ target });
+    open = false;
+    pointerUp({ target: {} });
+  } finally {
+    globalThis.addEventListener = saved;
+  }
+  capsuleHandlers.click({ target });
+  assert.equal(clicks, 1, 'the next click opens the popover');
+});

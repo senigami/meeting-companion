@@ -1381,6 +1381,10 @@ export function bindControllerBoard(ctx, runtime, {
   let statusWasOpen = false;
   statusCapsule?.addEventListener?.('pointerdown', () => {
     statusWasOpen = Boolean(statusPopover?.matches?.(':popover-open'));
+    // A press released off the capsule never clicks, so drop the memory or the next open is swallowed.
+    globalThis.addEventListener?.('pointerup', (up) => {
+      if (!statusCapsule.contains?.(up.target)) statusWasOpen = false;
+    }, { once: true });
   });
   statusCapsule?.addEventListener?.('click', (event) => {
     if (event.target?.closest?.('#railStatusMore')) return;
