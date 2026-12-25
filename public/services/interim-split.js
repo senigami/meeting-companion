@@ -49,10 +49,9 @@ export function splitAtCount(text, count) {
 
 // Drops the words already committed from the front of newer text for the same utterance. Chrome
 // sometimes rewrites earlier words between an interim and its final, so three ways are tried in
-// order: the committed words match the start exactly, or the last few committed words are found near
-// the start. Anything else is left whole (see the end of the function).
+// order: the committed words match the start exactly, or the last few committed words are found no
+// later than they sit in the committed text. Anything else is left whole (see the end of the function).
 const ANCHOR_WORDS = 3;
-const ANCHOR_SLACK = 6;
 
 export function stripConsumedPrefix(text, consumed) {
   const words = tokens(text);
@@ -63,8 +62,11 @@ export function stripConsumedPrefix(text, consumed) {
   const startsWithPrefix = prefix.length <= words.length && prefix.every((word, i) => normalized[i] === word);
   if (startsWithPrefix) return { text: words.slice(prefix.length).join(' '), how: 'exact', matched: true };
 
+  // The anchor may sit no later than it does in the committed words. Found further in, the words
+  // before it are either new speech Chrome put in front or a rewrite that grew the head ("gonna" to
+  // "going to"); the two cannot be told apart, so the text is kept whole and a repeat is the error.
   const anchor = prefix.slice(-Math.min(ANCHOR_WORDS, prefix.length));
-  const searchEnd = Math.min(normalized.length - anchor.length, prefix.length + ANCHOR_SLACK);
+  const searchEnd = Math.min(normalized.length - anchor.length, prefix.length - anchor.length);
   for (let start = 0; start <= searchEnd; start += 1) {
     if (anchor.every((word, i) => normalized[start + i] === word)) {
       return { text: words.slice(start + anchor.length).join(' '), how: 'anchor', matched: true };

@@ -294,7 +294,7 @@ test('the final that follows is trimmed to what was not sent, so no word is sent
   });
 });
 
-test('the final trims correctly when Chrome rewrote an earlier word after the cut', async () => {
+test('a final whose head grew after the cut is kept whole, so no word is lost', async () => {
   const { seen, c, options } = splitHarness();
   await withRuntimeHarness(options, async ({ ctx, runtime }) => {
     growInterim(runtime, c, FAST_SPEECH.replace('drove out', 'drove'));
@@ -305,7 +305,8 @@ test('the final trims correctly when Chrome rewrote an earlier word after the cu
 
     runtime.handleTranscriptEvent({ type: 'final', text: 'We drove out to the lake on Saturday and um everyone brought a sandwich and the kids swam until dark.' });
     const rest = ctx.state.transcriptChunks.map((chunk) => chunk.text).join(' ');
-    assert.equal(/lake/i.test(rest), false, 'words already sent are not sent again');
+    // "drove" grew to "drove out" inside the sent head, so the final is kept whole: a repeat, no loss.
+    assert.match(rest, /drove out to the lake/i);
     assert.match(rest, /sandwich/);
   });
 });
