@@ -214,3 +214,23 @@ test('the Problem level is not protected: a fatal error still replaces an audio 
     assert.equal(elements.railStatusWord.textContent, 'Problem');
   });
 });
+
+test('Stop with speech still queued past the flush cap leaves the count on the rail note, the word on Manual, and no "behind"', async () => {
+  await withLiveRuntime(null, async ({ ctx, elements, runtime }) => {
+    const now = Date.now();
+    ctx.state.transcriptChunks = Array.from({ length: 25 }, (_, i) => ({
+      text: `Speaker ${i} said this.`,
+      at: now - 30000,
+      mode: 'speaker',
+      speaker: `Speaker${i}`
+    }));
+
+    await runtime.stopListening();
+
+    assert.equal(ctx.state.transcriptChunks.length, 5);
+    assert.equal(elements.railStatusWord.textContent, 'Manual');
+    assert.match(elements.railNote.textContent, /5 pieces of speech/);
+    assert.doesNotMatch(`${elements.railStatusWord.textContent} ${elements.railNote.textContent} ${elements.status.textContent}`, /behind/i);
+    assert.equal(elements.railStatusDot.classList.contains('is-level-behind'), false);
+  });
+});
