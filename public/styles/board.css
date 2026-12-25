@@ -2604,7 +2604,7 @@
 
 #root.is-board #boardSpeakers[data-editing="true"] .programRow {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto 16px;
+  grid-template-columns: 24px minmax(0, 1fr) auto 16px;
   align-items: center;
   column-gap: 10px;
   padding-left: 12px;
@@ -2634,14 +2634,16 @@
   order: -1;
   place-items: center;
   flex: none;
-  width: 20px;
-  min-width: 20px;
-  height: 20px;
-  min-height: 20px;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
   padding: 0;
-  border: 0;
+  /* 24px is the smallest hit area; the transparent ring keeps the red disc at 20px. */
+  border: 2px solid transparent;
   border-radius: 50%;
   background: #ff453a;
+  background-clip: padding-box;
 }
 
 #root.is-board #boardSpeakers[data-editing="true"] .programRowMinus::before {

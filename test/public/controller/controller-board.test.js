@@ -73,7 +73,7 @@ function fakeElement(extra = {}) {
   };
 }
 
-function boardPage(preference = null, extraElements = {}, runtimeExtra = {}) {
+function boardPage(preference = null, extraElements = {}, runtimeExtra = {}, documentExtra = {}) {
   const ids = [
     'root', 'boardToggle', 'boardStatusSlot', 'boardTvStatus', 'boardNextSend', 'boardSendNow', 'holdTv',
     'boardNextEmpty', 'boardNextCard', 'boardNextText', 'boardNextEdit', 'boardNextCountdown', 'boardNextQueue',
@@ -94,7 +94,7 @@ function boardPage(preference = null, extraElements = {}, runtimeExtra = {}) {
   const docHandlers = {};
   const ctx = { state: { transcriptChunks: [], inFlightChunks: [], transcriptPreview: '', paused: false } };
   const board = bindControllerBoard(ctx, runtime, {
-    documentImpl: { getElementById: (id) => elements[id] || null, addEventListener(type, fn) { docHandlers[type] = fn; } },
+    documentImpl: { getElementById: (id) => elements[id] || null, addEventListener(type, fn) { docHandlers[type] = fn; }, ...documentExtra },
     storage: {
       getItem: (key) => stored[key] ?? null,
       setItem: (key, value) => { stored[key] = value; },
@@ -157,14 +157,14 @@ test('Enter in the speaker Name field adds the entry like the Add button, and ot
   assert.equal(name.value, '');
 });
 
-function shortcutPage() {
+function shortcutPage(documentExtra = {}) {
   const calls = [];
   const page = boardPage('on', {}, {
     holdState: () => ({ cards: [{}], remainingMs: null, editing: false, held: false, holdMs: 0 }),
     sendHeldNow: () => calls.push('sendHeldNow'),
     rejectHeld: () => calls.push('rejectHeld'),
     sendNow: () => calls.push('sendNow')
-  });
+  }, documentExtra);
   return { ...page, shortcutCalls: calls };
 }
 
@@ -256,4 +256,112 @@ test('a click on a speaker row presses its Use button, and a click on the Use bu
   assert.equal(uses, 1);
   handlers.click({ target: { closest: () => ({}) } });
   assert.equal(uses, 1, 'the Use button handles its own press');
+});
+
+test('with a modal dialog open (the shortcuts sheet, Settings) the board keys do nothing', () => {
+  let open = true;
+  const { docHandlers, shortcutCalls } = shortcutPage({ querySelector: (selector) => (selector === 'dialog[open]' && open ? {} : null) });
+  for (const key of ['s', 'x', 'Enter', 'e', 'n']) {
+    docHandlers.keydown({ key, repeat: false, target: { tagName: 'BODY', tabIndex: -1 }, preventDefault() {} });
+  }
+  assert.deepEqual(shortcutCalls, []);
+  open = false;
+  docHandlers.keydown({ key: 'x', repeat: false, target: { tagName: 'BODY', tabIndex: -1 }, preventDefault() {} });
+  assert.deepEqual(shortcutCalls, ['rejectHeld'], 'the same key acts once the dialog is closed');
+});
+
+test('the page-wide keys skip every key but "?" while a modal dialog is open', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../../../public/controller/start-app.js', import.meta.url), 'utf8');
+  const guard = source.indexOf("document.querySelector?.('dialog[open]')");
+  assert.ok(guard > 0, 'the guard exists');
+  for (const key of ["key === 'u'", "key === 'o'", "key === 'p'", "e.key === '1'", "e.key === '4'"]) {
+    assert.ok(source.indexOf(key, guard) > guard, `${key} comes after the guard`);
+  }
+  assert.ok(source.indexOf("e.key !== '?'") > 0 && source.indexOf("e.key !== '?'") < guard + 40, 'the sheet can still close itself with ?');
+});
+
+// A Speakers panel in Edit with three rows, enough DOM for the click, key and focus wiring.
+function speakersPage(count = 3) {
+  const handlers = {};
+  const log = [];
+  let focused = null;
+  const names = ['Ann', 'Bob', 'Carol'].slice(0, count);
+  const makeRow = (index) => {
+    const row = {
+      dataset: { programIndex: String(index) },
+      closest: (selector) => (selector === '.programRow' ? row : null),
+      querySelector: (selector) => (selector === '.programRowName' ? { focus() { focused = `name ${index}`; } } : null)
+    };
+    return row;
+  };
+  let rows = names.map((_, i) => makeRow(i));
+  const list = fakeElement({
+    addEventListener(type, fn) { handlers[type] = fn; },
+    querySelectorAll: (selector) => (selector === '.programRow' ? rows : [])
+  });
+  const panel = fakeElement();
+  panel.dataset.editing = 'true';
+  const edit = fakeElement({ focus() { focused = 'edit'; } });
+  const page = boardPage('on', { boardSpeakersList: list, boardSpeakers: panel, boardSpeakersEdit: edit }, {
+    moveProgramEntry: (index, step) => log.push(['move', index, step]),
+    removeProgramEntry: (index) => {
+      log.push(['remove', index]);
+      rows = rows.slice(0, -1).map((_, i) => makeRow(i));
+    }
+  });
+  const press = (selector, row) => handlers.click({
+    target: { closest: (query) => (query === '.programRow' ? row : query === selector ? {} : null) }
+  });
+  return { ...page, handlers, log, rows: () => rows, press, focused: () => focused };
+}
+
+test('a pending Remove question is cleared when its row moves, so it never lands on a neighbour', () => {
+  const { rows, press, handlers, log } = speakersPage();
+  press('.programRowMinus', rows()[2]);
+  assert.equal(rows()[2].dataset.confirm, 'true');
+  handlers.keydown({
+    key: 'ArrowUp', altKey: true, target: { closest: () => rows()[2] }, preventDefault() {}, stopPropagation() {}
+  });
+  assert.deepEqual(log, [['move', 2, -1]]);
+  assert.ok(rows().every((row) => row.dataset.confirm === 'false'), 'no row still asks');
+});
+
+test('Remove hands focus to the row that took its place, or the one above at the end, or Edit when empty', () => {
+  let page = speakersPage();
+  page.press('.programRowConfirmRemove', page.rows()[1]);
+  assert.equal(page.focused(), 'name 1', 'the next row');
+  page = speakersPage();
+  page.press('.programRowConfirmRemove', page.rows()[2]);
+  assert.equal(page.focused(), 'name 1', 'the last row falls back to the one above');
+});
+
+test('removing the only speaker focuses Edit so focus is never dropped to the page', () => {
+  const page = speakersPage(1);
+  page.press('.programRowConfirmRemove', page.rows()[0]);
+  assert.equal(page.focused(), 'edit');
+});
+
+test('a second press on the open status capsule closes the popover instead of reopening it', () => {
+  const capsuleHandlers = {};
+  let clicks = 0;
+  let open = false;
+  const more = fakeElement({ click() { clicks += 1; open = !open; } });
+  boardPage('on', {
+    railStatus: fakeElement({ addEventListener(type, fn) { capsuleHandlers[type] = fn; } }),
+    railStatusMore: more,
+    railStatusPopover: fakeElement({ matches: () => open })
+  });
+  const target = { closest: () => null };
+  capsuleHandlers.pointerdown({ target });
+  capsuleHandlers.click({ target });
+  assert.equal(clicks, 1, 'closed popover opens');
+  // Light dismiss closes it on the press, before the click arrives.
+  capsuleHandlers.pointerdown({ target });
+  open = false;
+  capsuleHandlers.click({ target });
+  assert.equal(clicks, 1, 'the click after closing does not reopen');
+  capsuleHandlers.pointerdown({ target });
+  capsuleHandlers.click({ target });
+  assert.equal(clicks, 2, 'a later press opens it again');
 });

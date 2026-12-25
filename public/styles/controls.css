@@ -1045,7 +1045,9 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
     grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto auto auto auto;
     align-content: start;
     gap: 6px;
-    overflow: hidden;
+    /* Fits at laptop heights; below that every control stays reachable by scrolling instead of being clipped. */
+    overflow-x: hidden;
+    overflow-y: auto;
     padding: 0.25rem 0 0;
   }
 

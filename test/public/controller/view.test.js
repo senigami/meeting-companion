@@ -1837,3 +1837,50 @@ test('the reading pace preview holds exactly the words per card and the three fi
   assert.equal(dom.paceFigureSeconds.textContent, '18 seconds');
   assert.equal(dom.paceFigureRate.textContent, '67 words');
 });
+
+function statusPopoverCtx() {
+  const ctx = createStatusCtx();
+  const node = () => ({ textContent: '', hidden: true, dataset: {}, setAttribute() {} });
+  Object.assign(ctx.dom, {
+    railStatusMore: node(),
+    railStatusPopoverTitle: node(),
+    railStatusPopoverSince: node(),
+    railStatusPopoverCause: node(),
+    railStatusPopoverFix: node(),
+    railStatusPopoverLink: node(),
+    railStatusPopoverIcon: node(),
+    railStatusPopover: { ...node(), closed: 0, hidePopover() { this.closed += 1; } }
+  });
+  return ctx;
+}
+
+test('each Problem source shows its own message in the popover, never a mic claim it cannot know', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const runtime = await readFile(new URL('../../../public/controller/runtime.js', import.meta.url), 'utf8');
+  const sources = [
+    ['Could not prepare the transcript: ', 'Could not prepare the transcript: bucket fault'],
+    ['Reply did not summarize the transcript; retrying.', 'Reply did not summarize the transcript; retrying.'],
+    ['Could not summarize: ', 'Could not summarize: 503 from the service'],
+    ['OpenAI transcription is unavailable until OPENAI_API_KEY is set.', 'OpenAI transcription is unavailable until OPENAI_API_KEY is set.'],
+    ['Could not start listening: ', 'Could not start listening: Requested device not found']
+  ];
+  const ctx = statusPopoverCtx();
+  for (const [needle, message] of sources) {
+    assert.ok(runtime.includes(needle), `runtime.js still raises "${needle}"`);
+    updateStatus(ctx, message, { level: 'problem' });
+    assert.equal(ctx.dom.railStatusPopoverCause.textContent, message, message);
+    assert.doesNotMatch(ctx.dom.railStatusPopoverFix.textContent, /microphone|Start listening/i);
+  }
+});
+
+test('an open popover follows the level: a new cause replaces the old one, and a cleared level closes it', () => {
+  const ctx = statusPopoverCtx();
+  updateStatus(ctx, 'Microphone stopped.', { level: 'problem' });
+  assert.equal(ctx.dom.railStatusPopoverCause.textContent, 'Microphone stopped.');
+  updateStatus(ctx, 'Could not summarize: 503', { level: 'problem' });
+  assert.equal(ctx.dom.railStatusPopoverCause.textContent, 'Could not summarize: 503', 'same level, new source');
+  assert.equal(ctx.dom.railStatusPopover.closed, 0);
+  updateStatus(ctx, 'Listening.', { level: 'listening' });
+  assert.equal(ctx.dom.railStatusPopover.closed, 1, 'Problem to Listening closes the popover');
+  assert.equal(ctx.dom.railStatusMore.hidden, true);
+});

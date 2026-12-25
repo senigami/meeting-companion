@@ -147,6 +147,8 @@ export function updateStatus(ctx, text, { level, clearTimeoutFn = clearTimeout }
   // level clears.
   if (PERSISTENT_STATUS_LEVELS.has(level)) {
     showRailPersistentNote(ctx, text, { clearTimeoutFn, level });
+    // The raising site's own message is the only cause the app knows, so the popover quotes it.
+    ctx.state.railStatusCause = text;
   } else if (ctx.state.railProblemNote || ctx.state.railPersistentNoteText) {
     // Deliberately NOT gated on railProblemNote alone: flashRailNote clears that flag while its
     // overlay is up, so a recovery landing inside the 4s flash window would skip the cleanup
@@ -155,7 +157,11 @@ export function updateStatus(ctx, text, { level, clearTimeoutFn = clearTimeout }
     clearRailProblem(ctx);
   }
 
-  if (ctx.state.railStatusLevel === level) return;
+  if (ctx.state.railStatusLevel === level) {
+    // Same level, new message (a different Problem source): an open popover must not keep the old cause.
+    renderStatusPopover(ctx, level);
+    return;
+  }
   ctx.state.railStatusLevel = level;
   ctx.state.railStatusSince = Date.now();
   renderStatusPopover(ctx, level);
@@ -179,8 +185,8 @@ export const STATUS_EXPLANATIONS = {
   problem: {
     title: 'Problem',
     icon: 'alert',
-    cause: 'Transcription stopped: the microphone stopped.',
-    fix: 'Press Start listening, or type lines by hand.'
+    cause: 'Something stopped working.',
+    fix: 'Type lines by hand if the reader is waiting. Check the message in Settings.'
   },
   dropped: {
     title: 'Speech dropped',
@@ -213,7 +219,7 @@ export const STATUS_EXPLANATIONS = {
   silence: {
     title: 'No speech heard',
     icon: 'timer',
-    cause: 'No speech heard for 45 seconds. Normal during a prayer.',
+    cause: 'No speech heard. Normal during a prayer.',
     fix: 'If it is not a prayer, check the mic is unmuted, or type lines by hand.'
   }
 };
@@ -229,10 +235,19 @@ export function renderStatusPopover(ctx, level, now = Date.now()) {
   const info = STATUS_EXPLANATIONS[level] || null;
   const dom = ctx.dom;
   if (dom.railStatusMore) dom.railStatusMore.hidden = !info;
-  if (!info) return;
+  if (!info) {
+    // A popover left open on a level that has cleared would keep explaining a state the capsule no longer shows.
+    try {
+      dom.railStatusPopover?.hidePopover?.();
+    } catch {
+      // already closed
+    }
+    return;
+  }
+  const recorded = (level === 'problem' || level === 'silence') && ctx.state.railStatusCause;
   if (dom.railStatusPopoverTitle) dom.railStatusPopoverTitle.textContent = info.title;
   if (dom.railStatusPopoverSince) dom.railStatusPopoverSince.textContent = formatSince(ctx.state.railStatusSince || now);
-  if (dom.railStatusPopoverCause) dom.railStatusPopoverCause.textContent = info.cause;
+  if (dom.railStatusPopoverCause) dom.railStatusPopoverCause.textContent = recorded || info.cause;
   if (dom.railStatusPopoverFix) dom.railStatusPopoverFix.textContent = info.fix;
   const link = dom.railStatusPopoverLink;
   if (link) {

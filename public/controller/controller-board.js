@@ -1266,6 +1266,8 @@ export function bindControllerBoard(ctx, runtime, {
     }
   }
   function moveSpeaker(from, to) {
+    // The question belongs to the row it was asked on; a moved row would hand it to its neighbour.
+    confirmIndex = -1;
     for (const [index, step] of speakerReorderSteps(from, to)) runtime.moveProgramEntry(index, step);
   }
   function clearDropLines() {
@@ -1283,7 +1285,11 @@ export function bindControllerBoard(ctx, runtime, {
       else if (target?.closest?.('.programRowCancel')) confirmIndex = -1;
       else if (target?.closest?.('.programRowConfirmRemove')) {
         confirmIndex = -1;
+        const remaining = speakerRows().length - 1;
         runtime.removeProgramEntry(index);
+        // The pressed button is gone: focus the row that took its place (or the one above), else Edit.
+        if (remaining > 0) focusIndex = Math.min(index, remaining - 1);
+        else el.speakersEdit?.focus?.();
       }
       applySpeakerState();
       return;
@@ -1371,8 +1377,17 @@ export function bindControllerBoard(ctx, runtime, {
     statusPopover.style.top = `${Math.round(rect.bottom + 8)}px`;
     statusPopover.style.left = `${Math.max(8, Math.min(Math.round(rect.left), limit))}px`;
   });
+  // Light dismiss closes the popover on the press, before the click lands, so remember it was open.
+  let statusWasOpen = false;
+  statusCapsule?.addEventListener?.('pointerdown', () => {
+    statusWasOpen = Boolean(statusPopover?.matches?.(':popover-open'));
+  });
   statusCapsule?.addEventListener?.('click', (event) => {
     if (event.target?.closest?.('#railStatusMore')) return;
+    if (statusWasOpen) {
+      statusWasOpen = false;
+      return;
+    }
     const more = $('railStatusMore');
     if (more && !more.hidden) more.click();
   });
@@ -1428,6 +1443,7 @@ export function bindControllerBoard(ctx, runtime, {
     if (event.repeat) return;
     if (runtime.isTypingTarget(event.target)) return;
     if (ctx.state.settingsOpen || ctx.state.viewPanelOpen) return;
+    if (documentImpl.querySelector?.('dialog[open]')) return;
     const key = event.key.toLowerCase();
     // Any focusable target keeps Enter for itself (buttons, links, summaries, dividers); the page body has tabIndex -1.
     const onControl = ['BUTTON', 'A', 'SUMMARY'].includes(event.target?.tagName) || event.target?.tabIndex >= 0;

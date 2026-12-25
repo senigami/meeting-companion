@@ -15,7 +15,7 @@
     --chrome-focus-ring-width: 3px;
   }
 
-  body :is(button, input, select, textarea, .settingsCard, .statusPopover, .shortcutsDialog, .boardPanel, .boardTvPopover, .railStatus, .modeGrid, .boardTvCapsule, .boardBanner, .boardNextCard, .pacePreviewCard, .settingsOverlay, .viewDrawerShell, .boardWaitingList, .programList):not(.iconButton, .boardChunkAction, .boardChunkEdit, #boardNextEdit) {
+  body :is(button, input, select, textarea, .settingsCard, .statusPopover, .shortcutsDialog, .boardPanel, .boardTvPopover, .railStatus, .modeGrid, .boardTvCapsule, .boardBanner, .boardNextCard, .pacePreviewCard, .settingsOverlay, .viewDrawerShell, .boardWaitingList, .programList):not(.iconButton, .boardChunkAction, .boardChunkEdit, #boardNextEdit, .programRowMinus) {
     border-style: solid !important;
     border-width: 2px !important;
     border-color: #8e8e93 !important;
@@ -26,8 +26,22 @@
   }
 
   /* Any control that is not already a solid accent or selected state gets a solid fill. */
-  body :is(button, input, select, textarea):not(.primary, .active, [aria-pressed="true"], .mode, .boardSendNow, .boardBigSend, #sendNow, #clear, .iconButton, .boardChunkEdit, #boardNextEdit) {
+  body :is(button, input, select, textarea):not(.primary, .active, [aria-pressed="true"], .mode, .boardSendNow, .boardBigSend, #sendNow, #clear, .iconButton, .boardChunkEdit, #boardNextEdit, .programRowMinus, input[type="checkbox"]) {
     background-color: #3a3a3c !important;
+  }
+
+  /* A switch must still say on or off by colour: grey track off, the solid accent on. */
+  body input[type="checkbox"] {
+    background-color: #3a3a3c !important;
+  }
+
+  body input[type="checkbox"]:checked {
+    background-color: var(--chrome-accent-fill) !important;
+  }
+
+  /* The remove minus stays red, a shade darker so the white dash passes 4.5:1. */
+  body .programRowMinus {
+    background-color: #d70015 !important;
   }
 
   body :is(.iconButton, .boardIconButton, .boardChunkAction) {

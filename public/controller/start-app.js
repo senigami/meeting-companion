@@ -1078,6 +1078,10 @@ function bindKeyboardShortcuts(ctx, runtime) {
       return;
     }
 
+    // A modal dialog (the shortcuts sheet, Settings) owns the keyboard: a key tried from the list must not act on the live meeting.
+    // "?" stays so the sheet can close itself.
+    if (e.key !== '?' && document.querySelector?.('dialog[open]')) return;
+
     if (key === 'u' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       runtime.undoLine();

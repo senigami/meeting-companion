@@ -149,8 +149,8 @@ test('a waiting line shows its words and age at rest; Edit and Remove take a 64p
 test('the shortcuts sheet lists the keys the code actually handles, and a button opens it from the tool group', async () => {
   const html = await read('../../public/index.html');
   const sheet = html.slice(html.indexOf('id="shortcutsDialog"'), html.indexOf('</dialog>', html.indexOf('id="shortcutsDialog"')));
-  for (const key of ['Return', 'E', 'X', 'N', 'S', 'Enter', 'Esc', 'P', 'U', '1', '2', '4', 'O', '/', '?']) {
-    assert.match(sheet, new RegExp(`<kbd class="shortcutsKey">${key.replace('?', '\\?')}</kbd>`), key);
+  for (const key of ['Return', 'E', 'X', 'N', 'S', 'Delete', 'Alt + Up/Down', 'Ctrl/Cmd + Enter', 'Enter', 'Esc', 'P', 'U', '1', '2', '4', 'O', '/', '?']) {
+    assert.match(sheet, new RegExp(`<kbd class="shortcutsKey">${key.replace('?', '\\?').replace('+', '\\+')}</kbd>`), key);
   }
   assert.doesNotMatch(sheet, /<kbd class="shortcutsKey">3<\/kbd>/, 'Song is off the board');
   const tools = html.slice(html.indexOf('id="boardToolSlot"'), html.indexOf('</div>', html.indexOf('id="boardToolSlot"')));
@@ -183,6 +183,8 @@ test('increased contrast is controller only: one block in contrast.css, imported
   assert.match(css, /body \.mode-icon \{\s*background-color: #f2f2f7 !important/, 'glyph masks are solid');
   assert.match(css, /box-shadow: inset 0 0 0 2px #ffffff !important/, 'the white ring on the selected mode, Send now and the primary buttons is the one intended shadow');
   assert.match(css, /body :is\(button, input, select, textarea\):not\(/, 'every other control gets a solid fill');
+  assert.match(css, /body input\[type="checkbox"\]:checked \{\s*background-color: var\(--chrome-accent-fill\) !important/, 'a switch still says on by colour');
+  assert.match(css, /body \.programRowMinus \{\s*background-color: #d70015 !important/, 'the remove minus stays red');
   // The TV canvas preview (.display-panel) is the TV's own surface and is left as it is.
   assert.doesNotMatch(css, /\.display-panel/);
   const entry = await read('../../public/style.css');
