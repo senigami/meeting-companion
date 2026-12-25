@@ -295,6 +295,8 @@ export function createRuntime(ctx, deps = {}) {
   let summarizationDriver = null;
   let clearArmTimer = null;
   let micProbe = null;
+  // The count note from the last boundary flush that left speech queued; see summarizeCurrentText.
+  let leftoverNote = null;
   let micLevelTimer = null;
   let micCalibration = null;
   // Carries stabilizeMeterDisplay()'s opaque state between ticks (dwell/debounce/peak-hold timers).
@@ -1808,7 +1810,8 @@ export function createRuntime(ctx, deps = {}) {
     clearSpeechDroppedAlert();
     // Likewise, a successful call is the honest signal that a 'behind' skip streak is over -- see
     // clearWallBehindAlert. (In practice the recoveredLevel status update further below already
-    // clears any active persistent note on success; this is the explicit, self-documenting path.)
+    // clears an active Problem or Speech-dropped note on success; clipping, quiet and silence are
+    // protected and stay up until their own owner clears them; this is the explicit path.)
     clearWallBehindAlert();
     if (hadBackoff && ctx.state.listening && !ctx.state.paused) {
       startLoop();
@@ -2175,11 +2178,12 @@ export function createRuntime(ctx, deps = {}) {
       if (maxRuns > MAX_DRAIN_RUNS_PER_TICK) {
         updateStatus(ctx, 'A large backlog remained after the flush; some speech may not have been summarized.');
         const waiting = ctx.state.transcriptChunks.length;
-        flashRailNote(
-          ctx,
-          `${waiting} ${waiting === 1 ? 'piece' : 'pieces'} of speech ${waiting === 1 ? 'is' : 'are'} still waiting to be summarized.`,
-          { setTimeoutFn, clearTimeoutFn }
-        );
+        // Says only what is true at this moment: they were not summarized. Whether they go out later
+        // depends on the caller (a running loop sends them on a later tick; after Stop nothing
+        // does), so no promise either way. Kept so a caller that writes the rail again straight
+        // after the flush (Stop's final status, setMode's mode note) can put it back.
+        leftoverNote = `${waiting} ${waiting === 1 ? 'piece' : 'pieces'} of speech ${waiting === 1 ? 'was' : 'were'} not summarized.`;
+        flashRailNote(ctx, leftoverNote, { setTimeoutFn, clearTimeoutFn });
       }
     }
   }
@@ -2620,6 +2624,9 @@ export function createRuntime(ctx, deps = {}) {
     // here (ctx.state.mode is already updated above) is what makes that immediate.
     renderDisplay(ctx);
 
+    // The flush above may have left speech queued; its count rides on the mode note rather than
+    // being overwritten by it.
+    const leftover = leftoverNote;
     let message = changed ? `Mode changed to ${mode}. Starting fresh.` : `Starting fresh in ${mode} mode.`;
     const autoPausing = enteringSong && ctx.state.listening && !ctx.state.paused;
     if (autoPausing) {
@@ -2638,13 +2645,14 @@ export function createRuntime(ctx, deps = {}) {
     }
     // Auto-pause stops the microphone, so the rail says Paused (clearing any audio-quality note)
     // rather than leaving "Listening" up through the whole hymn; resumeAi writes Listening itself.
-    updateStatus(ctx, message, autoPausing ? { level: 'paused' } : undefined);
+    // A Problem already showing stays: the hymn is no reason to hide a fatal state.
+    updateStatus(ctx, message, autoPausing && ctx.state.railStatusLevel !== 'problem' ? { level: 'paused' } : undefined);
     // updateStatus with no level writes only to #status, which lives inside the settings dialog --
     // unreadable during a meeting, when the panel is closed and this button is the one the operator
     // presses most. Pressing the mode you are already on changes nothing else on screen either (the
     // buttons re-render identically), so without this the clear is completely silent. Same benign
     // polite flash Clear/Undo use.
-    flashRailNote(ctx, message, { setTimeoutFn, clearTimeoutFn });
+    flashRailNote(ctx, leftover ? `${message} ${leftover}` : message, { setTimeoutFn, clearTimeoutFn });
   }
 
   // Display-only (issue #40): stored so it can be captured onto the next chunk/card, never fed to
@@ -3170,8 +3178,12 @@ export function createRuntime(ctx, deps = {}) {
       // loaded or holds no lines), and overwriting that here would both claim a live microphone
       // and wipe a real failure the operator needs to see. The silence watchdog is meaningless
       // too -- a gap in a recording is not a dead microphone, so "No speech heard" would be a lie.
+      // A resume (force) that finds the rail on Problem because summarizing failed must not hide it:
+      // restarting the microphone says nothing about the summarizer. A microphone Problem is
+      // different, the fresh start just succeeded and any new failure reports itself.
+      const summarizerProblemUp = force && ctx.state.railStatusLevel === 'problem' && (ctx.state.summarizeFailureCount || 0) >= 3;
       if (!ctx.state.paused && activeTranscriptionStatusLevel() === 'listening') {
-        updateStatus(ctx, 'Listening.', { level: 'listening' });
+        if (!summarizerProblemUp) updateStatus(ctx, 'Listening.', { level: 'listening' });
         startSilenceWatchdog();
       }
     } catch (error) {
@@ -3224,6 +3236,7 @@ export function createRuntime(ctx, deps = {}) {
     if (ctx.state.summarizeCallPromise) {
       await ctx.state.summarizeCallPromise;
     }
+    leftoverNote = null;
     await summarizeCurrentText(undefined, { settleMs: 0, maxRuns: FINAL_FLUSH_MAX_RUNS });
     // The closing summary lands in the hold too; Stop must not leave it there.
     flushHeld();
@@ -3238,6 +3251,9 @@ export function createRuntime(ctx, deps = {}) {
     // The `!ctx.state.paused` guard this used to carry is gone now that paused is reset at the top
     // of this function -- Stop always means the rail says "Manual mode.", not just an unpaused Stop.
     updateStatus(ctx, 'Manual mode.', { level: 'manual' });
+    // The status write above blanks the rail note when a persistent condition was up, which would
+    // erase the leftover count the flush just raised. Put it back after.
+    if (leftoverNote) flashRailNote(ctx, leftoverNote, { setTimeoutFn, clearTimeoutFn });
   }
 
   async function pauseAi() {
@@ -3590,6 +3606,7 @@ export function createRuntime(ctx, deps = {}) {
     // force: true -- this drain must run even while paused (INV-11's forced final drain applies at
     // a speaker change same as at Stop), but unlike stopListening, staying paused across a mode
     // change is the whole point, so ctx.state.paused itself is never touched here (#150).
+    leftoverNote = null;
     await summarizeCurrentText(undefined, { settleMs: 0, maxRuns: FINAL_FLUSH_MAX_RUNS, force: true });
     ctx.state.summaryHistory = [];
     ctx.state.lastSentText = '';

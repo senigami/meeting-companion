@@ -175,7 +175,7 @@ test('a flush leaving one chunk queued uses the singular', async () => {
 
     await runtime.summarizeCurrentText(undefined, { maxRuns: 20 });
 
-    assert.match(elements.railNote.textContent, /1 piece of speech is still waiting/);
+    assert.match(elements.railNote.textContent, /1 piece of speech was not summarized/);
   });
 });
 
@@ -232,5 +232,57 @@ test('Stop with speech still queued past the flush cap leaves the count on the r
     assert.match(elements.railNote.textContent, /5 pieces of speech/);
     assert.doesNotMatch(`${elements.railStatusWord.textContent} ${elements.railNote.textContent} ${elements.status.textContent}`, /behind/i);
     assert.equal(elements.railStatusDot.classList.contains('is-level-behind'), false);
+  });
+});
+
+function seedSpeakers(ctx, count) {
+  const now = Date.now();
+  ctx.state.transcriptChunks = Array.from({ length: count }, (_, i) => ({
+    text: `Speaker ${i} said this.`,
+    at: now - 30000,
+    mode: 'speaker',
+    speaker: `Speaker${i}`
+  }));
+}
+
+test('a mode change that leaves speech queued keeps the count in the note it writes', async () => {
+  await withLiveRuntime(null, async ({ ctx, elements, runtime }) => {
+    seedSpeakers(ctx, 25);
+    await runtime.setMode('prayer');
+    assert.equal(ctx.state.transcriptChunks.length, 5);
+    assert.match(elements.railNote.textContent, /Mode changed to prayer/);
+    assert.match(elements.railNote.textContent, /5 pieces of speech were not summarized/);
+  });
+});
+
+test('Stop with a persistent clipping note up still leaves the leftover count on the rail note', async () => {
+  await withLiveRuntime(null, async ({ ctx, elements, runtime, deps }) => {
+    deps.onSustainedCondition({ condition: 'clipping', active: true, at: 6000 });
+    seedSpeakers(ctx, 25);
+    await runtime.stopListening();
+    assert.equal(elements.railStatusWord.textContent, 'Manual');
+    assert.match(elements.railNote.textContent, /5 pieces of speech were not summarized/);
+  });
+});
+
+test('the leftover note makes no promise of a later send', async () => {
+  await withLiveRuntime(null, async ({ ctx, elements, runtime }) => {
+    seedSpeakers(ctx, 25);
+    await runtime.stopListening();
+    assert.doesNotMatch(elements.railNote.textContent, /still waiting|will be|later|next/i);
+  });
+});
+
+test('song entry keeps a Problem that is up, and leaving song does not hide a summarizer Problem', async () => {
+  await withLiveRuntime(null, async ({ ctx, elements, runtime, deps }) => {
+    deps.onStatus('Microphone stopped.');
+    assert.equal(elements.railStatusWord.textContent, 'Problem');
+    await runtime.setMode('song');
+    assert.equal(elements.railStatusWord.textContent, 'Problem');
+
+    ctx.state.summarizeFailureCount = 3;
+    await runtime.setMode('speaker');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(elements.railStatusWord.textContent, 'Problem');
   });
 });
