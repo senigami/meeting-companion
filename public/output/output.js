@@ -1,5 +1,6 @@
 import { applyViewerSettings, bindTranscriptViewport, renderDisplay, repinWallToBottom, setDisplayMarginGuidesVisible } from '../controller/view.js';
 import { createWallSubscriber, didViewerSettingsChange } from '../services/wall-channel.js';
+import { clippedCardFlags } from '../services/transcript-display.js';
 import { createVideoElement, sanitizeFrame, sanitizeMedia } from '../services/sign-video.js';
 
 // Only what renderDisplay and applyViewerSettings read. No rail DOM, no network: this window must
@@ -28,7 +29,11 @@ const ctx = {
     displayCountdownFill: document.getElementById('displayCountdownFill')
   }
 };
-const silentDot = document.getElementById('silentDot');
+const quietLine = document.getElementById('quietLine');
+const siteTitle = document.getElementById('siteTitle');
+const siteTitleText = document.getElementById('siteTitleText');
+const SITE_TITLE_MS = 1500;
+let siteTitleTimer = null;
 let appliedCountdownKey = '';
 let appliedSettings = null;
 
@@ -87,7 +92,11 @@ function applyFrame(rawFrame) {
   if (url === appliedFrameUrl) return;
   appliedFrameUrl = url;
   document.getElementById('outputFrame')?.remove();
-  if (!frame) return;
+  if (!frame) {
+    clearTimeout(siteTitleTimer);
+    if (siteTitle) siteTitle.hidden = true;
+    return;
+  }
   const node = document.createElement('iframe');
   node.id = 'outputFrame';
   node.className = 'outputFrame';
@@ -99,6 +108,13 @@ function applyFrame(rawFrame) {
   node.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
   node.src = frame.url;
   document.getElementById('root').appendChild(node);
+  // The site's name first, on the same dark ground the frame has while the site loads.
+  if (siteTitle && siteTitleText) {
+    siteTitleText.textContent = frame.label || 'Website';
+    siteTitle.hidden = false;
+    clearTimeout(siteTitleTimer);
+    siteTitleTimer = setTimeout(() => { siteTitle.hidden = true; }, SITE_TITLE_MS);
+  }
 }
 
 function applySnapshot(snapshot) {
@@ -122,8 +138,24 @@ function applySnapshot(snapshot) {
   applyCountdown(snapshot.countdown);
   applyMedia(snapshot.media);
   applyFrame(snapshot.frame);
-  silentDot.hidden = true;
+  if (quietLine) quietLine.hidden = true;
+  hideClippedTopCard();
 }
+
+// Whole cards only. A card whose top edge has gone past the viewport's top is hidden, so the reader
+// never meets half a card cut mid-sentence; it is judged on every scroll frame, so it also holds while
+// the stack is still sliding into place. The newest card is never hidden, even if it is taller than the
+// viewport (clippedCardFlags).
+function hideClippedTopCard() {
+  const viewport = ctx.dom.transcriptViewport;
+  if (!viewport) return;
+  const top = viewport.getBoundingClientRect().top;
+  const cards = [...ctx.dom.transcriptStack.querySelectorAll('.transcript-item')];
+  const flags = clippedCardFlags(cards, top);
+  cards.forEach((card, index) => card.classList.toggle('isClipped', flags[index]));
+}
+ctx.dom.transcriptViewport?.addEventListener('scroll', hideClippedTopCard, { passive: true });
+window.addEventListener('resize', hideClippedTopCard);
 
 bindTranscriptViewport(ctx);
 const fullscreenPrompt = document.getElementById('fullscreenPrompt');
@@ -166,7 +198,7 @@ const wall = createWallSubscriber({
   onFullscreenRequest: requestFullscreenFromController,
   isFullscreen: () => Boolean(document.fullscreenElement),
   onSilent: () => {
-    silentDot.hidden = false;
+    if (quietLine) quietLine.hidden = false;
   }
 });
 

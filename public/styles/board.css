@@ -14,116 +14,9 @@
   display: none;
 }
 
-#root.is-board {
-  grid-template-columns: var(--board-left-width, 300px) minmax(0, 1fr) var(--board-right-width, 360px);
-  grid-template-rows: auto auto minmax(0, 1fr);
-  grid-template-areas:
-    "topbar topbar topbar"
-    "left next right"
-    "left cards right";
-  gap: var(--chrome-space-2);
-  padding: var(--chrome-space-2);
-}
-
-#root.is-board .boardOnly {
-  display: flex;
-}
-
-/* The rail and the bottom manual bar are replaced by the bars and the Next slot. */
-#root.is-board #panel,
-#root.is-board #manualBar {
-  display: none;
-}
-
-/* Top bar */
-.boardStatusBar {
-  grid-area: topbar;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--chrome-space-2) var(--chrome-space-3);
-  padding: var(--chrome-space-1) var(--chrome-space-3);
-  border-radius: var(--chrome-radius-lg);
-  background: var(--chrome-bg);
-  border: 1px solid var(--chrome-separator);
-  color: var(--chrome-text);
-  font-size: 0.9rem;
-}
-
-.boardStatusSlot,
-.boardSlot,
-.boardReady {
-  display: flex;
-  align-items: center;
-  gap: var(--chrome-space-1);
-}
-
-.boardNoteSlot {
-  flex: 1 1 12rem;
-  min-width: 0;
-}
-
-/* Moved rail buttons become compact icon buttons; the label stays in the tooltip and aria-label. */
-#root.is-board .boardStatusBar .railButton {
-  display: grid;
-  min-height: 40px;
-  min-width: 40px;
-  padding: 0.3rem 0.5rem;
-}
-
-#root.is-board .boardStatusBar .railButton .buttonLabel {
-  display: none;
-}
-
-#root.is-board .boardStatusBar #fullscreen .buttonLabel {
-  display: block;
-}
-
-#root.is-board .boardStatusBar #clear {
-  margin-left: 0;
-}
-
-#root.is-board .boardStatusBar .railStatus {
-  margin-top: 0;
-}
-
-#root.is-board .boardStatusBar .modeGrid {
-  display: flex;
-  gap: var(--chrome-space-1);
-}
-
-#root.is-board .boardStatusBar .modeGrid .mode {
-  grid-template-rows: none;
-  grid-auto-flow: column;
-  min-height: 40px;
-  padding: 0.3rem 0.6rem;
-}
-
-#root.is-board .boardStatusBar .modeGrid .mode .mode-label {
-  display: block;
-  opacity: 1;
-}
-
 /* Song mode stays in the code and on the board-off page; the board's mode buttons leave it out. */
 #root.is-board .boardStatusBar .modeGrid .mode[data-mode="song"] {
   display: none;
-}
-
-#root.is-board .boardStatusBar .railNote {
-  margin: 0;
-}
-
-.boardReady .readyCheckDot {
-  width: 12px;
-  height: 12px;
-}
-
-.boardTvStatus[data-connected="false"] {
-  color: var(--chrome-text-secondary);
-}
-
-.boardTvStatus[data-problem="true"] {
-  color: #ffb4a8;
-  font-weight: 600;
 }
 
 .boardOtherController,
@@ -135,38 +28,6 @@
 .boardOtherController[hidden],
 .otherControllerNotice[hidden] {
   display: none;
-}
-
-.boardSpeed {
-  color: var(--chrome-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.boardNextSend {
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-}
-
-.boardSendNow {
-  min-height: 40px;
-  padding-inline: var(--chrome-space-3);
-}
-
-.boardCheck {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--chrome-space-2);
-  font-size: 0.9rem;
-  color: var(--chrome-text);
-}
-
-.boardCount {
-  color: var(--chrome-text-secondary);
-}
-
-.boardCheck input {
-  width: auto;
-  padding: 0;
 }
 
 .boardHoldRow input[type="range"] {
@@ -214,17 +75,6 @@
   flex: 3 1 0;
 }
 
-/* Next card slot: compact, always an editable field with its progress bar under it */
-#boardNext {
-  grid-area: next;
-  overflow: visible;
-}
-
-#boardNext[data-warning="true"] {
-  border-color: #ffd27a;
-  background: rgba(128, 78, 18, 0.28);
-}
-
 .boardNextHead {
   display: flex;
   align-items: center;
@@ -233,23 +83,6 @@
 
 .boardNextHead .boardTitle {
   margin-right: auto;
-}
-
-.boardNextCard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--chrome-space-1);
-}
-
-.boardNextRow {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--chrome-space-2);
-}
-
-.boardNextRow .boardNextEdit {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 .boardNextEditActions {
@@ -268,38 +101,6 @@
   color: var(--chrome-text-secondary);
 }
 
-.boardNextEdit {
-  font: inherit;
-  font-size: 1.2rem;
-  line-height: 1.3;
-  resize: none;
-  field-sizing: content;
-  min-height: 2.6em;
-  max-height: 6.5em;
-}
-
-.boardNextProgress {
-  width: 100%;
-  height: 6px;
-  appearance: none;
-  border: 0;
-  border-radius: 3px;
-  background: var(--chrome-bg-elevated);
-  overflow: hidden;
-}
-
-.boardNextProgress::-webkit-progress-bar {
-  background: var(--chrome-bg-elevated);
-}
-
-.boardNextProgress::-webkit-progress-value {
-  background: var(--chrome-accent);
-}
-
-.boardNextProgress::-moz-progress-bar {
-  background: var(--chrome-accent);
-}
-
 .boardEmpty,
 .boardNextQueue,
 .boardNextCountdown,
@@ -311,11 +112,6 @@
 
 .boardEmpty[hidden] {
   display: none;
-}
-
-.boardNextCountdown {
-  font-variant-numeric: tabular-nums;
-  color: var(--chrome-accent);
 }
 
 .boardWordsPerSecond {
@@ -424,68 +220,8 @@
   align-self: flex-start;
 }
 
-/* Cards: the existing display, small, with each card's source text beside it */
-#root.is-board #display {
-  grid-area: cards;
-  container-type: inline-size;
-  --font-size: 18px;
-  --display-margin: 4%;
-  --board-source-split: 60%;
-  --display-countdown-size: 6px;
-  border-radius: var(--chrome-radius-lg);
-}
-
-#root.is-board #display .transcript-viewport {
-  padding-block: var(--chrome-space-3);
-}
-
-#root.is-board #display .transcript-item {
-  display: grid;
-  grid-template-columns: var(--board-source-split) minmax(0, 1fr);
-  column-gap: var(--chrome-space-3);
-  border-radius: var(--chrome-radius-md);
-  padding: var(--chrome-space-2) var(--chrome-space-3);
-}
-
-#root.is-board #display .transcript-item > :not(.transcript-source) {
-  grid-column: 1;
-}
-
 .transcript-source {
   display: none;
-}
-
-#root.is-board #display .transcript-source {
-  display: block;
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  margin: 0;
-  padding-left: var(--chrome-space-3);
-  border-left: 1px solid var(--chrome-separator);
-  font-size: 0.85rem;
-  line-height: 1.35;
-  color: var(--chrome-text-secondary);
-  overflow-wrap: anywhere;
-}
-
-/* Too narrow for two columns: the source drops under the card. */
-@container (max-width: 560px) {
-  #root.is-board #display .transcript-item {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  #root.is-board #display .transcript-source {
-    grid-column: 1;
-    grid-row: auto;
-    margin-top: var(--chrome-space-2);
-    padding: var(--chrome-space-2) 0 0;
-    border-left: 0;
-    border-top: 1px solid var(--chrome-separator);
-  }
-
-  #root.is-board #display .boardSourceDivider {
-    display: none;
-  }
 }
 
 /* The TV shows the margin lines and the sample card; this window must not. */
@@ -496,40 +232,6 @@
 
 #root.is-board #display .transcript-item--sample {
   display: none;
-}
-
-.boardSourceDivider {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 10px;
-  margin-left: -5px;
-  cursor: col-resize;
-  touch-action: none;
-  z-index: 2;
-}
-
-.boardSourceDivider::after {
-  content: "";
-  position: absolute;
-  inset: 0 4px;
-  border-radius: 2px;
-  background: var(--chrome-separator);
-}
-
-.boardSourceDivider:hover::after,
-.boardSourceDivider:focus-visible::after {
-  background: var(--chrome-accent);
-}
-
-/* New card: a blank card at the bottom of the list, with its own Send */
-#root.is-board #display .boardNewCard {
-  position: absolute;
-  top: var(--chrome-space-2);
-  right: var(--chrome-space-3);
-  z-index: 3;
-  min-height: 32px;
-  padding: 0.2rem 0.7rem;
 }
 
 #root.is-board .boardDraftCard {
@@ -593,13 +295,6 @@
 .boardLock .controlIcon {
   width: 16px;
   height: 16px;
-}
-
-/* Deck: the real slider fields, moved here */
-/* The deck is always shown whole; Speakers takes whatever height is left. */
-#boardDeck {
-  flex: 0 0 auto;
-  overflow: visible;
 }
 
 #boardDeck .field-note {
@@ -679,26 +374,6 @@
 
 #boardSpeakers .speakerNameRow {
   margin-top: 0;
-}
-
-#boardSpeakers .programList {
-  gap: var(--chrome-space-2);
-}
-
-/* One line per entry: name, Use and the three icon buttons. The mode stays editable in Settings. */
-#boardSpeakers .programRow {
-  grid-template-columns: minmax(0, 1fr) repeat(4, auto);
-  gap: var(--chrome-space-1);
-}
-
-#boardSpeakers .programRowMode {
-  display: none;
-}
-
-#boardSpeakers .programRow button {
-  min-width: 0;
-  min-height: 0;
-  padding: 0.3rem 0.45rem;
 }
 
 .boardSpeakerAdd {
@@ -873,13 +548,6 @@
   font-family: inherit;
 }
 
-#root.is-board .boardStatusBar {
-  min-height: 52px;
-  padding: 0 var(--chrome-space-3);
-  border-radius: var(--chrome-radius-md);
-  font-size: 13px;
-}
-
 #root.is-board .boardPanel,
 #root.is-board #display {
   border-radius: var(--chrome-radius-md);
@@ -887,51 +555,6 @@
 
 #root.is-board .boardPanel {
   padding: var(--chrome-space-3);
-}
-
-/* Toolbar: one height, one centre line. */
-#root.is-board .boardStatusBar .railButton,
-#root.is-board .boardStatusBar .modeGrid .mode,
-#root.is-board .boardStatusBar .boardSendNow {
-  height: 36px;
-  min-height: 36px;
-  padding: 0 var(--chrome-space-3);
-  border-radius: var(--chrome-radius-sm);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-#root.is-board .boardStatusBar .railButton:not(#fullscreen):not(#openOutput):not(.mode):not(#boardSendNow) {
-  width: 36px;
-  min-width: 36px;
-  padding: 0;
-}
-
-#root.is-board .boardStatusBar #fullscreen {
-  display: flex;
-  align-items: center;
-  gap: var(--chrome-space-2);
-}
-
-#root.is-board .boardStatusBar #fullscreen .buttonLabel,
-#root.is-board .boardStatusBar .modeGrid .mode .mode-label {
-  font-size: 13px;
-  font-weight: 500;
-}
-
-#root.is-board .boardStatusBar .boardSendNow {
-  font-weight: 600;
-}
-
-#root.is-board .boardStatusBar .iconButton {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  min-height: 36px;
-  padding: 0;
-  font-size: 13px;
-  font-weight: 500;
-  border-radius: var(--chrome-radius-sm);
 }
 
 /* The active mode is a tint; the solid fill belongs to Send now alone. */
@@ -945,44 +568,11 @@
   background-color: #ffffff;
 }
 
-/* Ready-check lights: grey not checked yet, green ready, red only for a real problem. */
-#root.is-board .boardReady {
-  gap: var(--chrome-space-2);
-}
-
-#root.is-board .boardReady .readyCheckDot {
-  width: 8px;
-  height: 8px;
-  background: var(--board-text-tertiary);
-}
-
-#root.is-board .boardReady .readyCheckDot.is-ready {
-  background: var(--board-ok);
-}
-
-#root.is-board .boardReady .readyCheckDot.is-not-ready {
-  background: var(--board-problem);
-}
-
-#root.is-board .boardTvStatus {
-  font-size: 13px;
-  color: var(--board-text-secondary);
-}
-
-#root.is-board .boardTvStatus[data-problem="true"] {
-  color: var(--board-problem);
-}
-
 /* Status line: one size, steady digits. */
 #root.is-board .boardSpeed,
 #root.is-board .boardNextSend {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-}
-
-#root.is-board .boardCheck {
-  min-height: 24px;
-  font-size: 13px;
 }
 
 #root.is-board input[type="checkbox"] {
@@ -1012,18 +602,6 @@
   font-weight: 600;
 }
 
-#root.is-board .boardPanel .boardIconButton,
-#root.is-board .boardPanel .programRow button {
-  width: 32px;
-  min-width: 0;
-  padding: 0;
-}
-
-#root.is-board .boardPanel .programRow .programRowUse {
-  width: auto;
-  padding: 0 var(--chrome-space-2);
-}
-
 #root.is-board .boardPanel button.boardDiscard,
 #root.is-board .boardPanel #boardDiscardHeld {
   color: #ff9f95;
@@ -1046,10 +624,6 @@
 #root.is-board .boardNextHint {
   font-size: 12px;
   color: var(--board-text-secondary);
-}
-
-#root.is-board .boardNextCountdown {
-  font-variant-numeric: tabular-nums;
 }
 
 #root.is-board .boardChunk,
@@ -1082,12 +656,6 @@
 
 #root.is-board .boardSiteError {
   color: var(--board-problem);
-}
-
-#root.is-board .boardNextEdit,
-#root.is-board .boardDraftEdit {
-  font-size: 18px;
-  font-weight: 600;
 }
 
 #root.is-board .boardSiteActions .boardIconButton {
@@ -1149,41 +717,12 @@
   background: var(--chrome-bg-control-hover);
 }
 
-/* Cards (the board's copy only): one inset for the card, its progress bar and New card. */
-#root.is-board #display {
-  --display-margin: var(--chrome-space-5);
-}
-
-#root.is-board #display .boardNewCard {
-  right: var(--chrome-space-5);
-}
-
 #root.is-board #display .displayCountdown {
   height: 4px;
 }
 
 #root.is-board #display .displayCountdownFill {
   border-radius: 2px;
-}
-
-#root.is-board #display .transcript-meta-label,
-#root.is-board #display .transcript-time {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--board-text-secondary);
-}
-
-#root.is-board #display .transcript-meta-label {
-  letter-spacing: 0.06em;
-}
-
-#root.is-board #display .transcript-time {
-  font-variant-numeric: tabular-nums;
-}
-
-#root.is-board #display .transcript-text {
-  font-size: 18px;
-  font-weight: 600;
 }
 
 #root.is-board #display .transcript-delete {
@@ -1257,42 +796,10 @@
 #root.is-board .boardPanel button.boardChunkEdit {
   height: auto;
   min-height: 0;
-  overflow-wrap: anywhere;
-}
-
-/* Cards: New card sits in normal flow under the stack, never over card text. */
-#root.is-board #display {
-  grid-template-rows: minmax(0, 1fr) auto auto;
-}
-
-#root.is-board #display .boardNewCard {
-  position: static;
-  justify-self: end;
-  margin: var(--chrome-space-2) var(--display-margin) var(--chrome-space-2) 0;
-}
-
-/* Round 9: the two column boundaries are draggable. Each divider is a grid item over the gap. */
-#root.is-board .boardColumnDivider {
-  position: relative;
-  grid-row: 2 / 4;
-  align-self: stretch;
-  width: 12px;
   padding: 0;
-  cursor: col-resize;
-  touch-action: none;
-  z-index: 4;
-}
-
-#root.is-board #boardLeftDivider {
-  grid-column: 1;
-  justify-self: end;
-  margin-right: -10px;
-}
-
-#root.is-board #boardRightDivider {
-  grid-column: 3;
-  justify-self: start;
-  margin-left: -10px;
+  line-height: 1.35;
+  font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
 #root.is-board .boardColumnDivider::after {
@@ -1313,23 +820,1725 @@
   transition: none;
 }
 
-/* The open-TV button and TV full screen share one slot; display above would beat the hidden attribute. */
-#root.is-board .boardStatusBar #openOutput {
-  display: flex;
-  align-items: center;
-  gap: var(--chrome-space-2);
-  width: auto;
-  min-width: 0;
-  padding: 0 10px;
+/*
+ * HIG direction. The board is a fixed top bar of five groups, one centre column built around the next
+ * card, an amber banner row that appears only when the reader is not getting cards, an inset-list
+ * left and right column, and the TV as a small thumbnail rather than a wall of cards.
+ *
+ *   topbar
+ *   left | notes, banner, next card, TV strip, composer | right
+ */
+#root.is-board {
+  grid-template-columns: var(--board-left-width, 300px) minmax(0, 1fr) var(--board-right-width, 340px);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "topbar topbar topbar"
+    "left notes right"
+    "left banner right"
+    "left next right"
+    "left cards right"
+    "left composer right";
+  gap: 0 var(--chrome-space-2);
+  padding: var(--chrome-space-2);
 }
 
-#root.is-board .boardStatusBar #openOutput .buttonLabel {
+#root.is-board .boardOnly {
+  display: flex;
+}
+
+#root.is-board #panel {
+  display: none;
+}
+
+/* The bottom manual bar is the board's composer: the same input and Show now, pinned under the TV strip. */
+#root.is-board #manualBar {
+  grid-area: composer;
   display: block;
+  padding: 0;
+}
+
+#boardLeft,
+#boardRight {
+  grid-row: 2 / -1;
+}
+
+#root.is-board #boardStatusBar,
+#root.is-board #boardNotes,
+#root.is-board #boardBanner,
+#root.is-board #boardNext,
+#root.is-board #boardTvStrip,
+#root.is-board #display {
+  margin-bottom: var(--chrome-space-2);
+}
+
+/* ---- Top bar: five groups with fixed widths, never wrapping ---- */
+#root.is-board .boardStatusBar {
+  grid-area: topbar;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--chrome-space-3);
+  height: 52px;
+  padding: 0 var(--chrome-space-3);
+  border-radius: var(--chrome-radius-md);
+  background: var(--chrome-bg);
+  border: 1px solid var(--chrome-separator);
+  color: var(--chrome-text);
+  font-size: 13px;
+  overflow: hidden;
+}
+
+#root.is-board .boardStatusBar [hidden],
+#root.is-board .boardStatusBar .railButton[hidden],
+#root.is-board .boardStatusBar #startListening:disabled,
+#root.is-board .boardStatusBar #stopListening:disabled {
+  display: none;
+}
+
+.boardGroup,
+.boardSlot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.boardSpacer {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.boardDivider {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  background: var(--chrome-separator);
+}
+
+.keyCap {
+  display: none;
+  padding: 3px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--board-text-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+#root.is-board .keyCap {
+  display: inline-block;
+}
+
+/* Status capsule: dot, word, elapsed. The tint follows the rail's own level, so the classifier is unchanged. */
+#root.is-board .boardStatusSlot {
+  width: 176px;
+}
+
+#root.is-board .boardStatusBar .railStatus {
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  gap: var(--chrome-space-2);
+  border-radius: 18px;
+  background: var(--chrome-bg-control);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#root.is-board .boardStatusBar .railStatusWord {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--chrome-text);
+}
+
+.railStatusElapsed {
+  display: none;
+}
+
+#root.is-board .railStatusElapsed {
+  display: block;
+  margin-left: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--board-text-secondary);
+}
+
+#root.is-board .boardStatusBar .railStatus:has(.is-level-listening) {
+  background: rgba(48, 209, 88, 0.14);
+  border-color: rgba(48, 209, 88, 0.32);
+}
+
+#root.is-board .boardStatusBar .railStatus:has(.is-level-paused),
+#root.is-board .boardStatusBar .railStatus:has(.is-level-silence) {
+  background: rgba(255, 210, 122, 0.14);
+  border-color: rgba(255, 210, 122, 0.5);
+}
+
+#root.is-board .boardStatusBar .railStatus:has(.is-level-problem) {
+  background: rgba(255, 69, 58, 0.16);
+  border-color: rgba(255, 69, 58, 0.5);
+}
+
+/* Buttons moved in from the rail: one height, a word on every one, key caps where there is a key. */
+#root.is-board .boardStatusBar .railButton,
+#root.is-board .boardStatusBar .boardSendNow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--chrome-space-2);
+  height: 36px;
+  min-height: 36px;
+  padding: 0 var(--chrome-space-3);
+  border-radius: var(--chrome-radius-sm);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
 }
 
-#root.is-board .boardStatusBar #boardToolSlot > [hidden] {
+#root.is-board .boardStatusBar .railButton .buttonLabel {
+  display: inline;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+#root.is-board .boardStatusBar #startListening,
+#root.is-board .boardStatusBar #stopListening {
+  width: 144px;
+}
+
+#root.is-board .boardStatusBar #pauseAi,
+#root.is-board .boardStatusBar #undo {
+  width: 104px;
+}
+
+#root.is-board .boardStatusBar .boardSendNow {
+  width: 112px;
+  font-weight: 600;
+  background: var(--chrome-accent-fill);
+  border-color: var(--chrome-accent-fill);
+  color: #ffffff;
+}
+
+#root.is-board .boardStatusBar .boardSendNow:disabled {
+  background: var(--chrome-bg-control);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+#root.is-board .boardStatusBar .boardSendNow .keyCap {
+  background: rgba(0, 0, 0, 0.2);
+  color: #ffffff;
+}
+
+/* Mode: one segmented control. */
+#root.is-board .boardStatusBar .modeGrid {
+  display: flex;
+  gap: 0;
+  height: 36px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--chrome-bg-control);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#root.is-board .boardStatusBar .modeGrid .mode {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--chrome-radius-sm);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+#root.is-board .boardStatusBar .modeGrid .mode .mode-label {
+  display: block;
+  opacity: 1;
+  font-size: 13px;
+}
+
+#root.is-board .boardStatusBar .modeGrid .mode .mode-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* TV capsule: opens the popover. */
+.boardTvGroup {
+  position: relative;
+  flex: none;
+}
+
+.boardTvCapsule {
+  display: flex;
+  align-items: center;
+  gap: var(--chrome-space-2);
+  width: 196px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--chrome-bg-control);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.boardTvCapsule[data-state="warn"] {
+  background: rgba(255, 210, 122, 0.14);
+  border-color: rgba(255, 210, 122, 0.5);
+}
+
+.boardTvCapsule[data-state="problem"] {
+  background: rgba(255, 69, 58, 0.16);
+  border-color: rgba(255, 69, 58, 0.5);
+}
+
+.boardTvCapsule:popover-open {
+  background: var(--chrome-bg-control-hover);
+}
+
+.boardTvCapsule .boardChevron {
+  margin-left: auto;
+}
+
+.boardChevron {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.boardTvDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--board-text-tertiary);
+}
+
+.boardTvDot[data-state="ok"] {
+  background: #34c759;
+}
+
+.boardTvDot[data-state="warn"] {
+  background: #ffd27a;
+}
+
+.boardTvDot[data-state="problem"] {
+  background: var(--board-problem);
+}
+
+.boardTvStatus {
+  font-size: 13px;
+}
+
+/* Display, board layout and Settings icons at the far end, then a gap, a divider and Clear. */
+#root.is-board .boardStatusBar #boardToolSlot .iconButton,
+#root.is-board .boardStatusBar #boardToolSlot .railButton {
+  width: 36px;
+  min-width: 36px;
+  padding: 0;
+}
+
+#root.is-board .boardStatusBar #boardToolSlot .buttonLabel {
   display: none;
+}
+
+#root.is-board .boardStatusBar #boardToolSlot .iconButton {
+  height: 36px;
+  min-height: 36px;
+  border-radius: var(--chrome-radius-sm);
+}
+
+#root.is-board .boardStatusBar #clear {
+  width: 116px;
+  color: #ff9f95;
+}
+
+#root.is-board .boardStatusBar #clear.is-armed {
+  background: rgba(255, 69, 58, 0.2);
+  border-color: rgba(255, 69, 58, 0.65);
+  color: #ffb4a8;
+  font-weight: 600;
+}
+
+/* Below the 1496 design width the bar compacts in three steps so nothing clips or wraps: key caps go and
+   widths follow their words; then the buttons keep only their icons (each already carries an
+   aria-label and a title); then the TV capsule keeps only its dot and chevron. */
+@media (max-width: 1495px) {
+  #root.is-board .boardStatusBar .keyCap {
+    display: none;
+  }
+
+  #root.is-board .boardStatusBar #startListening,
+  #root.is-board .boardStatusBar #stopListening,
+  #root.is-board .boardStatusBar #pauseAi,
+  #root.is-board .boardStatusBar #undo,
+  #root.is-board .boardStatusBar .boardSendNow {
+    width: auto;
+  }
+
+  #root.is-board .boardStatusSlot {
+    width: 168px;
+  }
+
+  .boardTvCapsule {
+    width: 176px;
+  }
+}
+
+@media (max-width: 1439px) {
+  #root.is-board .boardStatusBar {
+    gap: var(--chrome-space-2);
+  }
+
+  #root.is-board .boardStatusBar .railButton:not(#boardToolSlot .railButton):not([popover] .railButton) .buttonLabel,
+  #root.is-board .boardStatusBar .modeGrid .mode .mode-label {
+    display: none;
+  }
+
+  #root.is-board .boardStatusBar #startListening,
+  #root.is-board .boardStatusBar #stopListening,
+  #root.is-board .boardStatusBar #pauseAi,
+  #root.is-board .boardStatusBar #undo,
+  #root.is-board .boardStatusBar #clear,
+  #root.is-board .boardStatusBar .modeGrid .mode {
+    width: 36px;
+    min-width: 36px;
+    padding: 0;
+  }
+
+  #root.is-board .boardStatusBar .modeGrid .mode {
+    width: 32px;
+    min-width: 32px;
+    justify-content: center;
+  }
+
+  #root.is-board .boardStatusBar #clear.is-armed {
+    width: auto;
+    padding: 0 var(--chrome-space-3);
+  }
+
+  #root.is-board .boardStatusBar #clear.is-armed #clearLabel {
+    display: inline;
+  }
+
+  #root.is-board .boardStatusSlot {
+    width: 182px;
+  }
+
+  .boardTvCapsule {
+    width: 150px;
+  }
+}
+
+@media (max-width: 1100px) {
+  #root.is-board .boardStatusBar .railStatus {
+    padding: 0 10px;
+  }
+
+  .boardTvCapsule {
+    width: 56px;
+    padding: 0 12px;
+    justify-content: space-between;
+  }
+
+  .boardTvCapsule .boardTvStatus {
+    display: none;
+  }
+}
+
+/* ---- TV popover: platform popover anchored under the capsule ---- */
+.boardTvPopover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 304px;
+  padding: 14px;
+  overflow: visible;
+  border-radius: var(--chrome-radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--chrome-bg-elevated);
+  color: var(--chrome-text);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+.boardTvPopover:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.boardPopoverTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.boardPopoverNote {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--board-text-secondary);
+}
+
+.boardGroupLabel {
+  margin: 0;
+  padding: 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--board-text-secondary);
+}
+
+.boardInset {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--chrome-radius-md);
+  background: var(--chrome-bg-control);
+  border: 1px solid var(--chrome-separator);
+  overflow: hidden;
+}
+
+.boardInset > * + *,
+.boardSwitches > * + * {
+  border-top: 1px solid var(--chrome-separator);
+}
+
+.boardInsetRow {
+  display: flex;
+  align-items: center;
+  gap: var(--chrome-space-3);
+  min-height: 48px;
+  padding: 9px 12px;
+}
+
+.boardOpenRow:empty,
+.boardOpenRow:has(> [hidden]) {
+  display: none;
+}
+
+.boardOpenRow {
+  padding: 0;
+}
+
+.boardOpenRow #openOutput {
+  width: 100%;
+  height: 48px;
+  border: 0;
+  border-radius: 0;
+  justify-content: flex-start;
+  gap: var(--chrome-space-3);
+  padding: 0 12px;
+  background: transparent;
+}
+
+/* Full screen and Hold TV are switches. The moved Full screen button keeps its handler and its pressed state. */
+.boardSwitches #fullscreen,
+.boardSwitchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--chrome-space-3);
+  width: 100%;
+  min-height: 48px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.boardSwitches #fullscreen[hidden] {
+  display: none;
+}
+
+.boardSwitches #fullscreen .controlIcon {
+  display: none;
+}
+
+.boardSwitches #fullscreen .buttonLabel {
+  flex: 1 1 auto;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.boardSwitches #fullscreen::after,
+.boardSwitchRow input[type="checkbox"] {
+  content: "";
+  flex: none;
+  appearance: none;
+  position: relative;
+  width: 40px;
+  height: 24px;
+  min-width: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #505055;
+  cursor: pointer;
+}
+
+.boardSwitches #fullscreen::after {
+  display: block;
+  background:
+    radial-gradient(circle at 12px 12px, #ffffff 9px, transparent 10px) no-repeat 2px 0 / 24px 24px,
+    #505055;
+  transition: background-position 120ms ease;
+}
+
+.boardSwitches #fullscreen[aria-pressed="true"]::after {
+  background:
+    radial-gradient(circle at 12px 12px, #ffffff 9px, transparent 10px) no-repeat 16px 0 / 24px 24px,
+    var(--chrome-accent-fill);
+}
+
+.boardSwitchRow input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: left 120ms ease;
+}
+
+.boardSwitchRow input[type="checkbox"]:checked {
+  background: var(--chrome-accent-fill);
+}
+
+.boardSwitchRow input[type="checkbox"]:checked::after {
+  left: 18px;
+}
+
+.boardSwitchText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.boardSwitchTitle {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.boardSwitchNote {
+  font-size: 12px;
+  color: var(--board-text-secondary);
+}
+
+.boardReadyRow {
+  min-height: 44px;
+}
+
+/* The ready dot reads as a check in the popover; the state word beside it carries the meaning. */
+.boardReady .readyCheckDot {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  background: none;
+  border-radius: 0;
+  flex: none;
+  position: relative;
+}
+
+.boardReady .readyCheckDot::before {
+  content: "\2013";
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  font-size: 14px;
+  line-height: 16px;
+  color: var(--board-text-tertiary);
+}
+
+.boardReady .readyCheckDot.is-ready::before {
+  content: "\2713";
+  color: var(--board-ok);
+}
+
+.boardReady .readyCheckDot.is-not-ready::before {
+  content: "!";
+  font-weight: 700;
+  color: var(--board-problem);
+}
+
+.boardReadyName {
+  flex: 1 1 auto;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.boardReadyState {
+  font-size: 12px;
+  color: var(--board-text-secondary);
+}
+
+.boardPopoverRun {
+  align-self: flex-start;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: var(--chrome-radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* ---- Notes (rail messages) and the amber banner ---- */
+#root.is-board .boardNotes {
+  grid-area: notes;
+  display: none;
+  align-items: center;
+  gap: var(--chrome-space-3);
+}
+
+#root.is-board .boardNotes:has(.railNote:not(:empty)),
+#root.is-board .boardNotes:has(.boardOtherController:not([hidden])) {
+  display: flex;
+}
+
+.boardNoteSlot {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#root.is-board .boardNotes .railNote {
+  margin: 0;
+}
+
+#root.is-board .boardBanner {
+  grid-area: banner;
+  align-items: center;
+  gap: var(--chrome-space-3);
+  padding: 10px 12px 10px 14px;
+  border-radius: var(--chrome-radius-md);
+  background: rgba(128, 78, 18, 0.38);
+  border: 1px solid rgba(255, 210, 122, 0.55);
+  color: var(--chrome-text);
+}
+
+#root.is-board .boardBanner[hidden] {
+  display: none;
+}
+
+.boardBannerIcon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: #ffd27a;
+}
+
+.boardBannerText {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.boardBannerText > p {
+  margin: 0;
+}
+
+.boardBannerTitle {
+  font-size: 14px;
+  font-weight: 650;
+  color: #ffd27a;
+}
+
+.boardBannerDetail {
+  margin-top: 1px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+#root.is-board .boardBanner .boardBannerAction {
+  flex: none;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: var(--chrome-radius-sm);
+  background: #ffd27a;
+  border-color: #ffd27a;
+  color: #2a1d08;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* ---- The next card: the largest object on the board ---- */
+#root.is-board #boardNext {
+  grid-area: next;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+
+#root.is-board #boardNext[data-warning="true"] .boardNextCard {
+  border-color: #ffd27a;
+}
+
+#root.is-board .boardNextCard {
+  --edge: rgba(255, 138, 105, 0.78);
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 20px 80px 18px 44px;
+  border-radius: var(--chrome-radius-lg);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.042));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+#root.is-board .boardNextCard::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  background: var(--edge);
+}
+
+#root.is-board .boardNextCard[data-card-mode="information"] {
+  --edge: rgba(120, 183, 255, 0.75);
+}
+
+#root.is-board .boardNextCard[data-card-mode="song"] {
+  --edge: rgba(120, 220, 190, 0.72);
+}
+
+#root.is-board .boardNextCard[data-card-mode="prayer"] {
+  --edge: rgba(243, 201, 105, 0.78);
+}
+
+#root.is-board #boardNext[data-empty="true"] .boardNextCard {
+  --edge: rgba(120, 183, 255, 0.75);
+}
+
+#root.is-board .boardNextMeta {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  color: var(--board-text-secondary);
+}
+
+#root.is-board .boardNextMeta[hidden] {
+  display: none;
+}
+
+#root.is-board .boardNextMeta b {
+  color: var(--chrome-text);
+  font-weight: 600;
+}
+
+#root.is-board .boardNextMeta .mode-icon {
+  width: 16px;
+  height: 16px;
+}
+
+#root.is-board .boardNextRow {
+  grid-row: 2;
+  align-self: center;
+  align-items: flex-start;
+}
+
+/* The reader's typeface at 36px, so a line breaks where it will on a 1920 wide TV. */
+#root.is-board .boardNextEdit {
+  width: 100%;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #f5f7fb;
+  font-family: 'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  font-size: 36px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+  field-sizing: content;
+  resize: none;
+}
+
+#root.is-board .boardNextEdit::placeholder {
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--board-text-secondary);
+  text-shadow: none;
+}
+
+#root.is-board .boardNextEdit[hidden] {
+  display: none;
+}
+
+#root.is-board .boardNextSent {
+  opacity: 0.5;
+}
+
+.boardNextRing {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  width: 52px;
+  height: 52px;
+}
+
+.boardNextRing svg {
+  width: 52px;
+  height: 52px;
+  transform: rotate(-90deg);
+}
+
+.boardRingTrack,
+.boardRingFill {
+  fill: none;
+  stroke-width: 4;
+}
+
+.boardRingTrack {
+  stroke: rgba(255, 255, 255, 0.12);
+}
+
+.boardRingFill {
+  stroke: var(--chrome-accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 250ms linear;
+}
+
+.boardRingNumber {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boardRingFill {
+    transition: none;
+  }
+}
+
+#root.is-board #boardNext[data-empty="true"] .boardNextRing {
+  visibility: hidden;
+}
+
+#root.is-board .boardNextHeard {
+  grid-row: 3;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--chrome-separator);
+  font-size: 13px;
+  color: var(--board-text-secondary);
+}
+
+#root.is-board .boardNextHeard[hidden] {
+  display: none;
+}
+
+.boardNextHeard b {
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.boardNextActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+#root.is-board .boardNextActions .boardBigButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--chrome-space-2);
+  height: 44px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+#root.is-board .boardNextActions .boardBigSend {
+  background: var(--chrome-accent-fill);
+  border-color: var(--chrome-accent-fill);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+#root.is-board .boardNextActions .boardBigSend .keyCap {
+  background: rgba(0, 0, 0, 0.2);
+  color: #ffffff;
+}
+
+#root.is-board .boardNextActions .boardBigReject {
+  color: #ff9f95;
+}
+
+.boardNextInfo {
+  margin-left: auto;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.boardNextInfo > p {
+  margin: 0;
+  color: var(--board-text-secondary);
+}
+
+#root.is-board .boardNextHead .boardNextQueue {
+  margin-right: auto;
+}
+
+/* Quiet text actions in a panel header. */
+#root.is-board .boardPanel button.boardTextAction,
+#root.is-board button.boardTextAction {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--chrome-accent);
+}
+
+#root.is-board .boardPanel button.boardDiscard.boardTextAction {
+  color: #ff9f95;
+}
+
+#root.is-board .boardNextHead .boardTitle,
+#root.is-board #boardWaiting .boardTitle {
+  margin-right: 0;
+}
+
+#root.is-board #boardWaiting .boardNextHead .boardDiscard {
+  margin-left: auto;
+}
+
+/* ---- TV strip: the thumbnail is the real display, scaled to 240 x 135 by its type size ---- */
+#root.is-board .boardTvStrip {
+  grid-area: cards;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  height: 159px;
+  align-self: start;
+  padding: 12px 16px 12px 276px;
+  border-radius: var(--chrome-radius-md);
+  background: var(--chrome-bg);
+  border: 1px solid var(--chrome-separator);
+}
+
+.boardTvStrip p {
+  margin: 0;
+}
+
+.boardTvNow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--board-text-secondary);
+}
+
+#root.is-board .boardTvStrip .boardNextSend {
+  margin: 0;
+  font-size: 12px;
+  color: var(--board-text-secondary);
+}
+
+/* 1920 wide becomes 240 wide, so every em-based size is 1/8 of the TV's: type 84px to 10.5px, and the
+   rem and viewport based card padding and gaps below are the TV's values at the same scale. */
+#root.is-board #display {
+  grid-area: cards;
+  position: relative;
+  z-index: 1;
+  align-self: start;
+  justify-self: start;
+  width: 240px;
+  height: 135px;
+  margin: 12px 0 0 12px;
+  --font-size: 10.5px;
+  --display-margin: 4.5%;
+  --display-countdown-size: 2px;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+#root.is-board #display .transcript-viewport {
+  padding-block: 2px;
+  scrollbar-gutter: auto;
+  overflow: hidden;
+}
+
+#root.is-board #display .transcript-stack {
+  gap: 2.7px;
+  padding-bottom: 2px;
+}
+
+#root.is-board #display .transcript-item {
+  padding: 2.2px 2.6px 2.2px 3.2px;
+  border-radius: 3px;
+  border-width: 0.5px;
+  box-shadow: none;
+  backdrop-filter: none;
+  animation: none;
+}
+
+#root.is-board #display .transcript-item::before {
+  width: 0.7px;
+}
+
+#root.is-board #display .transcript-source,
+#root.is-board #display .transcript-delete,
+#root.is-board #display .boardNewCard,
+#root.is-board #display .boardSourceDivider,
+#root.is-board #display .transcript-time,
+#root.is-board #display .transcript-meta-label,
+#root.is-board #display .transcript-meta:not(:has(.transcript-speaker, .transcript-meta-value)) {
+  display: none;
+}
+
+#root.is-board #display .transcript-meta {
+  margin-bottom: 1.4px;
+  font-size: 2px;
+}
+
+#root.is-board #display .transcript-icon {
+  width: 3px;
+  height: 3px;
+}
+
+#root.is-board #display .displayCountdown {
+  height: 2px;
+}
+
+/* A website on the TV: the thumbnail says so, dark like the TV's frame. */
+#root.is-board #display[data-website="true"]::after {
+  content: attr(data-website-label);
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: inherit;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  background: #0a0b10;
+  box-shadow: none;
+  /* The margin-guide rule in layout.css fades this pseudo in from 0, so say it is shown. */
+  opacity: 1;
+  transition: none;
+  color: #b8bfcd;
+  font-size: 9px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ---- Left and right columns: inset lists ---- */
+#root.is-board .boardChunk {
+  align-items: flex-start;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+#root.is-board .boardWaitingList {
+  flex: 0 1 auto;
+  gap: 0;
+  border-radius: var(--chrome-radius-md);
+  background: var(--chrome-bg-elevated);
+  border: 1px solid var(--chrome-separator);
+}
+
+#root.is-board .boardWaitingList:empty {
+  display: none;
+}
+
+#root.is-board .boardChunk + .boardChunk {
+  border-top: 1px solid var(--chrome-separator);
+}
+
+/* At rest a line is its words and its age; the remove button takes the age's place on hover or focus. */
+#root.is-board .boardChunk {
+  position: relative;
+}
+
+#root.is-board .boardChunkRemove {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  opacity: 0;
+}
+
+#root.is-board .boardChunk:hover .boardChunkRemove,
+#root.is-board .boardChunk:focus-within .boardChunkRemove {
+  opacity: 1;
+}
+
+#root.is-board .boardChunk:hover .boardChunkAge,
+#root.is-board .boardChunk:focus-within .boardChunkAge {
+  opacity: 0;
+}
+
+#root.is-board .boardChunk--interim {
+  border-style: solid;
+  color: var(--board-text-secondary);
+}
+
+.boardChunkAge {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--board-text-secondary);
+}
+
+#root.is-board .boardSiteList {
+  gap: 0;
+  border-radius: var(--chrome-radius-md);
+  background: var(--chrome-bg-elevated);
+  border: 1px solid var(--chrome-separator);
+}
+
+#root.is-board .boardSiteList:empty {
+  display: none;
+}
+
+#root.is-board .boardSite {
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 0;
+}
+
+/* The grip and the pencil appear on hover or focus; the symbol and Show are what rests on the row. */
+#root.is-board .boardSite {
+  position: relative;
+}
+
+#root.is-board .boardSiteHandle {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 12px;
+}
+
+#root.is-board .boardSiteName {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+#root.is-board .boardSiteKind {
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  vertical-align: -3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--board-text-secondary);
+}
+
+#root.is-board .boardSiteEdit {
+  opacity: 0;
+}
+
+#root.is-board .boardSite:hover .boardSiteEdit,
+#root.is-board .boardSite:focus-within .boardSiteEdit {
+  opacity: 1;
+}
+
+#root.is-board .boardPanel button.boardSiteShow {
+  flex: none;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+#root.is-board .boardSite + .boardSite {
+  border-top: 1px solid var(--chrome-separator);
+}
+
+#root.is-board .boardSite[data-showing="true"] {
+  background: transparent;
+  box-shadow: inset 3px 0 0 var(--chrome-accent);
+}
+
+#root.is-board .boardSiteEditor {
+  border-radius: 0;
+}
+
+/* Speakers: name, mode capsule, a check on the active one. Edit opens renaming and removing. */
+#boardSpeakersWho {
+  order: 5;
+  margin-top: auto;
+}
+
+.boardSpeakersHint {
+  order: 1;
+}
+
+#root.is-board #boardSpeakers .boardEditList {
+  flex: 0 1 auto;
+}
+
+#root.is-board #boardSpeakers .programList {
+  gap: 0;
+  border-radius: var(--chrome-radius-md);
+  background: var(--chrome-bg-elevated);
+  border: 1px solid var(--chrome-separator);
+  overflow: hidden;
+}
+
+#root.is-board #boardSpeakers .programRow {
+  display: flex;
+  align-items: center;
+  gap: var(--chrome-space-2);
+  min-height: 44px;
+  padding: 4px 12px 4px 30px;
+  position: relative;
+  cursor: pointer;
+}
+
+#root.is-board #boardSpeakers .programRow + .programRow {
+  border-top: 1px solid var(--chrome-separator);
+}
+
+#root.is-board #boardSpeakers .programRow[data-active="true"] {
+  box-shadow: inset 3px 0 0 var(--chrome-accent);
+}
+
+#root.is-board #boardSpeakers .programRow[data-active="true"]::before {
+  content: "\2713";
+  position: absolute;
+  left: 12px;
+  color: var(--chrome-accent);
+  font-size: 13px;
+}
+
+#root.is-board #boardSpeakers .programRowName {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+#root.is-board #boardSpeakers .programRowMode {
+  display: block;
+  flex: none;
+  appearance: none;
+  height: auto;
+  min-height: 0;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+  background: rgba(255, 138, 105, 0.18);
+  color: #ffb29e;
+}
+
+#root.is-board #boardSpeakers .programRowMode:has(option[value="information"]:checked) {
+  background: rgba(120, 183, 255, 0.18);
+  color: #9ccbff;
+}
+
+#root.is-board #boardSpeakers .programRowMode:has(option[value="prayer"]:checked),
+#root.is-board #boardSpeakers .programRowMode:has(option[value="song"]:checked) {
+  background: rgba(243, 201, 105, 0.18);
+  color: #f3c969;
+}
+
+#root.is-board #boardSpeakers .programRow button {
+  display: none;
+}
+
+/* In view mode Use stays in the tab order: clipped away until it has focus, then a visible pill. */
+#root.is-board #boardSpeakers:not([data-editing="true"]) .programRow button.programRowUse {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#root.is-board #boardSpeakers:not([data-editing="true"]) .programRow button.programRowUse:focus-visible {
+  position: static;
+  width: auto;
+  height: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 12px;
+  overflow: visible;
+  clip-path: none;
+  flex: none;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] .programRow {
+  cursor: default;
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] .programRowName {
+  pointer-events: auto;
+  padding: 0 6px;
+  border: 1px solid var(--chrome-separator);
+  background: var(--chrome-bg-control);
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] .programRowMode {
+  pointer-events: auto;
+}
+
+#root.is-board #boardSpeakers[data-editing="true"] .programRow button:not(.programRowUse) {
+  display: grid;
+  place-items: center;
+}
+
+/* The deck is one collapsed row that opens the sliders. */
+#root.is-board #boardDeck {
+  flex: 0 0 auto;
+  padding: 0;
+  overflow: hidden;
+}
+
+#root.is-board .boardPanel button.boardDeckToggle {
+  display: flex;
+  align-items: center;
+  gap: var(--chrome-space-3);
+  width: 100%;
+  height: auto;
+  min-height: 58px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.boardDeckText {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.boardDeckSummary {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--board-text-secondary);
+}
+
+#root.is-board #boardDeck[data-open="true"] .boardChevron {
+  transform: rotate(90deg);
+}
+
+#root.is-board #boardDeck .boardDeckBody {
+  display: none;
+  flex-direction: column;
+  gap: var(--chrome-space-3);
+  padding: 0 12px 12px;
+}
+
+#root.is-board #boardDeck[data-open="true"] .boardDeckBody {
+  display: flex;
+}
+
+#root.is-board #boardDeck .boardSpeed {
+  margin: 0;
+  font-size: 12px;
+  color: var(--board-text-secondary);
+}
+
+/* The two column boundaries run the full height under the bar. */
+#root.is-board .boardColumnDivider {
+  position: relative;
+  grid-row: 2 / -1;
+  align-self: stretch;
+  width: 12px;
+  padding: 0;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 4;
+}
+
+#root.is-board #boardLeftDivider {
+  grid-column: 1;
+  justify-self: end;
+  margin-right: -10px;
+}
+
+#root.is-board #boardRightDivider {
+  grid-column: 3;
+  justify-self: start;
+  margin-left: -10px;
+}
+
+/* ---- Composer: the manual line, pinned at the bottom of the centre column ---- */
+#root.is-board .manualBarInner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--chrome-radius-md);
+  background: var(--chrome-bg);
+  border: 1px solid var(--chrome-separator);
+}
+
+#root.is-board .manualBarInner .manualLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#root.is-board #manualInput {
+  flex: 1 1 auto;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+#root.is-board #addManual {
+  flex: none;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  background: rgba(10, 132, 255, 0.22);
+  border-color: rgba(10, 132, 255, 0.55);
+  color: #ffffff;
+}
+
+#root.is-board .manualBarInner .boardComposerKey {
+  pointer-events: none;
+}
+
+#root.is-board #boardSpeakers .programList:empty {
+  display: none;
+}
+
+/* ---- Frame match: header counts, bordered bar buttons, composer key, External content ---- */
+#root.is-board #boardWaitingCount {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--board-text-secondary);
+}
+
+#root.is-board #boardSpeakers .boardNextHead .boardTitle,
+#root.is-board #boardSignVideo .boardNextHead .boardTitle {
+  margin-right: auto;
+}
+
+/* Start or Stop, Pause, Undo and the tool icons read as buttons, with the same neutral fill as Edit. */
+#root.is-board .boardStatusBar #boardControlSlot .railButton,
+#root.is-board .boardStatusBar #boardToolSlot .iconButton,
+#root.is-board .boardStatusBar #boardToolSlot .railButton {
+  background: var(--chrome-bg-control);
+  border: 1px solid var(--chrome-separator);
+}
+
+#root.is-board .manualBarInner {
+  position: relative;
+}
+
+#root.is-board #addManual {
+  width: 104px;
+  padding: 0;
+}
+
+/* The key cap sits inside the field's right end, left of Show now (button 104, gap 10, padding 10, inset 10). */
+#root.is-board .manualBarInner .boardComposerKey {
+  position: absolute;
+  right: 134px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+#root.is-board #boardSpeakers .boardIconButton {
+  border: 1px solid var(--chrome-separator);
+}
+
+#root.is-board #boardSpeakersWho .boardIconButton,
+#root.is-board #boardSpeakersWho button {
+  border: 1px solid var(--chrome-separator);
+}
+
+#root.is-board #boardSignVideo .boardSiteList {
+  flex: 0 0 auto;
+}
+
+/* Back to cards lives in the banner and on the Showing row, so the panel does not repeat it. */
+#root.is-board #boardSignVideoBack {
+  display: none;
+}
+
+#root.is-board #boardSignVideo[data-showing="true"] {
+  border-color: var(--chrome-separator);
+}
+
+#root.is-board #boardSignVideoState {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.boardSiteSub {
+  display: block;
+  margin-left: 24px;
+  line-height: 1.3;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--board-text-secondary);
+}
+
+#root.is-board .boardPanel button.boardSiteShow[aria-pressed="true"] {
+  background: rgba(255, 210, 122, 0.16);
+  border-color: rgba(255, 210, 122, 0.5);
+  color: #ffd27a;
+}
+
+#root.is-board .boardSite[data-showing="true"] .boardSiteKind {
+  color: #ffd27a;
+}
+
+/* The countdown lives on the card now, so the strip does not repeat it. */
+#root.is-board .boardTvStrip .boardNextSend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A notch joins the popover to its capsule. */
+.boardTvPopover::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: 82px;
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  background: var(--chrome-bg-elevated);
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.boardSwitches #fullscreen .buttonLabel::after {
+  content: "Ask the TV window to fill its screen";
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--board-text-secondary);
+}
+
+#root.is-board .boardTvStrip {
+  position: relative;
+}
+
+.boardSwitches #fullscreen .buttonLabel,
+.boardSwitchTitle {
+  font-weight: 600;
+}
+
+/* ---- Loop 2: specificity fixes and sizes as drawn ---- */
+#root.is-board .boardPanel button.boardSiteHandle {
+  width: 12px;
+  min-width: 12px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+
+#root.is-board .boardSwitchRow input[type="checkbox"] {
+  width: 40px;
+  min-width: 40px;
+  height: 24px;
+}
+
+#root.is-board .boardTvPopover {
+  width: 332px;
+}
+
+#root.is-board .boardSwitches #fullscreen,
+#root.is-board .boardSwitchRow,
+#root.is-board .boardReadyRow {
+  min-height: 48px;
+}
+
+#root.is-board .boardDeckToggle .boardTitle {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+#root.is-board .boardPanel button.boardDeckToggle {
+  min-height: 46px;
+  padding: 6px 12px;
+}
+
+#root.is-board .boardPanel button.boardDeckToggle .controlIcon {
+  width: 16px;
+  height: 16px;
 }

@@ -195,3 +195,10 @@ export function isTranscriptNearBottom(viewport, threshold = 96) {
   const remaining = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
   return remaining <= threshold;
 }
+
+// Whole cards only: a card whose top edge has gone past the viewport's top is hidden. The newest card
+// is never hidden: one taller than the viewport shows clipped, because a blank TV is worse than a
+// card cut at the top. Takes the cards in order, oldest first; returns which to hide.
+export function clippedCardFlags(cards, viewportTop) {
+  return cards.map((card, index) => index < cards.length - 1 && card.getBoundingClientRect().top < viewportTop - 0.5);
+}

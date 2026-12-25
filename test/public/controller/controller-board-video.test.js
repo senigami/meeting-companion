@@ -30,7 +30,7 @@ function fakeElement(extra = {}) {
   };
 }
 
-// One website row is [grip, name, pencil, send arrow]; the arrow becomes Back to cards on the showing row.
+// One website row is [grip, name, pencil, Show]; Show reads Showing and becomes Back to cards on the showing row.
 const row = (elements, index) => elements.boardSignVideoList.children[index];
 const sendButton = (elements, index) => row(elements, index).children[3];
 
@@ -111,10 +111,10 @@ test('the board renders the interval in force in its status bar', () => {
 });
 
 test('the TV status says it is showing a website only while the TV window is connected', () => {
-  assert.equal(describeTvStatus({ connected: true, videoShowing: false }), 'TV window: connected');
-  assert.equal(describeTvStatus({ connected: false, videoShowing: false }), 'TV window: not connected');
-  assert.equal(describeTvStatus({ connected: false, videoShowing: true }), 'TV window: not connected');
-  assert.equal(describeTvStatus({ connected: true, videoShowing: true }), 'TV is showing a website');
+  assert.equal(describeTvStatus({ connected: true, videoShowing: false }), 'TV connected');
+  assert.equal(describeTvStatus({ connected: false, videoShowing: false }), 'TV not connected');
+  assert.equal(describeTvStatus({ connected: false, videoShowing: true }), 'TV not connected');
+  assert.equal(describeTvStatus({ connected: true, videoShowing: true }), 'TV showing website');
 });
 
 test('saved links fill the External content list as plain rows, and the pencil opens an inline editor that saves, reorders and deletes', () => {
@@ -176,10 +176,14 @@ test('Show website frames a web page in the TV page', () => {
   sendButton(elements, 0).click();
 
   assert.deepEqual(calls.at(-1), ['show', 'Church site', 'https://example.org/watch?v=abc']);
-  assert.equal(elements.boardTvStatus.textContent, 'TV is showing a website');
+  assert.equal(elements.boardTvStatus.textContent, 'TV showing website');
   assert.equal(elements.boardSignVideoBack.hidden, false);
   assert.equal(row(elements, 0).dataset.showing, 'true', 'the showing row is highlighted');
-  assert.equal(sendButton(elements, 0).attributes['aria-label'], 'Back to cards', 'its arrow becomes Back to cards');
+  assert.equal(sendButton(elements, 0).title, 'Back to cards', 'its Show button becomes Back to cards');
+  assert.equal(sendButton(elements, 0).textContent, 'Showing');
+  assert.ok(sendButton(elements, 0).attributes['aria-label'].startsWith('Showing'), 'its accessible name contains its visible text');
+  assert.equal(sendButton(elements, 0).attributes['aria-pressed'], undefined, 'no pressed state that contradicts the name');
+  assert.equal(sendButton(elements, 1).textContent, 'Show', 'a row that is not on the TV reads Show');
   assert.equal(sendButton(elements, 1).disabled, true, 'other rows wait until the website is taken off');
   assert.match(elements.boardSignVideoState.textContent, /TV is showing a website: Church site/);
   assert.equal(ctx.state.videoShowing.label, 'Church site');
@@ -194,7 +198,7 @@ test('an old saved link that still carries openInTv shows in the frame like any 
   sendButton(elements, 2).click();
   assert.deepEqual(calls.at(-1), ['show', 'Frame-blocked site', 'https://example.org/blocked']);
   assert.equal(ctx.state.videoShowing.direct, true, 'framed in the TV page, which keeps answering');
-  assert.equal(elements.boardTvStatus.textContent, 'TV is showing a website');
+  assert.equal(elements.boardTvStatus.textContent, 'TV showing website');
 
   elements.boardSignVideoBack.click();
   assert.deepEqual(calls.at(-1), ['hide']);
@@ -255,7 +259,7 @@ test('the board follows the TV window while a website shows: silence from it mea
 
   board.setTvConnected(false);
   assert.equal(elements.root.classList.contains('is-board'), false);
-  assert.equal(elements.boardTvStatus.textContent, 'TV window: not connected');
+  assert.equal(elements.boardTvStatus.textContent, 'TV not connected');
   assert.ok(ctx.state.videoShowing, 'letting go of the website is the controller\'s job, not the board\'s');
 });
 
@@ -270,13 +274,13 @@ test('a video that failed leaves its notice on the board, and a direct video the
   ctx.state.videoNotice = '';
   ctx.state.videoShowing = { label: 'Direct file', turnedOnHold: true, direct: true };
   board.setTvConnected(false);
-  assert.equal(elements.boardTvStatus.textContent, 'TV window: not connected', 'a direct video does not excuse a TV that is gone');
+  assert.equal(elements.boardTvStatus.textContent, 'TV not connected', 'a direct video does not excuse a TV that is gone');
   assert.equal(elements.boardTvStatus.dataset.problem, 'false', 'the board is already off, so it does not shout');
 });
 
 test('column widths clamp to 240 / 480 / 240 and fall back to the defaults on junk', () => {
-  assert.deepEqual(clampBoardColumns(null), { left: 300, right: 360 });
-  assert.deepEqual(clampBoardColumns({ left: 'x', right: undefined }), { left: 300, right: 360 });
+  assert.deepEqual(clampBoardColumns(null), { left: 300, right: 340 });
+  assert.deepEqual(clampBoardColumns({ left: 'x', right: undefined }), { left: 300, right: 340 });
   assert.deepEqual(clampBoardColumns({ left: 100, right: 50 }, 1496), { left: 240, right: 240 });
   // 1496 less 32 of padding and gaps leaves 1464; the centre keeps 480, so the sides share 984.
   assert.deepEqual(clampBoardColumns({ left: 700, right: 360 }, 1496, 'left'), { left: 624, right: 360 });
@@ -288,7 +292,7 @@ test('the column dividers drag, step with the arrow keys, reset on double-click,
   const saved = [];
   const { elements, properties } = page({ storage: { getItem: () => '{"left":260,"right":"junk"}', setItem: (key, value) => saved.push([key, value]), removeItem() {} } });
   assert.equal(properties['--board-left-width'], '260px', 'the saved width is applied');
-  assert.equal(properties['--board-right-width'], '360px', 'an unreadable one is the default');
+  assert.equal(properties['--board-right-width'], '340px', 'an unreadable one is the default');
 
   const left = elements.boardLeftDivider;
   left.listeners.pointerdown({ clientX: 300, pointerId: 1, preventDefault() {} });
@@ -300,18 +304,18 @@ test('the column dividers drag, step with the arrow keys, reset on double-click,
   left.listeners.pointerup();
   left.listeners.pointermove({ clientX: 900 });
   assert.equal(properties['--board-left-width'], '240px', 'a released pointer does not drag');
-  assert.deepEqual(saved.at(-1), ['boardColumns', '{"left":240,"right":360}']);
+  assert.deepEqual(saved.at(-1), ['boardColumns', '{"left":240,"right":340}']);
 
   left.listeners.keydown({ key: 'ArrowRight', preventDefault() {} });
   assert.equal(properties['--board-left-width'], '256px');
   const right = elements.boardRightDivider;
   right.listeners.keydown({ key: 'ArrowLeft', preventDefault() {} });
-  assert.equal(properties['--board-right-width'], '376px', 'the right boundary moving left widens the right column');
+  assert.equal(properties['--board-right-width'], '356px', 'the right boundary moving left widens the right column');
   right.listeners.pointerdown({ clientX: 1000, pointerId: 1, preventDefault() {} });
   right.listeners.pointermove({ clientX: 1400 });
   assert.equal(properties['--board-right-width'], '240px');
   right.listeners.dblclick();
-  assert.equal(properties['--board-right-width'], '360px');
+  assert.equal(properties['--board-right-width'], '340px');
   left.listeners.dblclick();
   assert.equal(properties['--board-left-width'], '300px');
 });

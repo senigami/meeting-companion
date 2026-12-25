@@ -28,7 +28,9 @@ dialog.settingsOverlay[hidden] {
 
 .settingsOverlay.settingsModal {
   width: min(960px, calc(100vw - 2rem));
-  max-height: min(860px, calc(100dvh - 2rem));
+  /* Fixed, so the sidebar and the close button stay where they are from one pane to the next; the detail
+     pane scrolls inside it. */
+  height: min(720px, calc(100dvh - 2rem));
   margin: auto;
   overflow: hidden;
   display: grid;
@@ -183,15 +185,26 @@ dialog.settingsOverlay[hidden] {
 }
 
 .settingsNavItem {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
+  height: 36px;
+  min-height: 36px;
   text-align: left;
-  padding: var(--chrome-space-2) var(--chrome-space-3);
+  padding: 0 var(--chrome-space-3);
   border-radius: var(--chrome-radius-sm);
+  border-color: transparent;
   background: transparent;
-  color: var(--chrome-text-secondary);
+  color: rgba(255, 255, 255, 0.78);
   font-size: 13px;
   font-weight: 500;
+}
+
+.settingsNavItem .controlIcon {
+  flex: none;
+  width: 16px;
+  height: 16px;
 }
 
 /* The unconditional `display: block` above beats the browser's own `[hidden] { display: none }`,
@@ -201,9 +214,12 @@ dialog.settingsOverlay[hidden] {
   display: none;
 }
 
+/* The selected row is a fill with white text: white on --chrome-accent-fill is 4.70:1. */
 .settingsNavItem[aria-current='true'] {
-  background: var(--chrome-bg-control);
-  color: var(--chrome-accent);
+  background: var(--chrome-accent-fill);
+  border-color: var(--chrome-accent-fill);
+  color: #ffffff;
+  font-weight: 600;
 }
 
 .settingsDetail {
@@ -211,7 +227,17 @@ dialog.settingsOverlay[hidden] {
   overflow-y: auto;
   padding: var(--chrome-space-4);
   display: grid;
+  /* The dialog is a fixed height, so without this the grid rows stretch and cards grow blank gaps. */
+  align-content: start;
   gap: var(--chrome-space-4);
+}
+
+.settingsPaceNote {
+  display: none;
+}
+
+#root.is-board .settingsPaceNote {
+  display: block;
 }
 
 .settingsDetail [data-settings-section][hidden] {
@@ -696,4 +722,201 @@ button.providerOption.active .providerStatus {
 
 .signVideoList[hidden] {
   display: none;
+}
+
+/*
+ * Settings type and controls, one scale: 11px caps for a group, 13px for a field label (600), 12px for its
+ * note. On and off settings are switches, and every select shares one look.
+ */
+.settingsDetail .section-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--chrome-text-secondary);
+}
+
+.settingsDetail label,
+.settingsDetail .range-head label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.settingsDetail .field-note {
+  font-size: 12px;
+  color: var(--chrome-text-secondary);
+}
+
+.settingsCheckboxRow {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--chrome-space-4);
+  min-height: 44px;
+}
+
+.settingsDetail input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 40px;
+  min-width: 40px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #505055;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.settingsDetail input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: left 120ms ease;
+}
+
+.settingsDetail input[type="checkbox"]:checked {
+  background: var(--chrome-accent-fill);
+}
+
+.settingsDetail input[type="checkbox"]:checked::after {
+  left: 18px;
+}
+
+.settingsDetail select {
+  height: 32px;
+  min-width: 220px;
+  padding: 0 8px 0 12px;
+  border-radius: var(--chrome-radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--chrome-bg-control);
+  color: var(--chrome-text);
+  font-size: 13px;
+}
+
+/* Timing reads as one inset list: the name and its note on the left, the control on the right. */
+.settingsDetail [data-settings-section="timing"] .settingsStack {
+  gap: 0;
+  border-radius: var(--chrome-radius-md);
+  background: var(--chrome-bg-elevated);
+  border: 1px solid var(--chrome-separator);
+  overflow: hidden;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > * + * {
+  border-top: 1px solid var(--chrome-separator);
+}
+
+.settingsDetail [data-settings-section="timing"] .range-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+  grid-template-areas: "head control" "note control";
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 2px;
+  padding: 12px 14px;
+}
+
+.settingsDetail [data-settings-section="timing"] .range-field .range-head {
+  grid-area: head;
+}
+
+.settingsDetail [data-settings-section="timing"] .range-field > input,
+.settingsDetail [data-settings-section="timing"] .range-field > select {
+  grid-area: control;
+}
+
+.settingsDetail [data-settings-section="timing"] .range-field > .field-note {
+  grid-area: note;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > .field-note,
+.settingsDetail [data-settings-section="timing"] .settingsCheckboxRow {
+  padding: 12px 14px;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > .field-note {
+  margin: 0;
+}
+
+.settingsDetail [data-settings-section="timing"] {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.settingsDetail [data-settings-section="timing"] .range-field {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* Group labels sit between the inset lists, so each group is its own rounded box of rows. */
+.settingsDetail [data-settings-section="timing"] .settingsStack {
+  gap: 0;
+  background: none;
+  border: 0;
+  overflow: visible;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > .settingsGroupLabel {
+  margin: 14px 0 6px;
+  border: 0;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > .settingsPaceNote + .settingsGroupLabel,
+.settingsDetail [data-settings-section="timing"] .settingsStack > .range-field:first-child {
+  margin-top: 0;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.range-field, .settingsCheckboxRow) {
+  background: var(--chrome-bg-elevated);
+  border: 1px solid var(--chrome-separator);
+  border-width: 0 1px 1px;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.settingsGroupLabel, .settingsPaceNote) + :is(.range-field, .settingsCheckboxRow) {
+  border-width: 1px;
+  border-radius: var(--chrome-radius-md) var(--chrome-radius-md) 0 0;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.range-field, .settingsCheckboxRow):has(+ .settingsGroupLabel),
+.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.range-field, .settingsCheckboxRow):has(+ .field-note) {
+  border-radius: 0 0 var(--chrome-radius-md) var(--chrome-radius-md);
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.settingsGroupLabel, .settingsPaceNote) + :is(.range-field, .settingsCheckboxRow):has(+ .settingsGroupLabel),
+.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.settingsGroupLabel, .settingsPaceNote) + :is(.range-field, .settingsCheckboxRow):has(+ .field-note) {
+  border-radius: var(--chrome-radius-md);
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > .field-note {
+  padding: 8px 2px 0;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > .settingsPaceNote {
+  padding: 0;
+  margin: 0 0 6px;
+}
+
+#root.is-board .settingsDetail input[type="checkbox"],
+#root .settingsDetail input[type="checkbox"] {
+  width: 40px;
+  min-width: 40px;
+  height: 24px;
+}
+
+.settingsHeader {
+  height: 52px;
+  min-height: 52px;
+  padding-top: 0;
+  padding-bottom: 0;
 }

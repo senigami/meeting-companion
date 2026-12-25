@@ -22,7 +22,7 @@ The source tree is organized by responsibility, not by build artifact. The clien
 | `public/controller/view.js` | DOM/view updates for the display and helper panel. |
 | `public/controller/demo-feed.js` | Demo/sample stream used for live visual debugging. |
 | `public/controller/rail-collapse.js` | Toggles the operator rail between full width and a 64px icon-only strip and persists the choice. |
-| `public/output.html` | The TV window: a display-only page with the card stack, the countdown bar and a corner dot. No rail, settings or controls. |
+| `public/output.html` | The TV window: a display-only page with the card stack, the countdown bar, a website title card and a quiet-feed line. No rail, settings or controls. |
 | `public/output/output.js` | Boots the TV window: subscribes to snapshots and draws them with the controller's own renderer. Makes no network calls. |
 | `public/controller/controller-board.js` | Controller board mode: when it is on, the hold-and-review panel, the waiting-block editor and the board keys. |
 | `public/styles/board.css` | Board layout, all scoped under `#root.is-board`. |

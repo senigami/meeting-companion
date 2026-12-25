@@ -53,14 +53,14 @@ const RAIL_STATUS_WORDS = {
   paused: 'Paused',
   manual: 'Manual',
   problem: 'Problem',
-  // "Check mic" rather than "Problem": prolonged silence while listening is genuinely ambiguous --
+  // "No speech heard" rather than "Problem": prolonged silence while listening is genuinely ambiguous --
   // it is exactly as consistent with a long prayer or reflective pause (normal in this room) as
   // with a dead microphone. Treating it as a confirmed "Problem" would be crying wolf during a
   // moment of silence that deserves quiet, not an alarm; saying nothing at all is the failure this
   // whole watchdog exists to prevent. A fourth, gentler level is the honest middle: visible and
   // persistent (loud enough to notice), but not styled or announced as urgently as a confirmed
   // fatal error (not loud enough to panic over).
-  silence: 'Check mic',
+  silence: 'No speech heard',
   // Confirmed, not speculative: trimBucket only ever drops the oldest speech once the buffer has
   // actually overflowed (BUCKET_MAX_CHARS), which only happens during a sustained summarizer
   // outage. Distinct wording from 'problem' -- this is INV-13 (silent loss of speech the reader
@@ -933,7 +933,7 @@ export function updateClearButton(ctx) {
   if (!button) return;
   const armed = Boolean(ctx.state.clearArmed);
   if (ctx.dom.clearLabel) {
-    ctx.dom.clearLabel.textContent = armed ? 'Confirm?' : 'Clear';
+    ctx.dom.clearLabel.textContent = armed ? 'Clear all?' : 'Clear';
   }
   button.setAttribute('aria-label', armed ? 'Confirm clear all lines' : 'Clear all lines');
   button.title = armed ? 'Confirm clear all lines' : 'Clear all lines';
@@ -1144,6 +1144,8 @@ export function renderReadyCheck(ctx) {
   renderReadyCheckRow(ctx.dom.readyCheckMicDot, ctx.dom.readyCheckMicFix, mic.ready, {
     fix: MIC_FIX_TEXT[mic.reason] || '',
     mirror: ctx.dom.boardReadyMicDot,
+    stateNode: ctx.dom.boardReadyMicState,
+    stateWord: { ready: 'Ready', notReady: 'Not ready', unchecked: 'Not checked' },
     name: 'Mic',
     unchecked: !mic.ready && mic.reason === 'unknown'
   });
@@ -1154,6 +1156,12 @@ export function renderReadyCheck(ctx) {
       ? 'Claude key is missing. Add one in AI services, or switch to OpenAI.'
       : 'OpenAI key is missing. Add one in AI services, or switch to Claude.',
     mirror: ctx.dom.boardReadyAiDot,
+    stateNode: ctx.dom.boardReadyAiState,
+    stateWord: {
+      ready: activeSummaryProvider === 'claude' ? 'Claude ready' : 'OpenAI ready',
+      notReady: 'Key missing',
+      unchecked: 'Not checked'
+    },
     name: 'AI'
   });
 
@@ -1167,6 +1175,8 @@ export function renderReadyCheck(ctx) {
   renderReadyCheckRow(ctx.dom.readyCheckDisplayDot, ctx.dom.readyCheckDisplayFix, displayReady, {
     fix: 'TV window not connected. Open it again with Open TV window.',
     mirror: ctx.dom.boardReadyDisplayDot,
+    stateNode: ctx.dom.boardReadyDisplayState,
+    stateWord: { ready: 'Connected', notReady: 'Not connected', unchecked: 'Not checked' },
     name: 'TV'
   });
   if (videoShowing && ctx.dom.readyCheckDisplayFix) {
@@ -1194,7 +1204,7 @@ function checkAiReady(ctx) {
   return activeSummaryProvider === 'claude' ? Boolean(ctx.state.anthropicReady) : Boolean(ctx.state.openAiReady);
 }
 
-function renderReadyCheckRow(dot, fixNode, ready, { fix, mirror, name, unchecked = false } = {}) {
+function renderReadyCheckRow(dot, fixNode, ready, { fix, mirror, stateNode, stateWord, name, unchecked = false } = {}) {
   if (dot) {
     dot.classList?.toggle?.('is-ready', ready);
     dot.classList?.toggle?.('is-not-ready', !ready && !unchecked);
@@ -1207,6 +1217,10 @@ function renderReadyCheckRow(dot, fixNode, ready, { fix, mirror, name, unchecked
     const label = ready ? `${name} ready` : unchecked ? `${name} not checked yet` : `${name} not ready. ${fix || ''}`.trim();
     mirror.setAttribute?.('aria-label', label);
     mirror.title = label;
+  }
+  // The popover's ready check says it in a word as well, so a state never rides on a colour alone.
+  if (stateNode && stateWord) {
+    stateNode.textContent = ready ? stateWord.ready : unchecked ? stateWord.unchecked : stateWord.notReady;
   }
   if (fixNode) {
     fixNode.textContent = ready ? '' : fix || '';

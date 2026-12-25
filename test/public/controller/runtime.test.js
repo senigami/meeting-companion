@@ -872,6 +872,33 @@ test('stopping listening idles the progress bar', async () => {
   });
 });
 
+test('the runtime stamps when listening began, keeps it through a pause resume, and clears it on Stop', async () => {
+  const driver = { id: 'browser', async start() {}, async stop() {}, setMode() {} };
+  let now = 1000;
+
+  await withRuntimeHarness({
+    createTranscriptionDriverFn: () => driver,
+    createSummarizationDriverFn: () => ({ id: 'openai', summarize: async () => ({ line: '' }) }),
+    nowFn: () => now
+  }, async ({ ctx, runtime }) => {
+    assert.equal(ctx.state.listeningSince ?? null, null);
+    await runtime.startListening();
+    assert.equal(ctx.state.listeningSince, 1000);
+
+    now = 9000;
+    await runtime.startListening({ force: true });
+    assert.equal(ctx.state.listeningSince, 1000, 'an internal resume continues the same session');
+
+    await runtime.stopListening();
+    assert.equal(ctx.state.listeningSince, null);
+
+    now = 12000;
+    await runtime.startListening();
+    assert.equal(ctx.state.listeningSince, 12000);
+    await runtime.stopListening();
+  });
+});
+
 test('a scheduled tick that finds the previous summarize call still in flight freezes the progress bar instead of restarting a fresh sweep', async () => {
   const driver = {
     id: 'browser',
@@ -3493,7 +3520,7 @@ test('arming clear and letting the timeout elapse reverts without clearing anyth
 
     assert.equal(ctx.state.clearArmed, true);
     assert.equal(ctx.state.transcriptItems.length, 2);
-    assert.equal(elements.clearLabel.textContent, 'Confirm?');
+    assert.equal(elements.clearLabel.textContent, 'Clear all?');
     assert.equal(elements.clear.getAttribute('aria-label'), 'Confirm clear all lines');
 
     pendingTimer?.();
@@ -3738,7 +3765,7 @@ test('clearing an already-empty transcript does not overwrite the undo snapshot'
   });
 });
 
-test('silence watchdog fires "Check mic" after 45s of no transcript events while listening', async () => {
+test('silence watchdog fires "No speech heard" after 45s of no transcript events while listening', async () => {
   const driver = {
     id: 'browser',
     label: 'Browser',
@@ -3794,7 +3821,7 @@ test('silence watchdog fires "Check mic" after 45s of no transcript events while
 
     assert.equal(ctx.state.railStatusLevel, 'silence');
     assert.equal(elements.railStatusDot.classList.contains('is-level-silence'), true);
-    assert.equal(elements.railStatusWord.textContent, 'Check mic');
+    assert.equal(elements.railStatusWord.textContent, 'No speech heard');
     assert.match(elements.status.textContent, /No transcript activity for 45s/);
     assert.match(elements.status.textContent, /check the microphone|switch to manual/i);
     // A gentler, unconfirmed signal -- not styled or announced as a confirmed fatal problem.
@@ -3876,7 +3903,7 @@ test('a normal pause shows the existing silence message, not the audio-quality o
     // not elbow the existing silence message aside.
     capturedDeps.onSustainedCondition({ condition: 'quiet', active: true, at: currentTime });
     assert.equal(ctx.state.railStatusLevel, 'silence', 'quiet must not outrank an already-active silence message');
-    assert.equal(elements.railStatusWord.textContent, 'Check mic');
+    assert.equal(elements.railStatusWord.textContent, 'No speech heard');
   });
 });
 
@@ -3979,7 +4006,7 @@ test('the silence watchdog never clobbers a confirmed problem, even after 45s of
       runOnePendingCheck();
     }
 
-    // The watchdog must not silently downgrade a confirmed problem into "Check mic" -- that would
+    // The watchdog must not silently downgrade a confirmed problem into "No speech heard" -- that would
     // send the operator to the microphone when the real fault is elsewhere.
     assert.equal(ctx.state.railStatusLevel, 'problem');
     assert.equal(elements.railStatusDot.classList.contains('is-level-problem'), true);

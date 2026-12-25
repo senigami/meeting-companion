@@ -930,7 +930,7 @@ export function createRuntime(ctx, deps = {}) {
     ctx.state.lastTranscriptEventAt = nowFn();
     if (wasSilent) {
       // The watchdog fired; an event just arrived, so the alarm is over. Recover to the plain
-      // "Listening" status rather than leaving the gentler "Check mic" note stuck on screen.
+      // "Listening" status rather than leaving the gentler "No speech heard" note stuck on screen.
       updateStatus(ctx, 'Listening.', { level: 'listening' });
     }
   }
@@ -3157,6 +3157,9 @@ export function createRuntime(ctx, deps = {}) {
       // stop/pause/loop logic depends on that. Whether a microphone is actually live comes from
       // the driver's own `isLive` via activeTranscriptionStatusLevel().
       ctx.state.listening = true;
+      // When listening began, for the board's elapsed clock: a Pause resume (force) keeps it, only a
+      // genuine Start press begins a new one.
+      if (!force || !ctx.state.listeningSince) ctx.state.listeningSince = nowFn();
       ctx.dom.startListening.disabled = true;
       ctx.dom.stopListening.disabled = false;
       // Cato, PR #149 round 4: stopListening() clearing `paused` closes the Stop door, but Pause ->
@@ -3177,7 +3180,7 @@ export function createRuntime(ctx, deps = {}) {
       // states its own level (manual while replaying, problem when the recording could not be
       // loaded or holds no lines), and overwriting that here would both claim a live microphone
       // and wipe a real failure the operator needs to see. The silence watchdog is meaningless
-      // too -- a gap in a recording is not a dead microphone, so "Check mic" would be a lie.
+      // too -- a gap in a recording is not a dead microphone, so "No speech heard" would be a lie.
       // A resume (force) that finds the rail on Problem because summarizing failed must not hide it:
       // restarting the microphone says nothing about the summarizer. A microphone Problem is
       // different, the fresh start just succeeded and any new failure reports itself.
@@ -3202,6 +3205,7 @@ export function createRuntime(ctx, deps = {}) {
 
   async function stopListening() {
     ctx.state.listening = false;
+    ctx.state.listeningSince = null;
     // Only the timer goes: Chrome delivers the final for a pending utterance after stop(), and it has
     // to be trimmed against the head already sent. The next Start clears the rest.
     cancelSplitTimer();
@@ -3728,6 +3732,11 @@ export function createRuntime(ctx, deps = {}) {
     setHoldTv: (on) => cardHold.setHeld(on),
     holdState: () => ({
       cards: cardHold.entries().map(heldText),
+      // What was said, for the card's "Heard" line on the board.
+      heard: cardHold.entries().map((entry) => entry.items[0]?.sourceText || ''),
+      // The mode each card will go out in, which can differ from the mode selected now.
+      modes: cardHold.entries().map((entry) => entry.mode),
+      speakers: cardHold.entries().map((entry) => entry.speaker || ''),
       remainingMs: cardHold.headRemainingMs(),
       editing: cardHold.isEditing(),
       held: cardHold.isHeld(),

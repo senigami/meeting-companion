@@ -18,19 +18,80 @@
   background: var(--accent);
 }
 
-/* Placeholder look for "controller silent"; the real design is the owner's call. */
-.silentDot {
+/* The controller has gone quiet: words, not a dot, so the reader knows to wait and nothing is mistaken
+   for a lost screen. Sits low over the cards in the reader's own face. */
+.quietLine {
   position: fixed;
-  right: 12px;
-  bottom: 12px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--warning-border);
+  inset-inline: clamp(2rem, 5vw, 5.5rem);
+  bottom: clamp(1rem, 2.4vw, 2.75rem);
+  margin: 0;
+  padding: 0.35em 0.9em;
+  border-radius: 0.4em;
+  background: rgba(128, 78, 18, 0.88);
+  border: 3px solid rgba(255, 210, 122, 0.7);
+  color: #ffd27a;
+  font-family: 'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  font-size: clamp(1.5rem, 3.4vw, 4rem);
+  font-weight: 650;
+  line-height: 1.1;
+  text-align: center;
+  z-index: 5;
 }
 
-.silentDot[hidden] {
+.quietLine[hidden] {
   display: none;
+}
+
+/* Cards carry words and nothing else: the mode stays as the colour edge, the clock time and the mode
+   label go. A header card keeps its name, and a card with no name has no meta row at all. */
+.outputShell .transcript-time,
+.outputShell .transcript-meta-label,
+.outputShell .transcript-meta:not(:has(.transcript-speaker, .transcript-meta-value)) {
+  display: none;
+}
+
+/* Whole cards only: one that would be cut by the top edge is hidden until the stack settles. */
+.outputShell .transcript-item.isClipped {
+  visibility: hidden;
+}
+
+/* The title card shows a website's name for a moment before the page behind it. */
+.siteTitle {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  background: #0a0b10;
+  color: #f5f7fb;
+  font-family: 'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+}
+
+.siteTitle[hidden] {
+  display: none;
+}
+
+.siteTitleKind,
+.siteTitleText {
+  margin: 0;
+  text-align: center;
+}
+
+.siteTitleKind {
+  font-size: clamp(1rem, 2.3vw, 2.75rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #b8bfcd;
+}
+
+.siteTitleText {
+  max-width: 90%;
+  font-size: clamp(2.5rem, 6.9vw, 8.25rem);
+  font-weight: 650;
+  line-height: 1.05;
 }
 
 /* Display only: nothing here can be edited or deleted. */
@@ -55,7 +116,8 @@
   width: 100%;
   height: 100%;
   border: 0;
-  background: #fff;
+  /* Dark, never white, while the site loads. */
+  background: #0a0b10;
 }
 
 .outputShell .display-panel[hidden] {

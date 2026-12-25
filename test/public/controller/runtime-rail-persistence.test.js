@@ -97,7 +97,7 @@ for (const [condition, word, notePattern, raise, clear] of [
   });
 }
 
-test('the same tick leaves "Check mic" up while the silence note is active, until a transcript event arrives', async () => {
+test('the same tick leaves "No speech heard" up while the silence note is active, until a transcript event arrives', async () => {
   await withLiveRuntime(null, async ({ ctx, elements, runtime, deps, clk, setReply }) => {
     // Silence is raised by the watchdog: step its 5s re-check past the 45s threshold.
     for (let i = 0; i < 9; i += 1) {
@@ -105,7 +105,7 @@ test('the same tick leaves "Check mic" up while the silence note is active, unti
       clk.runNext();
     }
     assert.equal(ctx.state.railStatusLevel, 'silence');
-    assert.equal(elements.railStatusWord.textContent, 'Check mic');
+    assert.equal(elements.railStatusWord.textContent, 'No speech heard');
     const note = elements.railNote.textContent;
     assert.notEqual(note, '');
 
@@ -113,7 +113,7 @@ test('the same tick leaves "Check mic" up while the silence note is active, unti
       setReply(reply);
       seedChunk(ctx, `Something was said for ${label}.`);
       await runtime.summarizeCurrentText();
-      assert.equal(elements.railStatusWord.textContent, 'Check mic', `${label}: the rail word must stay`);
+      assert.equal(elements.railStatusWord.textContent, 'No speech heard', `${label}: the rail word must stay`);
       assert.equal(elements.railNote.textContent, note, `${label}: the note must stay`);
     }
 
