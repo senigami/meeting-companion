@@ -39,8 +39,9 @@ test('the board stylesheet is imported like the others and scopes everything und
   assert.match(entry, /@import url\("\.\/styles\/board\.css"\);/);
   const css = await read('../../public/styles/board.css');
   assert.match(css, /#root\.is-board\s*\{[^}]*display|#root\.is-board\s*\{[^}]*grid-template-areas/s);
-  // The TV's shared viewer settings are untouched: the compact display is a board-only override.
-  assert.match(css, /#root\.is-board #display\s*\{[^}]*--font-size:\s*18px/s);
+  // The TV's shared viewer settings are untouched: the thumbnail is a board-only override, the TV's
+  // 84px type at 240 of its 1920 pixels.
+  assert.match(css, /#root\.is-board #display\s*\{[^}]*width:\s*240px;[^}]*height:\s*135px;[^}]*--font-size:\s*10\.5px/s);
   assert.doesNotMatch(css, /documentElement|applyViewerSettings/);
 });
 
@@ -72,4 +73,42 @@ test('the board hides the Song mode button, and only on the board', async () => 
   assert.match(html, /data-mode="song"/, 'the button stays in the markup for the board-off page');
   const rule = css.match(/\[data-mode="song"\]/g) || [];
   assert.equal(rule.length, 1, 'no other rule targets the song button');
+});
+
+test('the top bar is one row of five groups that never wraps, with Clear alone at the far end', async () => {
+  const html = await read('../../public/index.html');
+  const css = await read('../../public/styles/board.css');
+  const bar = html.slice(html.indexOf('<header id="boardStatusBar"'), html.indexOf('</header>'));
+  const order = ['boardStatusSlot', 'boardControlSlot', 'boardSendNow', 'boardModeSlot', 'boardTvCapsule', 'boardSpacer', 'boardToolSlot', 'boardDivider', 'boardClearSlot'];
+  const at = order.map((id) => bar.indexOf(id));
+  assert.ok(at.every((index) => index >= 0), 'every group is in the bar');
+  assert.deepEqual([...at].sort((a, b) => a - b), at, 'in this order');
+  assert.match(css, /#root\.is-board \.boardStatusBar\s*\{[^}]*flex-wrap:\s*nowrap;/s);
+});
+
+test('the board toggle has its own three-column symbol, apart from Display and Settings', async () => {
+  const html = await read('../../public/index.html');
+  assert.match(html, /<symbol id="icon-columns"/);
+  assert.match(html, /id="boardToggle"[\s\S]*?<use href="#icon-columns"><\/use>/);
+  assert.doesNotMatch(html.slice(html.indexOf('id="boardToggle"'), html.indexOf('id="outputStatus"')), /icon-panel-right/);
+});
+
+test('the amber banner and the TV popover are platform markup with no copied controls', async () => {
+  const html = await read('../../public/index.html');
+  assert.match(html, /id="boardBanner"[^>]*role="status"/);
+  assert.match(html, /id="boardTvPopover"[^>]*popover/);
+  assert.match(html, /id="boardTvCapsule"[^>]*popovertarget="boardTvPopover"/);
+  const css = await read('../../public/styles/base.css');
+  assert.match(css, /--chrome-accent-fill:\s*#0071e3;/);
+});
+
+test('Settings is a fixed dialog with a symbol on every nav row and no eyebrow', async () => {
+  const html = await read('../../public/index.html');
+  const css = await read('../../public/styles/settings.css');
+  const nav = html.slice(html.indexOf('<nav class="settingsNav"'), html.indexOf('</nav>'));
+  assert.equal((nav.match(/class="settingsNavItem"/g) || []).length, (nav.match(/<use href="#icon-/g) || []).length);
+  const header = html.slice(html.indexOf('<header class="settingsHeader"'), html.indexOf('</header>', html.indexOf('<header class="settingsHeader"')));
+  assert.doesNotMatch(header, /eyebrow/);
+  assert.match(css, /\.settingsOverlay\.settingsModal\s*\{[^}]*height:\s*min\(720px, calc\(100dvh - 2rem\)\);/s);
+  assert.match(css, /\.settingsNavItem\[aria-current='true'\]\s*\{[^}]*background:\s*var\(--chrome-accent-fill\);/s);
 });

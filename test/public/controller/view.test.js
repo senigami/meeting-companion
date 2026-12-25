@@ -961,7 +961,7 @@ test('updateStatus with a silence level shows a gentler, non-alert rail note dis
 
   updateStatus(ctx, 'No transcript activity for 45s. Check the microphone.', { level: 'silence' });
 
-  assert.equal(ctx.dom.railStatusWord.textContent, 'Check mic');
+  assert.equal(ctx.dom.railStatusWord.textContent, 'No speech heard');
   assert.equal(ctx.dom.railStatusDot.classList.contains('is-level-silence'), true);
   assert.equal(ctx.dom.railNote.textContent, '⏱ No transcript activity for 45s. Check the microphone.');
   assert.equal(ctx.dom.railNote.classList.contains('is-silence'), true);

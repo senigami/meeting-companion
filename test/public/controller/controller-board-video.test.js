@@ -111,10 +111,10 @@ test('the board renders the interval in force in its status bar', () => {
 });
 
 test('the TV status says it is showing a website only while the TV window is connected', () => {
-  assert.equal(describeTvStatus({ connected: true, videoShowing: false }), 'TV window: connected');
-  assert.equal(describeTvStatus({ connected: false, videoShowing: false }), 'TV window: not connected');
-  assert.equal(describeTvStatus({ connected: false, videoShowing: true }), 'TV window: not connected');
-  assert.equal(describeTvStatus({ connected: true, videoShowing: true }), 'TV is showing a website');
+  assert.equal(describeTvStatus({ connected: true, videoShowing: false }), 'TV connected');
+  assert.equal(describeTvStatus({ connected: false, videoShowing: false }), 'TV not connected');
+  assert.equal(describeTvStatus({ connected: false, videoShowing: true }), 'TV not connected');
+  assert.equal(describeTvStatus({ connected: true, videoShowing: true }), 'TV showing website');
 });
 
 test('saved links fill the External content list as plain rows, and the pencil opens an inline editor that saves, reorders and deletes', () => {
@@ -176,7 +176,7 @@ test('Show website frames a web page in the TV page', () => {
   sendButton(elements, 0).click();
 
   assert.deepEqual(calls.at(-1), ['show', 'Church site', 'https://example.org/watch?v=abc']);
-  assert.equal(elements.boardTvStatus.textContent, 'TV is showing a website');
+  assert.equal(elements.boardTvStatus.textContent, 'TV showing website');
   assert.equal(elements.boardSignVideoBack.hidden, false);
   assert.equal(row(elements, 0).dataset.showing, 'true', 'the showing row is highlighted');
   assert.equal(sendButton(elements, 0).attributes['aria-label'], 'Back to cards', 'its arrow becomes Back to cards');
@@ -194,7 +194,7 @@ test('an old saved link that still carries openInTv shows in the frame like any 
   sendButton(elements, 2).click();
   assert.deepEqual(calls.at(-1), ['show', 'Frame-blocked site', 'https://example.org/blocked']);
   assert.equal(ctx.state.videoShowing.direct, true, 'framed in the TV page, which keeps answering');
-  assert.equal(elements.boardTvStatus.textContent, 'TV is showing a website');
+  assert.equal(elements.boardTvStatus.textContent, 'TV showing website');
 
   elements.boardSignVideoBack.click();
   assert.deepEqual(calls.at(-1), ['hide']);
@@ -255,7 +255,7 @@ test('the board follows the TV window while a website shows: silence from it mea
 
   board.setTvConnected(false);
   assert.equal(elements.root.classList.contains('is-board'), false);
-  assert.equal(elements.boardTvStatus.textContent, 'TV window: not connected');
+  assert.equal(elements.boardTvStatus.textContent, 'TV not connected');
   assert.ok(ctx.state.videoShowing, 'letting go of the website is the controller\'s job, not the board\'s');
 });
 
@@ -270,7 +270,7 @@ test('a video that failed leaves its notice on the board, and a direct video the
   ctx.state.videoNotice = '';
   ctx.state.videoShowing = { label: 'Direct file', turnedOnHold: true, direct: true };
   board.setTvConnected(false);
-  assert.equal(elements.boardTvStatus.textContent, 'TV window: not connected', 'a direct video does not excuse a TV that is gone');
+  assert.equal(elements.boardTvStatus.textContent, 'TV not connected', 'a direct video does not excuse a TV that is gone');
   assert.equal(elements.boardTvStatus.dataset.problem, 'false', 'the board is already off, so it does not shout');
 });
 

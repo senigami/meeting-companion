@@ -44,6 +44,8 @@
   --chrome-text: rgba(255, 255, 255, 0.92);
   --chrome-text-secondary: rgba(255, 255, 255, 0.55);
   --chrome-accent: #0a84ff;
+  /* Any fill that carries white text. White on it is 4.70:1; white on --chrome-accent is 3.65:1. */
+  --chrome-accent-fill: #0071e3;
   --chrome-radius-sm: 6px;
   --chrome-radius-md: 10px;
   --chrome-radius-lg: 12px;
@@ -124,9 +126,9 @@ input:disabled {
 button.active,
 button.primary,
 button.source.active {
-  background: var(--chrome-accent);
+  background: var(--chrome-accent-fill);
   color: #ffffff;
-  border-color: var(--chrome-accent);
+  border-color: var(--chrome-accent-fill);
   box-shadow: none;
 }
 

@@ -129,9 +129,77 @@ export function describeWordsPerSecond(state) {
   return `${(words / seconds).toFixed(1)} words per second (${words} words every ${seconds}s)${unlocked}`;
 }
 
+// The words on the TV capsule; the popover and the banner say the longer version.
 export function describeTvStatus({ connected, videoShowing }) {
-  if (connected && videoShowing) return 'TV is showing a website';
-  return connected ? 'TV window: connected' : 'TV window: not connected';
+  if (connected && videoShowing) return 'TV showing website';
+  return connected ? 'TV connected' : 'TV not connected';
+}
+
+// The deck's collapsed row: what the reader is paced at and how long each card is held.
+export function describePace(state, holdSeconds) {
+  const pacing = state.pacing;
+  const words = pacing?.maxWords ?? state.summaryMaxWords;
+  const seconds = pacing?.intervalSeconds ?? state.summaryIntervalSeconds;
+  if (!Number.isFinite(words) || !Number.isFinite(seconds)) return '';
+  const why = pacing?.source === 'prayer' ? 'prayer' : pacing?.source === 'override' || state.speedLocked === false ? 'set by hand' : 'Auto';
+  return `${words} words every ${seconds}s, ${why}. Hold ${holdSeconds === 0 ? 'off' : `${holdSeconds}s`}.`;
+}
+
+// A short age for rows and lines: 9s, 3m.
+export function formatAgo(ms) {
+  const seconds = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+  return seconds < 90 ? `${seconds}s` : `${Math.round(seconds / 60)}m`;
+}
+
+export function formatElapsed(ms) {
+  const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const pair = (value) => String(value).padStart(2, '0');
+  return hours ? `${hours}:${pair(minutes)}:${pair(seconds)}` : `${pair(minutes)}:${pair(seconds)}`;
+}
+
+// The banner says why the reader is not getting cards. Exactly one reason shows, in this order: the
+// TV is gone, the TV is on a website or video, the TV is held, an edit has been left open. Mic
+// silence is not one of them: a quiet room is normal during prayer, so it stays a quiet word in the
+// status capsule.
+export function pickBoardBanner({ active, tvConnected, videoShowing, held, heldCount = 0, editing, editElapsedMs = 0 }) {
+  if (!active) return null;
+  if (!tvConnected) {
+    return {
+      reason: 'tv-gone',
+      title: 'The TV window is not connected',
+      detail: 'The reader is not getting cards. Open the TV window to bring them back.',
+      action: 'Open TV window'
+    };
+  }
+  if (videoShowing) {
+    return {
+      reason: 'website',
+      title: 'The TV is showing a website',
+      detail: `${videoShowing.label || 'A website'} is on the TV, so the reader is not getting cards.`,
+      action: 'Back to cards'
+    };
+  }
+  if (held) {
+    return {
+      reason: 'held',
+      title: 'The TV is held',
+      detail: heldCount ? `Nothing new goes out. ${heldCount} ${heldCount === 1 ? 'card is' : 'cards are'} held.` : 'Nothing new goes out until you resume.',
+      action: 'Resume cards'
+    };
+  }
+  if (editing && editElapsedMs >= EDIT_WARN_MS) {
+    const left = Math.max(0, Math.ceil((EDIT_LIMIT_MS - editElapsedMs) / 1000));
+    return {
+      reason: 'edit',
+      title: 'An edit is holding up the TV',
+      detail: `The original goes out in ${left}s unless you send this one.`,
+      action: 'Send now'
+    };
+  }
+  return null;
 }
 
 export function describeHoldCountdown({ remainingMs, editing, held, editElapsedMs }) {
@@ -166,6 +234,19 @@ export function bindControllerBoard(ctx, runtime, {
     toggle: $('boardToggle'),
     statusSlot: $('boardStatusSlot'),
     tvStatus: $('boardTvStatus'),
+    tvCapsule: $('boardTvCapsule'),
+    tvDot: $('boardTvDot'),
+    tvPopover: $('boardTvPopover'),
+    tvPopoverTitle: $('boardTvPopoverTitle'),
+    tvPopoverNote: $('boardTvPopoverNote'),
+    readyRun: $('boardReadyRun'),
+    banner: $('boardBanner'),
+    bannerTitle: $('boardBannerTitle'),
+    bannerDetail: $('boardBannerDetail'),
+    bannerAction: $('boardBannerAction'),
+    status: $('railStatus'),
+    statusElapsed: $('railStatusElapsed'),
+    startLabel: $('startListeningLabel'),
     speed: $('boardSpeed'),
     nextSend: $('boardNextSend'),
     sendNow: $('boardSendNow'),
@@ -178,7 +259,26 @@ export function bindControllerBoard(ctx, runtime, {
     rejectUndo: $('boardRejectUndo'),
     nextCard: $('boardNextCard'),
     nextEdit: $('boardNextEdit'),
-    nextProgress: $('boardNextProgress'),
+    nextRing: $('boardNextRingFill'),
+    nextRingNumber: $('boardNextRingNumber'),
+    nextSent: $('boardNextSent'),
+    nextHeard: $('boardNextHeard'),
+    nextHeardText: $('boardNextHeardText'),
+    nextTitle: $('boardNextTitle'),
+    nextSendButton: $('boardNextSendButton'),
+    nextEditButton: $('boardNextEditButton'),
+    nextHoldNote: $('boardNextHoldNote'),
+    tvStripTitle: $('boardTvStripTitle'),
+    tvNow: $('boardTvNow'),
+    tvNowDot: $('boardTvNowDot'),
+    tvSent: $('boardTvSent'),
+    waitingCount: $('boardWaitingCount'),
+    deckToggle: $('boardDeckToggle'),
+    deckSummary: $('boardDeckSummary'),
+    speakersPanel: $('boardSpeakers'),
+    speakersEdit: $('boardSpeakersEdit'),
+    speakersList: $('boardSpeakersList'),
+    composer: $('manualInput'),
     nextCountdown: $('boardNextCountdown'),
     nextQueue: $('boardNextQueue'),
     nextRejectButton: $('boardNextRejectButton'),
@@ -193,7 +293,9 @@ export function bindControllerBoard(ctx, runtime, {
     viewport: $('transcriptViewport'),
     wordsPerSecond: $('boardWordsPerSecond'),
     rateLock: $('boardRateLock'),
-    deck: $('boardDeck'),
+    // The deck's body: the sliders are inserted into it ahead of Hold each card.
+    deck: $('boardDeckBody'),
+    deckPanel: $('boardDeck'),
     display: $('display'),
     sourceDivider: $('boardSourceDivider'),
     leftDivider: $('boardLeftDivider'),
@@ -233,9 +335,14 @@ export function bindControllerBoard(ctx, runtime, {
   }
   planMove($('railStatus'), el.statusSlot);
   planMove($('railNote'), $('boardNoteSlot'));
-  for (const id of ['startListening', 'stopListening', 'pauseAi', 'undo', 'clear']) planMove($(id), $('boardControlSlot'));
+  for (const id of ['startListening', 'stopListening', 'pauseAi', 'undo']) planMove($(id), $('boardControlSlot'));
+  // Clear sits alone at the far end, after a gap and a divider, away from Pause and Undo.
+  planMove($('clear'), $('boardClearSlot'));
   planMove(moveQuery('.modeGrid'), $('boardModeSlot'));
-  for (const id of ['openOutput', 'fullscreen', 'viewButton', 'boardToggle', 'settingsButton']) planMove($(id), $('boardToolSlot'));
+  for (const id of ['viewButton', 'boardToggle', 'settingsButton']) planMove($(id), $('boardToolSlot'));
+  // The TV popover owns the two TV buttons: Open TV window while none is connected, Full screen once one is.
+  planMove($('openOutput'), $('boardTvActions'));
+  planMove($('fullscreen'), $('boardTvSwitches'));
   // Inserted before the hold row, so the deck reads: rate row and Lock, the three sliders, hold.
   for (const id of ['summaryMaxWordsField', 'summaryIntervalField', 'prayerIntervalField']) planMove($(id), el.deck, $('boardHoldRow'));
   // The Speakers panel edits the Settings program list in place: the same nodes, so the existing
@@ -243,6 +350,8 @@ export function bindControllerBoard(ctx, runtime, {
   planMove(moveQuery('.speakerNameRow'), $('boardSpeakersWho'));
   planMove($('programList'), $('boardSpeakersList'), $('boardSpeakerAdd'));
   const fullscreenLabel = el.fullscreen?.querySelector?.('.buttonLabel') || null;
+  const startLabel = el.startLabel;
+  let listeningSince = null;
   let tvConnected = false;
   let preference = storage?.getItem?.(STORAGE.board) || null;
   let active = false;
@@ -266,17 +375,120 @@ export function bindControllerBoard(ctx, runtime, {
   }
 
   function renderStatusBar() {
-    setText(el.tvStatus, describeTvStatus({ connected: tvConnected, videoShowing: ctx.state.videoShowing }));
+    const videoShowing = ctx.state.videoShowing;
+    setText(el.tvStatus, describeTvStatus({ connected: tvConnected, videoShowing }));
     if (el.tvStatus) el.tvStatus.dataset.connected = String(tvConnected);
-    setText(el.speed, describeSpeed(ctx.state));
-    setText(el.nextSend, describeNextSend(ctx.state, nowFn()));
     // A board the operator forced on with no TV window behind it would otherwise look fine.
-    if (el.tvStatus) el.tvStatus.dataset.problem = String(active && !tvConnected);
+    const problem = active && !tvConnected;
+    if (el.tvStatus) el.tvStatus.dataset.problem = String(problem);
+    const capsuleState = !tvConnected ? (problem ? 'problem' : 'idle') : videoShowing ? 'warn' : 'ok';
+    if (el.tvCapsule) el.tvCapsule.dataset.state = capsuleState;
+    if (el.tvDot) el.tvDot.dataset.state = capsuleState;
+    renderTvPopoverText(videoShowing);
+    setText(el.speed, describeSpeed(ctx.state));
+    setText(el.deckSummary, describePace(ctx.state, holdSeconds));
+    setText(el.nextSend, describeNextSend(ctx.state, nowFn()));
     if (el.sendNow) el.sendNow.disabled = !(ctx.state.transcriptChunks.length || String(ctx.state.transcriptPreview || '').trim());
     setText(el.wordsPerSecond, describeWordsPerSecond(ctx.state));
     renderFullscreenButton();
     renderTvSlot();
+    renderListeningSlot();
+    renderElapsed();
+    renderBanner();
+    renderTvStrip();
     if (el.rateLock) el.rateLock.checked = ctx.state.speedLocked !== false;
+  }
+
+  function renderTvPopoverText(videoShowing) {
+    if (videoShowing && tvConnected) {
+      setText(el.tvPopoverTitle, 'TV showing website');
+      setText(el.tvPopoverNote, `${videoShowing.label || 'A website'} is on the TV. Cards come back when you go back to cards.`);
+    } else if (tvConnected) {
+      setText(el.tvPopoverTitle, 'TV connected');
+      setText(el.tvPopoverNote, 'The TV window is open and getting cards.');
+    } else {
+      setText(el.tvPopoverTitle, 'TV not connected');
+      setText(el.tvPopoverNote, 'Open the TV window to show cards.');
+    }
+  }
+
+  // Start listening and Stop share one slot: board.css shows whichever one is enabled, and the rail's
+  // short "Start" reads in full here.
+  function renderListeningSlot() {
+    if (startLabel) setText(startLabel, 'Start listening');
+  }
+
+  function renderElapsed() {
+    if (!el.statusElapsed) return;
+    if (!ctx.state.listening) {
+      listeningSince = null;
+      setText(el.statusElapsed, '');
+      return;
+    }
+    listeningSince ??= nowFn();
+    setText(el.statusElapsed, formatElapsed(nowFn() - listeningSince));
+  }
+
+  // One reason at a time, one button each. The buttons reuse what the board already does.
+  let bannerReason = '';
+  function renderBanner() {
+    if (!el.banner) return;
+    const hold = runtime.holdState();
+    const banner = pickBoardBanner({
+      active,
+      tvConnected,
+      videoShowing: ctx.state.videoShowing,
+      held: hold.held,
+      heldCount: hold.cards.length,
+      editing: hold.editing,
+      editElapsedMs: hold.editElapsedMs
+    });
+    el.banner.hidden = !banner;
+    bannerReason = banner?.reason || '';
+    el.banner.dataset.reason = bannerReason;
+    if (!banner) return;
+    setText(el.bannerTitle, banner.title);
+    setText(el.bannerDetail, banner.detail);
+    setText(el.bannerAction, banner.action);
+  }
+
+  function pressBannerAction() {
+    if (bannerReason === 'tv-gone') el.openOutput?.click?.();
+    else if (bannerReason === 'website') backToCards();
+    else if (bannerReason === 'held') {
+      if (el.holdTv) el.holdTv.checked = false;
+      runtime.setHoldTv(false);
+    } else if (bannerReason === 'edit') {
+      finishHeldEdit('send');
+      el.nextEdit.blur?.();
+    }
+    render();
+  }
+
+  // What the TV is showing, in words, and the last card it was given.
+  function renderTvStrip() {
+    const videoShowing = ctx.state.videoShowing;
+    const items = Array.isArray(ctx.state.transcriptItems) ? ctx.state.transcriptItems : [];
+    const last = items.length ? items[items.length - 1] : null;
+    let line = 'No TV window connected';
+    let state = 'idle';
+    if (tvConnected && videoShowing) {
+      line = `Website: ${videoShowing.label || 'website'}`;
+      state = 'warn';
+    } else if (tvConnected) {
+      line = ctx.state.tvFullscreen ? 'Showing cards, full screen' : 'Showing cards';
+      state = 'ok';
+    }
+    setText(el.tvNow, line);
+    if (el.tvNowDot) el.tvNowDot.dataset.state = state;
+    setText(el.tvSent, last ? `Last sent ${formatAgo(nowFn() - (last.createdAt || nowFn()))} ago` : '');
+    // The thumbnail mirrors the TV, so while a website is up it shows the website's name and nothing else.
+    if (el.display?.dataset) {
+      el.display.dataset.website = String(Boolean(tvConnected && videoShowing));
+      el.display.dataset.websiteLabel = videoShowing?.label || '';
+    }
+    // The held card's edge takes the mode it will go out in.
+    if (el.nextCard?.dataset) el.nextCard.dataset.cardMode = ctx.state.mode || 'speaker';
   }
 
   // One toolbar slot, two buttons with one showing: with no TV window connected the rail's own Open TV
@@ -303,16 +515,26 @@ export function bindControllerBoard(ctx, runtime, {
     el.fullscreen.setAttribute?.('title', label);
   }
 
+  const RING_LENGTH = 2 * Math.PI * 22;
   function renderNextCountdown() {
     const hold = runtime.holdState();
     setText(el.nextCountdown, describeHoldCountdown(hold));
+    setText(el.nextHoldNote, holdSeconds === 0 ? 'Hold each card: off' : `Hold each card ${holdSeconds}s`);
     if (el.nextPanel) el.nextPanel.dataset.warning = String(hold.editing && hold.editElapsedMs >= EDIT_WARN_MS);
-    // The bar freezes where it was while the clock is stopped for editing.
+    // The ring freezes where it was while the clock is stopped for editing. It reads the same value the
+    // old progress bar did: how much of the hold has gone.
     const frozen = hold.editing || hold.draftPausing;
-    if (el.nextProgress && !frozen) {
+    if (el.nextRing && !frozen) {
       const progress = hold.remainingMs !== null && hold.holdMs > 0 ? 1 - hold.remainingMs / hold.holdMs : 0;
-      el.nextProgress.value = Math.min(1, Math.max(0, progress));
+      const shown = Math.min(1, Math.max(0, progress));
+      el.nextRing.style.strokeDasharray = String(RING_LENGTH);
+      el.nextRing.style.strokeDashoffset = String(RING_LENGTH * shown);
+      el.nextRing.dataset.progress = String(shown);
     }
+    const counting = hold.cards.length > 0 && hold.remainingMs !== null && hold.remainingMs !== undefined && !frozen;
+    if (counting) setText(el.nextRingNumber, String(Math.max(0, Math.ceil(hold.remainingMs / 1000))));
+    else if (!hold.cards.length) setText(el.nextRingNumber, '');
+    else setText(el.nextRingNumber, '\u2013');
   }
 
   function renderNextCard() {
@@ -335,9 +557,27 @@ export function bindControllerBoard(ctx, runtime, {
     if (!draft && el.nextEdit.value !== (hold.cards[0] || '')) el.nextEdit.value = hold.cards[0] || '';
     el.nextEdit.readOnly = !hasCard;
     if (el.nextRejectButton) el.nextRejectButton.disabled = !hasCard;
+    if (el.nextSendButton) el.nextSendButton.disabled = !hasCard;
+    if (el.nextEditButton) el.nextEditButton.disabled = !hasCard;
     if (el.nextEditActions) el.nextEditActions.hidden = draft !== 'held-edit';
     const behind = hold.cards.length - 1;
-    setText(el.nextQueue, behind > 0 ? `${behind} more held behind it` : '');
+    // With nothing held the card that is on the TV stays here, dimmed, so the column never goes blank.
+    const items = Array.isArray(ctx.state.transcriptItems) ? ctx.state.transcriptItems : [];
+    const last = !hasCard && items.length ? items[items.length - 1] : null;
+    if (el.nextPanel) el.nextPanel.dataset.empty = String(!hasCard);
+    el.nextEdit.hidden = !hasCard && Boolean(last);
+    if (el.nextSent) {
+      el.nextSent.hidden = !last;
+      setText(el.nextSent, last ? last.text : '');
+    }
+    setText(el.nextTitle, last ? 'On the TV now' : 'Next card');
+    if (el.tvStripTitle) setText(el.tvStripTitle, last ? 'TV window' : 'On the TV now');
+    const heard = hasCard ? hold.heard?.[0] : last?.sourceText;
+    if (el.nextHeard) el.nextHeard.hidden = !heard;
+    setText(el.nextHeardText, heard || '');
+    if (behind > 0) setText(el.nextQueue, `${behind} more held behind it`);
+    else if (last) setText(el.nextQueue, `Sent ${formatAgo(nowFn() - (last.createdAt || nowFn()))} ago. Nothing is held.`);
+    else setText(el.nextQueue, '');
     renderNextCountdown();
   }
 
@@ -354,6 +594,7 @@ export function bindControllerBoard(ctx, runtime, {
     if (interim) rows.push(buildInterimRow(interim));
     el.waitingList.replaceChildren(...rows);
     el.waitingEmpty.hidden = rows.length > 0;
+    setText(el.waitingCount, rows.length ? `${rows.length} ${rows.length === 1 ? 'line' : 'lines'}` : '');
     const discardable = ctx.state.transcriptChunks.some((chunk) => !isChunkInFlight(chunk, ctx.state.inFlightChunks));
     el.discard.disabled = !discardable;
     if (!discardable) disarmDiscard();
@@ -378,6 +619,14 @@ export function bindControllerBoard(ctx, runtime, {
     const edit = buildRowButton(text, `Edit: ${text}`, () => beginChunkEdit(chunk, row));
     edit.className = 'boardChunkText boardChunkEdit';
     row.appendChild(edit);
+    // How long the line has been waiting; the ticker keeps it current.
+    if (Number.isFinite(chunk.at) && chunk.at > 1e11) {
+      const age = documentImpl.createElement('span');
+      age.className = 'boardChunkAge';
+      age.dataset.at = String(chunk.at);
+      age.textContent = formatAgo(nowFn() - chunk.at);
+      row.appendChild(age);
+    }
     const remove = buildRowButton('\u00d7', `Remove: ${text}`, () => runtime.removeWaitingChunk(chunk, 'remove'));
     remove.title = 'Remove this line before it is sent';
     row.appendChild(remove);
@@ -446,7 +695,7 @@ export function bindControllerBoard(ctx, runtime, {
     discardTimer = null;
     if (!discardArmed) return;
     discardArmed = false;
-    el.discard.textContent = 'Discard all waiting';
+    el.discard.textContent = 'Discard all';
   }
 
   let discardHeldArmed = false;
@@ -782,8 +1031,19 @@ export function bindControllerBoard(ctx, runtime, {
     render();
   }
 
+  // The row for the current speaker carries the check; a name typed into the header-card field does not.
+  function markActiveSpeaker() {
+    const rows = el.speakersList?.querySelectorAll?.('.programRow') || [];
+    const current = normalizeText(ctx.state.speakerName);
+    for (const row of rows) {
+      const name = normalizeText(row.querySelector?.('.programRowName')?.value);
+      row.dataset.active = String(Boolean(current) && name === current);
+    }
+  }
+
   function render() {
     if (!active) return;
+    markActiveSpeaker();
     renderStatusBar();
     renderNextCard();
     renderWaiting();
@@ -899,6 +1159,37 @@ export function bindControllerBoard(ctx, runtime, {
     }
   });
   el.newCard?.addEventListener('click', openNewCard);
+  el.bannerAction?.addEventListener('click', pressBannerAction);
+  el.nextSendButton?.addEventListener('click', () => runtime.sendHeldNow());
+  el.nextEditButton?.addEventListener('click', focusNextCard);
+  el.deckToggle?.addEventListener('click', () => {
+    const open = el.deckToggle.getAttribute?.('aria-expanded') !== 'true';
+    el.deckToggle.setAttribute?.('aria-expanded', String(open));
+    if (el.deckPanel) el.deckPanel.dataset.open = String(open);
+  });
+  // Edit opens the rows for renaming and removing; with it closed a tap on a row switches to it.
+  el.speakersEdit?.addEventListener('click', () => {
+    const editing = el.speakersPanel?.dataset.editing !== 'true';
+    if (el.speakersPanel) el.speakersPanel.dataset.editing = String(editing);
+    el.speakersEdit.setAttribute?.('aria-pressed', String(editing));
+    setText(el.speakersEdit, editing ? 'Done' : 'Edit');
+  });
+  el.speakersList?.addEventListener('click', (event) => {
+    if (el.speakersPanel?.dataset.editing === 'true') return;
+    const row = event.target?.closest?.('.programRow');
+    row?.querySelector?.('.programRowUse')?.click?.();
+  });
+  // Placed under the capsule each time it opens, so it follows the bar if the window is resized.
+  el.tvPopover?.addEventListener?.('beforetoggle', (event) => {
+    if (event.newState !== 'open' || !el.tvCapsule?.getBoundingClientRect) return;
+    const rect = el.tvCapsule.getBoundingClientRect();
+    el.tvPopover.style.top = `${Math.round(rect.bottom + 8)}px`;
+    el.tvPopover.style.left = `${Math.max(8, Math.round(rect.left))}px`;
+  });
+  el.readyRun?.addEventListener('click', () => {
+    runtime.refreshMicReadiness?.();
+    render();
+  });
   el.nextRejectButton?.addEventListener('click', () => runtime.rejectHeld());
   el.sendNow?.addEventListener('click', () => runtime.sendNow());
   el.discard.addEventListener('click', pressDiscard);
@@ -948,8 +1239,9 @@ export function bindControllerBoard(ctx, runtime, {
       event.preventDefault();
       runtime.sendHeldNow();
     } else if (key === 'n') {
+      // A new card is a typed line now: the composer is the one place for it.
       event.preventDefault();
-      openNewCard();
+      el.composer?.focus?.();
     } else if (key === 'e' && hold.cards.length) {
       event.preventDefault();
       focusNextCard();
@@ -988,6 +1280,7 @@ export function bindControllerBoard(ctx, runtime, {
     } else {
       // Back to a page that fullscreens itself: its own handler owns the pressed state again.
       if (fullscreenLabel) fullscreenLabel.textContent = 'Full';
+      if (startLabel) startLabel.textContent = 'Start';
       el.fullscreen?.setAttribute?.('title', 'Enter fullscreen');
       el.fullscreen?.setAttribute?.('aria-label', 'Enter fullscreen');
       el.fullscreen?.setAttribute?.('aria-pressed', String(Boolean(globalThis.document?.fullscreenElement)));
@@ -1168,8 +1461,14 @@ export function bindControllerBoard(ctx, runtime, {
   const ticker = setIntervalFn(() => {
     if (!active) return;
     renderNextCountdown();
+    renderElapsed();
+    renderBanner();
     setText(el.nextSend, describeNextSend(ctx.state, nowFn()));
     setText(el.wordsPerSecond, describeWordsPerSecond(ctx.state));
+    for (const age of el.waitingList.querySelectorAll?.('.boardChunkAge') || []) {
+      setText(age, formatAgo(nowFn() - Number(age.dataset.at)));
+    }
+    markActiveSpeaker();
   }, TICK_MS);
   ticker?.unref?.();
 

@@ -598,7 +598,7 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
 }
 
 .modeGrid .mode[aria-pressed="true"] {
-  background: var(--chrome-accent);
+  background: var(--chrome-accent-fill);
   color: #ffffff;
 }
 

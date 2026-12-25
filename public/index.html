@@ -9,34 +9,82 @@
 <body>
   <div id="root" class="app-shell meetingShell">
     <header id="boardStatusBar" class="boardStatusBar boardOnly" aria-label="Controller status">
-      <div id="boardStatusSlot" class="boardStatusSlot"></div>
-      <div id="boardControlSlot" class="boardSlot" role="group" aria-label="Listening controls"></div>
-      <button id="boardSendNow" type="button" class="boardSendNow primary" aria-keyshortcuts="s" title="Send now: summarize everything waiting (S)" disabled>Send now (S)</button>
-      <div id="boardModeSlot" class="boardSlot"></div>
-      <label class="boardCheck" for="holdTv">
-        <input id="holdTv" type="checkbox" />
-        Hold TV
-        <span id="holdTvCount" class="boardCount" aria-live="polite"></span>
-      </label>
+      <div id="boardStatusSlot" class="boardStatusSlot boardGroup"></div>
+      <div id="boardControlSlot" class="boardSlot boardGroup" role="group" aria-label="Listening controls"></div>
+      <button id="boardSendNow" type="button" class="boardSendNow primary" aria-keyshortcuts="s" title="Send now: summarize everything waiting (S)" disabled>Send now<kbd class="keyCap" aria-hidden="true">S</kbd></button>
+      <div id="boardModeSlot" class="boardSlot boardGroup"></div>
+      <div class="boardTvGroup">
+        <button id="boardTvCapsule" type="button" class="boardTvCapsule" popovertarget="boardTvPopover" aria-haspopup="dialog" aria-label="TV window and ready check">
+          <span id="boardTvDot" class="boardTvDot" aria-hidden="true"></span>
+          <span id="boardTvStatus" class="boardTvStatus" data-connected="false">TV not connected</span>
+          <svg class="boardChevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron-down"></use></svg>
+        </button>
+        <div id="boardTvPopover" class="boardTvPopover" popover role="dialog" aria-labelledby="boardTvPopoverTitle">
+          <div class="boardPopoverHead">
+            <h2 id="boardTvPopoverTitle" class="boardPopoverTitle">TV not connected</h2>
+            <p id="boardTvPopoverNote" class="boardPopoverNote">Open the TV window to show cards.</p>
+          </div>
+          <div class="boardInset">
+            <div id="boardTvActions" class="boardInsetRow boardOpenRow"></div>
+            <div id="boardTvSwitches" class="boardSwitches"></div>
+            <label class="boardCheck boardSwitchRow" for="holdTv">
+              <span class="boardSwitchText">
+                <span class="boardSwitchTitle">Hold TV</span>
+                <span class="boardSwitchNote">Nothing new goes out while on <span id="holdTvCount" class="boardCount" aria-live="polite"></span></span>
+              </span>
+              <input id="holdTv" type="checkbox" role="switch" />
+            </label>
+          </div>
+          <p class="boardGroupLabel">Ready check</p>
+          <div class="boardInset boardReady" role="group" aria-label="Ready check">
+            <div class="boardInsetRow boardReadyRow">
+              <span id="boardReadyMic" class="readyCheckDot" role="img" aria-label="Mic not checked yet" title="Mic not checked yet"></span>
+              <span class="boardReadyName">Microphone</span>
+              <span id="boardReadyMicState" class="boardReadyState">Not checked</span>
+            </div>
+            <div class="boardInsetRow boardReadyRow">
+              <span id="boardReadyAi" class="readyCheckDot" role="img" aria-label="AI not checked yet" title="AI not checked yet"></span>
+              <span class="boardReadyName">AI summaries</span>
+              <span id="boardReadyAiState" class="boardReadyState">Not checked</span>
+            </div>
+            <div class="boardInsetRow boardReadyRow">
+              <span id="boardReadyDisplay" class="readyCheckDot" role="img" aria-label="TV not checked yet" title="TV not checked yet"></span>
+              <span class="boardReadyName">TV</span>
+              <span id="boardReadyDisplayState" class="boardReadyState">Not checked</span>
+            </div>
+          </div>
+          <button id="boardReadyRun" type="button" class="boardPopoverRun">Run check</button>
+        </div>
+      </div>
+      <div class="boardSpacer"></div>
       <div id="boardToolSlot" class="boardSlot" role="group" aria-label="Display and settings"></div>
-      <span class="boardReady" role="group" aria-label="Ready check">
-        <span id="boardReadyMic" class="readyCheckDot" role="img" aria-label="Mic not checked yet" title="Mic not checked yet"></span>
-        <span id="boardReadyAi" class="readyCheckDot" role="img" aria-label="AI not checked yet" title="AI not checked yet"></span>
-        <span id="boardReadyDisplay" class="readyCheckDot" role="img" aria-label="TV not checked yet" title="TV not checked yet"></span>
-      </span>
-      <span id="boardTvStatus" class="boardTvStatus" data-connected="false">TV window: not connected</span>
-      <span id="boardOtherController" class="boardOtherController" role="status" hidden></span>
-      <span id="boardSpeed" class="boardSpeed"></span>
-      <span id="boardNextSend" class="boardNextSend" role="timer" aria-live="off">Not running</span>
-      <div id="boardNoteSlot" class="boardNoteSlot"></div>
+      <span class="boardDivider" aria-hidden="true"></span>
+      <div id="boardClearSlot" class="boardSlot boardClearSlot"></div>
     </header>
+
+    <div id="boardBanner" class="boardBanner boardOnly" role="status" data-reason="" hidden>
+      <svg class="boardBannerIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-alert"></use></svg>
+      <div class="boardBannerText">
+        <p id="boardBannerTitle" class="boardBannerTitle"></p>
+        <p id="boardBannerDetail" class="boardBannerDetail"></p>
+      </div>
+      <button id="boardBannerAction" type="button" class="boardBannerAction"></button>
+    </div>
+    <div id="boardNotes" class="boardNotes boardOnly">
+      <div id="boardNoteSlot" class="boardNoteSlot"></div>
+      <span id="boardOtherController" class="boardOtherController" role="status" hidden></span>
+    </div>
 
     <div id="boardLeft" class="boardColumn boardOnly">
     <section id="boardWaiting" class="boardPanel boardOnly" aria-labelledby="boardWaitingTitle">
-      <h2 id="boardWaitingTitle" class="boardTitle">Waiting to be sent</h2>
+      <div class="boardNextHead">
+        <h2 id="boardWaitingTitle" class="boardTitle">Waiting to be sent</h2>
+        <span id="boardWaitingCount" class="boardCount"></span>
+        <button id="boardDiscardWaiting" type="button" class="boardDiscard boardTextAction" disabled>Discard all</button>
+      </div>
       <p id="boardWaitingEmpty" class="boardEmpty">Nothing is waiting.</p>
       <ul id="boardWaitingList" class="boardWaitingList"></ul>
-      <button id="boardDiscardWaiting" type="button" class="boardDiscard" disabled>Discard all waiting</button>
+      <p id="boardWaitingHint" class="boardEmpty">Click a line to edit it. Lines go out with the next card.</p>
     </section>
     <section id="boardSignVideo" class="boardPanel boardOnly" aria-labelledby="boardSignVideoTitle">
       <div class="boardNextHead">
@@ -54,20 +102,32 @@
       <div class="boardNextHead">
         <h2 id="boardNextTitle" class="boardTitle">Next card</h2>
         <span id="boardNextQueue" class="boardNextQueue" role="status"></span>
-        <button id="boardDiscardHeld" type="button" class="boardDiscard boardRowButton" disabled>Discard held</button>
-        <button id="boardNextRejectButton" type="button" class="boardRowButton" aria-keyshortcuts="x" aria-label="Reject this card (X)" title="Reject this card (X)">X</button>
+        <button id="boardDiscardHeld" type="button" class="boardDiscard boardRowButton boardTextAction" disabled>Discard held</button>
       </div>
       <div id="boardNextCard" class="boardNextCard">
+        <div id="boardNextRing" class="boardNextRing" aria-hidden="true">
+          <svg viewBox="0 0 52 52"><circle class="boardRingTrack" cx="26" cy="26" r="22"></circle><circle id="boardNextRingFill" class="boardRingFill" cx="26" cy="26" r="22"></circle></svg>
+          <span id="boardNextRingNumber" class="boardRingNumber"></span>
+        </div>
         <div class="boardNextRow">
           <textarea id="boardNextEdit" class="boardNextEdit" rows="2" aria-label="Next card. Click to edit, Enter sends, Escape cancels." placeholder="No card is waiting." readonly></textarea>
+          <p id="boardNextSent" class="boardNextEdit boardNextSent" hidden></p>
           <div id="boardNextEditActions" class="boardNextEditActions" hidden>
             <button id="boardNextSave" type="button">Save</button>
             <button id="boardNextSendNow" type="button" class="primary" aria-keyshortcuts="Enter">Send now</button>
             <span class="boardNextHint">Enter sends, Esc cancels</span>
           </div>
         </div>
-        <progress id="boardNextProgress" class="boardNextProgress" max="1" value="0" aria-hidden="true"></progress>
-        <p id="boardNextCountdown" class="boardNextCountdown" aria-live="off"></p>
+        <p id="boardNextHeard" class="boardNextHeard" hidden><b>Heard</b> <span id="boardNextHeardText"></span></p>
+      </div>
+      <div class="boardNextActions">
+        <button id="boardNextSendButton" type="button" class="boardBigButton boardBigSend" aria-keyshortcuts="Enter" disabled>Send<kbd class="keyCap" aria-hidden="true">Return</kbd></button>
+        <button id="boardNextEditButton" type="button" class="boardBigButton" aria-keyshortcuts="e" disabled>Edit<kbd class="keyCap" aria-hidden="true">E</kbd></button>
+        <button id="boardNextRejectButton" type="button" class="boardBigButton boardBigReject" aria-keyshortcuts="x" aria-label="Reject this card (X)" title="Reject this card (X)">Reject<kbd class="keyCap" aria-hidden="true">X</kbd></button>
+        <div class="boardNextInfo">
+          <p id="boardNextCountdown" class="boardNextCountdown" aria-live="off"></p>
+          <p id="boardNextHoldNote" class="boardNextHoldNote"></p>
+        </div>
       </div>
       <p id="boardRejected" class="boardRejected" role="status" hidden>
         <span id="boardRejectedText"></span>
@@ -99,29 +159,19 @@
       <button id="boardNewCard" type="button" class="boardNewCard boardOnly" aria-keyshortcuts="n">New card (N)</button>
       <div id="boardSourceDivider" class="boardSourceDivider boardOnly" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize the source text column" aria-valuemin="30" aria-valuemax="80" aria-valuenow="60"></div>
     </main>
-
-    <div id="boardRight" class="boardColumn boardOnly">
-    <section id="boardDeck" class="boardPanel boardOnly" aria-labelledby="boardDeckTitle">
-      <h2 id="boardDeckTitle" class="boardTitle">Deck</h2>
-      <div id="boardRateRow" class="boardRateRow">
-        <p id="boardWordsPerSecond" class="boardWordsPerSecond" role="status"></p>
-        <label class="boardLock" for="boardRateLock" title="Locked: words per card and update speed move together and hold the same words per second. Unlocked: each moves on its own.">
-          <input id="boardRateLock" type="checkbox" checked />
-          <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-lock"></use></svg>
-          Lock
-        </label>
-      </div>
-      <div id="boardHoldRow" class="boardHoldRow">
-        <label for="holdSecondsInput">Hold each card</label>
-        <input id="holdSecondsInput" type="range" min="0" max="10" step="1" value="3" />
-        <output id="holdSecondsValue" for="holdSecondsInput">3s</output>
-      </div>
+    <section id="boardTvStrip" class="boardTvStrip boardOnly" aria-labelledby="boardTvStripTitle">
+      <h2 id="boardTvStripTitle" class="boardTitle">On the TV now</h2>
+      <p class="boardTvNow"><span id="boardTvNowDot" class="boardTvDot" aria-hidden="true"></span><span id="boardTvNow"></span></p>
+      <p id="boardTvSent" class="boardEmpty"></p>
+      <span id="boardNextSend" class="boardNextSend" role="timer" aria-live="off">Not running</span>
     </section>
 
+    <div id="boardRight" class="boardColumn boardOnly">
     <section id="boardSpeakers" class="boardPanel boardOnly" aria-labelledby="boardSpeakersTitle">
       <div class="boardNextHead">
         <h2 id="boardSpeakersTitle" class="boardTitle">Speakers</h2>
-        <button id="boardSpeakerAddToggle" type="button" class="boardRowButton" aria-expanded="false" aria-controls="boardSpeakerAdd">+ Add</button>
+        <button id="boardSpeakersEdit" type="button" class="boardTextAction" aria-pressed="false">Edit</button>
+        <button id="boardSpeakerAddToggle" type="button" class="boardRowButton boardIconButton" aria-label="Add a speaker" title="Add a speaker" aria-expanded="false" aria-controls="boardSpeakerAdd">+</button>
       </div>
       <div id="boardSpeakersWho" class="boardSpeakersWho"></div>
       <div id="boardSpeakersList" class="boardEditList">
@@ -136,6 +186,31 @@
             <option value="prayer">Prayer</option>
           </select>
           <button id="boardSpeakerAddSubmit" type="button">Add</button>
+        </div>
+      </div>
+    </section>
+    <section id="boardDeck" class="boardPanel boardOnly" data-open="false">
+      <button id="boardDeckToggle" type="button" class="boardDeckToggle" aria-expanded="false" aria-controls="boardDeckBody">
+        <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sliders-horizontal"></use></svg>
+        <span class="boardDeckText">
+          <span id="boardDeckTitle" class="boardTitle">Pace</span>
+          <span id="boardDeckSummary" class="boardDeckSummary"></span>
+        </span>
+        <svg class="boardChevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron-right"></use></svg>
+      </button>
+      <div id="boardDeckBody" class="boardDeckBody">
+        <p id="boardSpeed" class="boardSpeed"></p>
+        <div id="boardRateRow" class="boardRateRow">
+          <p id="boardWordsPerSecond" class="boardWordsPerSecond" role="status"></p>
+          <label class="boardLock" for="boardRateLock" title="Locked: words per card and update speed move together and hold the same words per second. Unlocked: each moves on its own.">
+            <input id="boardRateLock" type="checkbox" checked />
+            Keep pace linked
+          </label>
+        </div>
+        <div id="boardHoldRow" class="boardHoldRow">
+          <label for="holdSecondsInput">Hold each card</label>
+          <input id="holdSecondsInput" type="range" min="0" max="10" step="1" value="3" />
+          <output id="holdSecondsValue" for="holdSecondsInput">3s</output>
         </div>
       </div>
     </section>
@@ -166,6 +241,7 @@
         <div id="railStatus" class="railStatus" role="status">
           <span id="railStatusDot" class="railStatusDot" aria-hidden="true"></span>
           <span id="railStatusWord" class="railStatusWord">Manual</span>
+          <span id="railStatusElapsed" class="railStatusElapsed"></span>
         </div>
 
         <div class="railActions">
@@ -267,7 +343,7 @@
               <div class="button-grid quickControlsGrid" role="group" aria-label="Quick controls">
                 <button id="startListening" type="button" class="railButton" aria-label="Start listening" title="Start listening">
                   <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-mic"></use></svg>
-                  <span class="buttonLabel">Start</span>
+                  <span id="startListeningLabel" class="buttonLabel">Start</span>
                 </button>
                 <button id="stopListening" type="button" class="railButton" aria-label="Stop listening" title="Stop listening" disabled>
                   <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-stop"></use></svg>
@@ -276,10 +352,12 @@
                 <button id="pauseAi" type="button" class="railButton" aria-label="Pause AI" title="Pause AI (P)" aria-keyshortcuts="p" aria-pressed="false">
                   <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-pause"></use></svg>
                   <span id="pauseAiLabel" class="buttonLabel">Pause</span>
+                  <kbd class="keyCap" aria-hidden="true">P</kbd>
                 </button>
                 <button id="undo" type="button" class="railButton" aria-label="Undo last line" title="Undo last line (U)" aria-keyshortcuts="u">
                   <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-undo"></use></svg>
                   <span class="buttonLabel">Undo</span>
+                  <kbd class="keyCap" aria-hidden="true">U</kbd>
                 </button>
                 <button id="clear" type="button" class="railButton" aria-label="Clear all lines" title="Clear all lines">
                   <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-trash"></use></svg>
@@ -295,7 +373,7 @@
                 </button>
               </div>
               <button id="boardToggle" type="button" class="railButton boardToggle" aria-pressed="false" title="Controller board: show the operator layout when the TV is in its own window">
-                <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-panel-right"></use></svg>
+                <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-columns"></use></svg>
                 <span class="buttonLabel">Controller board</span>
               </button>
               <p id="outputStatus" class="outputStatus" data-connected="false">TV window: not connected</p>
@@ -325,16 +403,14 @@
       <div class="manualBarInner">
         <label class="manualLabel" for="manualInput">Manual line</label>
         <input id="manualInput" type="text" placeholder="Type a line to show immediately" autocomplete="off" aria-keyshortcuts="/" />
+        <kbd class="keyCap boardComposerKey" aria-hidden="true">/</kbd>
         <button id="addManual" type="button" class="primary">Show now</button>
       </div>
     </section>
 
     <dialog id="settingsPanel" class="settingsOverlay settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" closedby="any" hidden>
       <header class="settingsHeader">
-        <div>
-          <div class="eyebrow">Meeting Companion</div>
-          <h2 id="settingsTitle">Settings</h2>
-        </div>
+        <h2 id="settingsTitle">Settings</h2>
         <button id="closeSettings" type="button" class="iconButton settingsCloseButton" aria-label="Close settings">
           <span aria-hidden="true">&times;</span>
         </button>
@@ -342,13 +418,13 @@
 
       <div id="settingsBody" class="settingsBody">
         <nav class="settingsNav" aria-label="Settings sections">
-          <button type="button" class="settingsNavItem" data-settings-nav="alerts" aria-current="false">Alerts</button>
-          <button type="button" class="settingsNavItem" data-settings-nav="timing" aria-current="false">Timing</button>
-          <button type="button" class="settingsNavItem" data-settings-nav="transcription" aria-current="false">Transcription</button>
-          <button type="button" class="settingsNavItem" data-settings-nav="summaries" aria-current="false">Summaries</button>
-          <button type="button" class="settingsNavItem" data-settings-nav="services" aria-current="false">AI services</button>
-          <button type="button" class="settingsNavItem" data-settings-nav="program" aria-current="false">Program</button>
-          <button type="button" class="settingsNavItem" data-settings-nav="tools" aria-current="false">Tools</button>
+          <button type="button" class="settingsNavItem" data-settings-nav="alerts" aria-current="false"><svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-bell"></use></svg><span>Alerts</span></button>
+          <button type="button" class="settingsNavItem" data-settings-nav="timing" aria-current="false"><svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-timer"></use></svg><span>Timing</span></button>
+          <button type="button" class="settingsNavItem" data-settings-nav="transcription" aria-current="false"><svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-waveform"></use></svg><span>Transcription</span></button>
+          <button type="button" class="settingsNavItem" data-settings-nav="summaries" aria-current="false"><svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-text"></use></svg><span>Summaries</span></button>
+          <button type="button" class="settingsNavItem" data-settings-nav="services" aria-current="false"><svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-key"></use></svg><span>AI services</span></button>
+          <button type="button" class="settingsNavItem" data-settings-nav="program" aria-current="false"><svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-list"></use></svg><span>Program</span></button>
+          <button type="button" class="settingsNavItem" data-settings-nav="tools" aria-current="false"><svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-wrench"></use></svg><span>Tools</span></button>
         </nav>
 
         <div class="settingsDetail">
@@ -800,6 +876,51 @@
       <path d="m14.45 13.39 5.05-4.694C20.196 8 21 6.85 21 5.75a2.75 2.75 0 0 0-4.797-1.837.276.276 0 0 1-.406 0A2.75 2.75 0 0 0 11 5.75c0 1.2.802 2.248 1.5 2.946L16 11.95" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="m2 15 6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a1 1 0 0 0-2.75-2.91" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-columns" viewBox="0 0 24 24">
+      <rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M9 5v14M15 5v14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-chevron-down" viewBox="0 0 24 24">
+      <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-chevron-right" viewBox="0 0 24 24">
+      <path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-bell" viewBox="0 0 24 24">
+      <path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M10 21h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-timer" viewBox="0 0 24 24">
+      <circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M12 9v4l3 2M9 3h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-waveform" viewBox="0 0 24 24">
+      <path d="M4 11v2M8 8v8M12 4v16M16 8v8M20 11v2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-text" viewBox="0 0 24 24">
+      <path d="M3 19 8 6l5 13M5 15h6M15 19l3.5-8 3.5 8M16.5 16h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-key" viewBox="0 0 24 24">
+      <circle cx="8" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M11 12l9-9M16 7l3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-list" viewBox="0 0 24 24">
+      <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-wrench" viewBox="0 0 24 24">
+      <path d="M14.5 6.5a4 4 0 0 0 5 5l-9 9a2.1 2.1 0 0 1-3-3l9-9a4 4 0 0 0-2-2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-globe" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="icon-video" viewBox="0 0 24 24">
+      <rect x="3" y="6" width="13" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="m16 10 5-3v10l-5-3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
   </svg>
 

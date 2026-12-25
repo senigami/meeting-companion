@@ -73,9 +73,9 @@ test('videoFailed with nothing showing does nothing, and the next video clears t
 
 test('the board says a website is showing only while the TV page still answers', () => {
   const direct = { label: 'x', direct: true };
-  assert.equal(describeTvStatus({ connected: false, videoShowing: direct }), 'TV window: not connected');
-  assert.equal(describeTvStatus({ connected: true, videoShowing: direct }), 'TV is showing a website');
-  assert.equal(describeTvStatus({ connected: true, videoShowing: null }), 'TV window: connected');
+  assert.equal(describeTvStatus({ connected: false, videoShowing: direct }), 'TV not connected');
+  assert.equal(describeTvStatus({ connected: true, videoShowing: direct }), 'TV showing website');
+  assert.equal(describeTvStatus({ connected: true, videoShowing: null }), 'TV connected');
 });
 
 function readyCheckHarness(extra = {}) {
