@@ -2591,22 +2591,24 @@
   grid-column: 1 / -1;
   grid-row: 2;
   align-items: center;
-  gap: 8px;
-  padding: 0 0 6px 30px;
+  gap: 6px;
+  padding: 0 0 8px 30px;
 }
 
 #root.is-board #boardSpeakers .programRowQuestion {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
   font-size: 12px;
   color: #ff9f95;
 }
 
 #root.is-board #boardSpeakers .programRow .programRowConfirm button {
   display: inline-flex;
+  flex: none;
   height: 28px;
   min-height: 28px;
-  padding: 0 12px;
-  font-size: 13px;
+  padding: 0 8px;
+  font-size: 12px;
 }
 
 #root.is-board #boardSpeakers .programRow .programRowConfirm button.programRowConfirmRemove {

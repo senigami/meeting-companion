@@ -173,13 +173,18 @@ test('the status capsule has a popover and Settings opens on Reading pace with D
   assert.deepEqual(navs.slice(0, 3), ['alerts', 'pace', 'timing']);
 });
 
-test('increased contrast is controller only and the TV stylesheet does not carry it', async () => {
-  const base = await read('../../public/styles/base.css');
-  assert.match(base, /@media \(prefers-contrast: more\)/);
+test('increased contrast is controller only: one block in contrast.css, imported last, and the TV stylesheet never loads it', async () => {
+  const css = await read('../../public/styles/contrast.css');
+  assert.match(css, /@media \(prefers-contrast: more\)/);
+  assert.match(css, /background-image: none !important/, 'the card gradient goes');
+  const entry = await read('../../public/style.css');
+  assert.ok(entry.trimEnd().endsWith('@import url("./styles/contrast.css");'), 'last, so it follows board.css');
   const output = await read('../../public/styles/output.css');
-  assert.doesNotMatch(output, /prefers-contrast/);
-  const all = (await Promise.all(['board', 'controls', 'layout', 'settings'].map((name) => read(`../../public/styles/${name}.css`)))).join('\n');
-  assert.doesNotMatch(all, /prefers-contrast/, 'one block, in base.css');
+  assert.doesNotMatch(output, /prefers-contrast|contrast\.css/);
+  const html = await read('../../public/output.html');
+  assert.doesNotMatch(html, /contrast/);
+  const others = (await Promise.all(['base', 'board', 'controls', 'layout', 'settings'].map((name) => read(`../../public/styles/${name}.css`)))).join('\n');
+  assert.doesNotMatch(others, /prefers-contrast/, 'one block, in contrast.css');
 });
 
 test('a speaker row in Edit has a red minus, a grip and an inline question, and nothing is removed until Remove', async () => {

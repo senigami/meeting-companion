@@ -1051,7 +1051,7 @@ export function updateSummaryIntervalControl(ctx) {
 }
 
 // Held in one place so the preview and the tests read the same words: a card of exactly N of them.
-export const PREVIEW_SENTENCE = 'Bishop Reyes thanked everyone who helped on Saturday and invited the whole ward to dinner on Sunday evening, then asked the youth to bring the chairs.';
+export const PREVIEW_SENTENCE = 'Bishop Reyes thanked everyone who helped on Saturday and invited the ward to dinner. Then he asked the youth to bring the chairs and set up the hall for Sunday.';
 
 export function previewWords(count) {
   const words = PREVIEW_SENTENCE.split(' ');

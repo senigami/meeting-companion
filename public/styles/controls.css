@@ -942,9 +942,12 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
   font-weight: 600;
 }
 
-.shortcutsDone {
+.shortcutsHeader button.shortcutsDone {
   height: 32px;
+  min-height: 0;
+  min-width: 0;
   padding: 0 14px;
+  font-size: 13px;
 }
 
 .shortcutsBody {
@@ -1023,6 +1026,10 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
   color: var(--chrome-text-secondary);
 }
 
+#sendNow .sendNowLabel {
+  display: none;
+}
+
 /* ---- Board-off rail at a laptop height: Mode first, nothing to scroll, Clear last after a gap ---- */
 @media (min-width: 901px) {
   #root:not(.is-board) .operatorRail .railBody {
@@ -1071,9 +1078,11 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
   }
 
   #root:not(.is-board) .operatorRail .modeGrid .mode {
-    min-height: 48px;
-    padding: 6px 4px;
-    gap: 4px;
+    grid-template-rows: 20px auto;
+    height: 52px;
+    min-height: 0;
+    padding: 6px 4px 4px;
+    gap: 2px;
   }
 
   #root:not(.is-board) .operatorRail .modeGrid .mode-label,
@@ -1110,7 +1119,9 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
     display: flex;
     justify-content: center;
     gap: 8px;
-    min-height: 36px;
+    height: 36px;
+    min-height: 0;
+    padding: 0 10px;
     background: var(--chrome-bg-control);
     border: 1px solid var(--chrome-separator);
   }
@@ -1136,12 +1147,30 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
   }
 
   #root:not(.is-board) .operatorRail .railSectionHeader #sendNow {
+    display: flex;
+    align-items: center;
     width: auto;
     min-width: 0;
     height: 28px;
+    min-height: 0;
     padding: 0 10px;
+    border-radius: var(--chrome-radius-sm);
     background: var(--chrome-accent-fill);
     color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  #root:not(.is-board) .operatorRail #sendNow:disabled {
+    opacity: 0.5;
+  }
+
+  #root:not(.is-board) .operatorRail #sendNow .controlIcon {
+    display: none;
+  }
+
+  #root:not(.is-board) .operatorRail #sendNow .sendNowLabel {
+    display: inline;
   }
 
   /* The inset list: Undo, Full screen, TV window, and the board switch. */
@@ -1163,8 +1192,9 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
   }
 
   #root:not(.is-board) .operatorRail #undo { grid-row: 4; border-top: 0; border-radius: var(--chrome-radius-md) var(--chrome-radius-md) 0 0; margin-top: 6px; }
-  #root:not(.is-board) .operatorRail #fullscreen { grid-row: 5; }
-  #root:not(.is-board) .operatorRail #openOutput { grid-row: 6; }
+  /* One inset group: no gap between its rows. */
+  #root:not(.is-board) .operatorRail #fullscreen { grid-row: 5; margin-top: -6px; }
+  #root:not(.is-board) .operatorRail #openOutput { grid-row: 6; margin-top: -6px; }
   #root:not(.is-board) .operatorRail #openOutput { border-radius: 0 0 var(--chrome-radius-md) var(--chrome-radius-md); }
 
   /* The board switch is a symbol in the tool group, after Display, quick controls and collapse. */
@@ -1231,8 +1261,9 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
     display: flex;
     justify-content: center;
     gap: 8px;
-    border: 1px solid var(--chrome-separator);
-    background: transparent;
+    border: 1px solid rgba(255, 69, 58, 0.45);
+    background: rgba(255, 69, 58, 0.1);
+    color: #ff9f95;
   }
 
   #root:not(.is-board) .operatorRail .railTop {
@@ -1329,7 +1360,10 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
     left: 0.35rem;
     right: 0.35rem;
     bottom: 0.5rem;
+    width: auto;
+    min-width: 0;
     margin: 0;
+    padding: 0;
   }
 
   html.is-rail-collapsed #root:not(.is-board) .operatorRail .railTop {
@@ -1398,6 +1432,8 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
 
   #root:not(.is-board) .viewDrawerBody select,
   #root:not(.is-board) .viewDrawerBody .field-note {
+    width: 100%;
+    min-width: 0;
     max-width: 100%;
     overflow-wrap: anywhere;
   }
