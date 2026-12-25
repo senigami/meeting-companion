@@ -49,7 +49,7 @@ The TV can also run in its own window (`public/output.html`), opened from the ra
 - Transient non-fatal browser transcription blips ("Speech recognition error: ..." while listening keeps running) must not raise the rail status to Problem; only fatal phrasing ("...stopped after...", "Microphone stopped...") does.
 - The operator rail itself can be collapsed to a narrow icon-only strip (desktop only); the choice persists locally and defaults to expanded.
 - A rail status indicator (dot + word: Listening/Paused/Manual/Problem) is always visible in the rail, in addition to the status line in Settings > Tools.
-- View options contains text size and margin controls. The update speed slider is live: on Auto it follows words per card and the reader's pace, and moving it sets the interval by hand with the word limit following (`public/services/pacing.js`). Prayer has its own speed slider.
+- View options contains text size and margin controls. The update speed slider is live: while Lock is on, words per card and update speed move together and hold the same words per second, and with Lock off each moves on its own (`public/services/pacing.js`). Prayer has its own speed slider.
 - Display margins are percentage-based up to 40%, adjusted with a custom track-width slider, and they set the actual transcript text-flow width. Red guides show that same inset while the helper is dragging the margin control.
 - When the Display controls are open and no transcript cards exist yet, the display shows temporary sample text for typography tuning. Closing the Display controls removes the sample text.
 - Diagnostics is hidden behind Settings by default, inside the Tools section.
@@ -64,6 +64,6 @@ The TV can also run in its own window (`public/output.html`), opened from the ra
 
 ## Open compliance items
 
-Specs and code are not fully aligned. Found by a drift audit; the item below was re-checked against the tree when this list was written. The `H` shortcut lines were fixed in `wiki/Quick-Start.md`, `public/wiki/index.html` and `docs/06-test-strategy.md`. The Update speed slider is live (with an Auto button), so the "update interval" wording in [docs/01-scope.md](01-scope.md), `wiki/Sunday-Runbook.md` and `wiki/Accessibility.md` is now accurate and is no longer listed here.
+Specs and code are not fully aligned. Found by a drift audit; the item below was re-checked against the tree when this list was written. The `H` shortcut lines were fixed in `wiki/Quick-Start.md`, `public/wiki/index.html` and `docs/06-test-strategy.md`. The Update speed slider is live (with a Lock row in place of the old Auto button), so the "update interval" wording in [docs/01-scope.md](01-scope.md), `wiki/Sunday-Runbook.md` and `wiki/Accessibility.md` is now accurate and is no longer listed here.
 
 - The prayer rule in [docs/07-ai-and-privacy.md](07-ai-and-privacy.md), [docs/01-scope.md](01-scope.md) and [docs/09-demo-scenarios.md](09-demo-scenarios.md) (start with "Heavenly Father", end with "Amen") no longer matches the prayer prompt in `public/services/summary-prompt-minimal.js`, which asks only that the card still read as a prayer being offered and not add an opening or closing that was not said.

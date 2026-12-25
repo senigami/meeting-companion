@@ -1466,6 +1466,26 @@ test('renderReadyCheck marks the TV display row green with no fix text', () => {
   }
 });
 
+test('renderReadyCheck marks the TV row red when the board is on and no TV window is connected', () => {
+  const originalWindow = global.window;
+  global.window = {};
+
+  try {
+    const ctx = createReadyCheckCtx({ boardActive: true, tvConnected: false });
+
+    renderReadyCheck(ctx);
+
+    assert.equal(ctx.dom.readyCheckDisplayDot.classList.contains('is-ready'), false);
+    assert.match(ctx.dom.readyCheckDisplayFix.textContent, /TV window not connected/);
+
+    ctx.state.tvConnected = true;
+    renderReadyCheck(ctx);
+    assert.equal(ctx.dom.readyCheckDisplayDot.classList.contains('is-ready'), true);
+  } finally {
+    global.window = originalWindow;
+  }
+});
+
 test('renderReadyCheck reflects an all-green state when browser speech is available, the mic is verified ready, and both providers are ready', () => {
   const originalWindow = global.window;
   global.window = { SpeechRecognition: function SpeechRecognition() {} };

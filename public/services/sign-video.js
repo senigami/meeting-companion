@@ -95,13 +95,17 @@ export function isDirectMediaUrl(value) {
 }
 
 // The address a frame may load. YouTube watch pages refuse framing, so those two forms map to the embed
-// address; the saved link is never changed. Anything else is used as it is.
+// address, as do live and shorts links; Vimeo maps to its player. The saved link is never changed.
+// Anything else is used as it is.
 export function embedUrlFor(value) {
   const url = parseHttpUrl(value);
   if (!url) return null;
   const host = url.hostname.replace(/^(www|m)\./, '').toLowerCase();
+  const vimeoId = host === 'vimeo.com' ? url.pathname.match(/^\/(\d{4,})\/?$/)?.[1] : null;
+  if (vimeoId) return `https://player.vimeo.com/video/${vimeoId}`;
   let id = null;
   if (host === 'youtube.com' && url.pathname === '/watch') id = url.searchParams.get('v');
+  else if (host === 'youtube.com') id = url.pathname.match(/^\/(?:live|shorts)\/([^/]+)\/?$/)?.[1];
   else if (host === 'youtu.be') id = url.pathname.slice(1);
   return id && /^[\w-]{6,20}$/.test(id) ? `https://www.youtube.com/embed/${id}` : url.href;
 }

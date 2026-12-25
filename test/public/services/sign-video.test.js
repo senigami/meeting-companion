@@ -6,6 +6,7 @@ import {
   MAX_SIGN_VIDEO_LINKS,
   addVideoLink,
   createVideoElement,
+  embedUrlFor,
   isDirectMediaUrl,
   normalizeVideoLink,
   parseHttpUrl,
@@ -158,4 +159,14 @@ test('a stored http link still loads into the list', () => {
     parseStoredLinks(JSON.stringify([{ label: 'Old', url: 'http://example.org/old' }])),
     [{ label: 'Old', url: 'http://example.org/old' }]
   );
+});
+
+test('pages that refuse framing map to their embed address, and other links pass through', () => {
+  assert.equal(embedUrlFor('https://www.youtube.com/watch?v=abcdEFG1234'), 'https://www.youtube.com/embed/abcdEFG1234');
+  assert.equal(embedUrlFor('https://youtu.be/abcdEFG1234'), 'https://www.youtube.com/embed/abcdEFG1234');
+  assert.equal(embedUrlFor('https://www.youtube.com/live/abcdEFG1234'), 'https://www.youtube.com/embed/abcdEFG1234');
+  assert.equal(embedUrlFor('https://youtube.com/shorts/abcdEFG1234'), 'https://www.youtube.com/embed/abcdEFG1234');
+  assert.equal(embedUrlFor('https://vimeo.com/123456789'), 'https://player.vimeo.com/video/123456789');
+  assert.equal(embedUrlFor('https://example.org/live/abcdEFG1234'), 'https://example.org/live/abcdEFG1234');
+  assert.equal(embedUrlFor('https://vimeo.com/channels/staff'), 'https://vimeo.com/channels/staff');
 });

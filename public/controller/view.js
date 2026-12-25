@@ -20,7 +20,7 @@ const MANUAL_META = {
   icon: 'icon-human'
 };
 
-// Program-tab mode picker and speaker-name datalist filtering (per-meeting program list, issue TBD):
+// Program-tab mode picker and speaker-name datalist filtering (program list, kept in this browser):
 // short labels distinct from MODE_META's card labels ("Info" not "Information") -- Steve's spec for
 // the settings tab names these exact four words.
 const PROGRAM_MODE_OPTIONS = [
@@ -1170,7 +1170,8 @@ export function renderReadyCheck(ctx) {
   // While a sign video is on the TV the window has left this app on purpose (a page link) or is
   // playing it (a file), so "not connected, open it again" would send the operator to undo it.
   const videoShowing = Boolean(ctx.state.videoShowing);
-  const displayReady = !ctx.state.tvEverConnected || Boolean(ctx.state.tvConnected) || videoShowing;
+  // A board on has no display of its own, so it needs the TV window whether or not one ever connected.
+  const displayReady = (!ctx.state.tvEverConnected && !ctx.state.boardActive) || Boolean(ctx.state.tvConnected) || videoShowing;
   renderReadyCheckRow(ctx.dom.readyCheckDisplayDot, ctx.dom.readyCheckDisplayFix, displayReady, {
     fix: 'TV window not connected. Open it again with Open TV window.',
     mirror: ctx.dom.boardReadyDisplayDot,

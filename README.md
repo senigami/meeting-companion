@@ -21,7 +21,7 @@ It runs on a laptop connected to a TV and shows a large-print stack of digestibl
 - The TV can run in its own window: press `O` or use "Open TV window" in the rail, then drag that window onto the TV and press `F` (or double-click it) for fullscreen. It only shows what the controller sends it and makes no network calls. A small dot appears in its corner if the controller goes quiet for a few seconds.
 - While a TV window is connected, the controller page becomes a board (at 901px wide or more, or turn it on with the "Controller board" toggle): the wall shown small, a "Next card" panel and a "Waiting to be sent" list, and the controls. AI cards are held for a few seconds (set on the board, 0 to 10, default 3) so you can Send, Edit or Reject them first; "Hold TV" stops them going out at all. Waiting transcript blocks can be edited, removed or all discarded before they are sent.
 - Helper can adjust text size and margins.
-- Helper can change how fast cards go out while the meeting is running. The Update speed slider sets how often a card goes out, and a shorter time also means a shorter card. It starts on Auto, which follows the words-per-card setting and the reader's pace, and the Auto button puts it back. A change applies to the next batch of speech, never to one already on its way.
+- Helper can change how fast cards go out while the meeting is running. The Update speed slider sets how often a card goes out, and a shorter time also means a shorter card. With Lock on, it moves together with words per card and holds the same words per second; the board shows that rate. A change applies to the next batch of speech, never to one already on its way.
 - Prayer has its own Prayer speed (5 to 20 seconds, default 14) with shorter cards, and a prayer that ends in "amen" goes out at once.
 - Fast speech with no pause is not left waiting. With the browser recognizer, when a timer period ends and the words are still arriving, the app waits about two seconds for them to settle, then sends the first part (cut at a filler word like "um" if there is one, otherwise at the end of a sentence or phrase) and trims the rest later. A repeat is possible when Chrome rewrites the start of a sentence after the first part was sent; the app prefers a repeat to a lost word.
 - Summary style (Settings, Summaries) can be Standard, the reader rules every talk has used, or Simple, a shorter request that asks for the meaning in about the card's word count. Standard always makes one request. Simple reads speech over 60 words in two steps: the names, numbers, dates, scripture references and assignments are listed first, then kept in the card.
@@ -99,7 +99,7 @@ The hook clears the variables git hands to it first, so the tests can never writ
 9. Type a manual line and press Enter if something needs to appear immediately.
 10. Use `Undo` if the last line was wrong.
 11. Use `Pause AI` if summaries are getting noisy.
-12. Adjust `Text size`, `Margins`, or `Words per card` if the TV distance or pace changes. Move `Update speed` if cards come too fast or too slow, and press `Auto` to go back.
+12. Adjust `Text size`, `Margins`, or `Words per card` if the TV distance or pace changes. Move `Update speed` if cards come too fast or too slow, and use `Lock` to keep it moving together with `Words per card`.
 13. Use `Prayer speed` for prayers. A prayer that ends in amen goes out at once.
 14. For a sign video or website, add the link in Settings or on the board, then press its send arrow under External content. Press `Back to cards` when it ends.
 
