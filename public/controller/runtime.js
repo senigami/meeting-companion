@@ -3157,6 +3157,9 @@ export function createRuntime(ctx, deps = {}) {
       // stop/pause/loop logic depends on that. Whether a microphone is actually live comes from
       // the driver's own `isLive` via activeTranscriptionStatusLevel().
       ctx.state.listening = true;
+      // When listening began, for the board's elapsed clock: a Pause resume (force) keeps it, only a
+      // genuine Start press begins a new one.
+      if (!force || !ctx.state.listeningSince) ctx.state.listeningSince = nowFn();
       ctx.dom.startListening.disabled = true;
       ctx.dom.stopListening.disabled = false;
       // Cato, PR #149 round 4: stopListening() clearing `paused` closes the Stop door, but Pause ->
@@ -3202,6 +3205,7 @@ export function createRuntime(ctx, deps = {}) {
 
   async function stopListening() {
     ctx.state.listening = false;
+    ctx.state.listeningSince = null;
     // Only the timer goes: Chrome delivers the final for a pending utterance after stop(), and it has
     // to be trimmed against the head already sent. The next Start clears the rest.
     cancelSplitTimer();

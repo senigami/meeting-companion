@@ -1169,7 +1169,10 @@
   font-weight: 600;
 }
 
-@media (max-width: 1400px) {
+/* Below the 1496 design width the bar compacts in three steps so nothing clips or wraps: key caps go and
+   widths follow their words; then the buttons keep only their icons (each already carries an
+   aria-label and a title); then the TV capsule keeps only its dot and chevron. */
+@media (max-width: 1495px) {
   #root.is-board .boardStatusBar .keyCap {
     display: none;
   }
@@ -1188,6 +1191,67 @@
 
   .boardTvCapsule {
     width: 176px;
+  }
+}
+
+@media (max-width: 1439px) {
+  #root.is-board .boardStatusBar {
+    gap: var(--chrome-space-2);
+  }
+
+  #root.is-board .boardStatusBar .railButton:not(#boardToolSlot .railButton) .buttonLabel,
+  #root.is-board .boardStatusBar .modeGrid .mode .mode-label {
+    display: none;
+  }
+
+  #root.is-board .boardStatusBar #startListening,
+  #root.is-board .boardStatusBar #stopListening,
+  #root.is-board .boardStatusBar #pauseAi,
+  #root.is-board .boardStatusBar #undo,
+  #root.is-board .boardStatusBar #clear,
+  #root.is-board .boardStatusBar .modeGrid .mode {
+    width: 36px;
+    min-width: 36px;
+    padding: 0;
+  }
+
+  #root.is-board .boardStatusBar .modeGrid .mode {
+    width: 32px;
+    min-width: 32px;
+    justify-content: center;
+  }
+
+  #root.is-board .boardStatusBar #clear.is-armed {
+    width: auto;
+    padding: 0 var(--chrome-space-3);
+  }
+
+  #root.is-board .boardStatusBar #clear.is-armed #clearLabel {
+    display: inline;
+  }
+
+  #root.is-board .boardStatusSlot {
+    width: 182px;
+  }
+
+  .boardTvCapsule {
+    width: 150px;
+  }
+}
+
+@media (max-width: 1100px) {
+  #root.is-board .boardStatusBar .railStatus {
+    padding: 0 10px;
+  }
+
+  .boardTvCapsule {
+    width: 56px;
+    padding: 0 12px;
+    justify-content: space-between;
+  }
+
+  .boardTvCapsule .boardTvStatus {
+    display: none;
   }
 }
 
@@ -2132,6 +2196,34 @@
 
 #root.is-board #boardSpeakers .programRow button {
   display: none;
+}
+
+/* In view mode Use stays in the tab order: clipped away until it has focus, then a visible pill. */
+#root.is-board #boardSpeakers:not([data-editing="true"]) .programRow button.programRowUse {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#root.is-board #boardSpeakers:not([data-editing="true"]) .programRow button.programRowUse:focus-visible {
+  position: static;
+  width: auto;
+  height: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 12px;
+  overflow: visible;
+  clip-path: none;
+  flex: none;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 #root.is-board #boardSpeakers[data-editing="true"] .programRow {
