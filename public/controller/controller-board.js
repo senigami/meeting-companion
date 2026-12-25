@@ -1,6 +1,7 @@
 import { EDIT_LIMIT_MS, EDIT_WARN_MS } from '../services/card-hold.js';
 import { isChunkInFlight } from '../services/transcript-bucket.js';
 import { normalizeText } from '../services/text.js';
+import { renderReadyCheck } from './view.js';
 import { HTTPS_ONLY_MESSAGE, addVideoLink, isHttpsLink, moveVideoLink, removeVideoLink, updateVideoLink } from '../services/sign-video.js';
 
 // Controller board: when the TV is in its own window this page stops being the reader's screen and
@@ -968,6 +969,9 @@ export function bindControllerBoard(ctx, runtime, {
     if (next) applyColumns();
     if (next === active) return;
     active = next;
+    // The Ready check's TV dot reads this: a board on means the display is a TV window, not this page.
+    ctx.state.boardActive = next;
+    if (ctx.dom) renderReadyCheck(ctx);
     // One move that cannot be done must never stop the rest, or the startup that called this with it:
     // a missing neighbour appends, and anything still failing leaves that node where it is.
     for (const move of relocations) {
@@ -1034,12 +1038,19 @@ export function bindControllerBoard(ctx, runtime, {
   }
   bindAddForm($('boardSpeakerAddToggle'), $('boardSpeakerAdd'), $('boardSpeakerAddName'));
   const speakerForm = $('boardSpeakerAdd');
-  $('boardSpeakerAddSubmit')?.addEventListener('click', () => {
+  function submitSpeaker() {
     const name = $('boardSpeakerAddName');
     runtime.addProgramEntry({ name: name?.value, mode: $('boardSpeakerAddMode')?.value });
     if (name) name.value = '';
     if (speakerForm) speakerForm.hidden = true;
     $('boardSpeakerAddToggle')?.setAttribute?.('aria-expanded', 'false');
+  }
+  $('boardSpeakerAddSubmit')?.addEventListener('click', submitSpeaker);
+  // Enter in the Name field adds, the same as the Add button.
+  $('boardSpeakerAddName')?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    submitSpeaker();
   });
 
   // The split between each card and its source text, shared by every card through one custom property
