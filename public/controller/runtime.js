@@ -115,7 +115,8 @@ import {
   buildChunkEditRecord,
   buildInterimSplitRecord,
   buildVideoShowRecord,
-  buildVideoHideRecord
+  buildVideoHideRecord,
+  buildModeChangeRecord
 } from '../services/session-recording.js';
 import { computeSummaryPromptHash } from '../services/summary-prompt-minimal.js';
 import { moveProgramEntry as moveProgramEntries, parseStoredProgram } from '../services/program-list.js';
@@ -2580,6 +2581,10 @@ export function createRuntime(ctx, deps = {}) {
     await startNewSpeaker();
 
     ctx.state.mode = mode;
+    // Only a real switch is a break in the record; pressing the mode you are already on is the
+    // new-speaker gesture and changes nothing the review page draws. Written before the song
+    // branch below so the Music line it adds lands after the switch in the file (#127).
+    if (changed) queueRecord(() => buildModeChangeRecord({ at: nowFn(), mode }));
     applyPacing();
     if (transcriptionDriver && typeof transcriptionDriver.setMode === 'function') {
       transcriptionDriver.setMode(mode);

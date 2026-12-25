@@ -174,15 +174,29 @@ export function removeConsumed(chunks = [], consumed = []) {
   // both claim the same consumed item, so the second match slices real, never-sent text off the
   // front of the wrong chunk. `claimed` marks a consumed item used after its first match so it
   // cannot match again.
+  //
+  // Exact text claims first, then prefix matches (#163): a consumed 'Hi' must take the chunk that is
+  // exactly 'Hi' even when 'History lesson' (same `at`) comes earlier in the list, so list order
+  // cannot let a prefix chunk eat another chunk's consumed item.
   const claimed = new Set();
-  return list
-    .map((chunk) => {
+  const matches = new Map();
+  const claim = (accepts) => {
+    list.forEach((chunk, position) => {
+      if (matches.has(position)) return;
       const matchIndex = consumed.findIndex(
-        (item, index) => !claimed.has(index) && item.at === chunk.at && chunk.text.startsWith(item.text)
+        (item, index) => !claimed.has(index) && item.at === chunk.at && accepts(chunk, item)
       );
-      if (matchIndex === -1) return chunk;
+      if (matchIndex === -1) return;
       claimed.add(matchIndex);
-      const leftover = normalizeText(chunk.text.slice(consumed[matchIndex].text.length));
+      matches.set(position, matchIndex);
+    });
+  };
+  claim((chunk, item) => chunk.text === item.text);
+  claim((chunk, item) => chunk.text.startsWith(item.text));
+  return list
+    .map((chunk, position) => {
+      if (!matches.has(position)) return chunk;
+      const leftover = normalizeText(chunk.text.slice(consumed[matches.get(position)].text.length));
       return leftover ? { ...chunk, text: leftover } : null;
     })
     .filter(Boolean);
