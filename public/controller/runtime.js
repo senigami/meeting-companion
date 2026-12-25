@@ -3732,6 +3732,7 @@ export function createRuntime(ctx, deps = {}) {
       heard: cardHold.entries().map((entry) => entry.items[0]?.sourceText || ''),
       // The mode each card will go out in, which can differ from the mode selected now.
       modes: cardHold.entries().map((entry) => entry.mode),
+      speakers: cardHold.entries().map((entry) => entry.speaker || ''),
       remainingMs: cardHold.headRemainingMs(),
       editing: cardHold.isEditing(),
       held: cardHold.isHeld(),

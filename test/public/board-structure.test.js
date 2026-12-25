@@ -112,3 +112,32 @@ test('Settings is a fixed dialog with a symbol on every nav row and no eyebrow',
   assert.match(css, /\.settingsOverlay\.settingsModal\s*\{[^}]*height:\s*min\(720px, calc\(100dvh - 2rem\)\);/s);
   assert.match(css, /\.settingsNavItem\[aria-current='true'\]\s*\{[^}]*background:\s*var\(--chrome-accent-fill\);/s);
 });
+
+test('the website state in the thumbnail is opaque, because the margin guide pseudo starts at opacity 0', async () => {
+  const css = await read('../../public/styles/board.css');
+  const rule = css.match(/#root\.is-board #display\[data-website="true"\]::after\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(rule, /opacity:\s*1;/);
+  assert.match(rule, /box-shadow:\s*none;/);
+  assert.match(rule, /transition:\s*none;/);
+});
+
+test('Settings rows keep their natural height in the fixed dialog, and the Timing pane says where the sliders went', async () => {
+  const css = await read('../../public/styles/settings.css');
+  const html = await read('../../public/index.html');
+  assert.match(css, /\.settingsDetail \{[^}]*align-content:\s*start;/s);
+  assert.match(css, /#root\.is-board \.settingsPaceNote \{\s*display:\s*block;/);
+  assert.match(html, /class="field-note settingsPaceNote"[^>]*>[^<]*Pace row/);
+});
+
+test('the composer and speaker field placeholders say what the line does', async () => {
+  const html = await read('../../public/index.html');
+  assert.match(html, /id="manualInput" type="text" placeholder="Type a line for the TV\. It goes out at once\."/);
+  assert.match(html, /id="speakerNameInput"[^>]*placeholder="Type a name for a header card"/);
+});
+
+test('a waiting line shows its words and age at rest, with remove and the website pencil only on hover or focus', async () => {
+  const css = await read('../../public/styles/board.css');
+  assert.match(css, /#root\.is-board \.boardChunkRemove \{[^}]*opacity:\s*0;/s);
+  assert.match(css, /#root\.is-board \.boardChunk:hover \.boardChunkRemove,\s*#root\.is-board \.boardChunk:focus-within \.boardChunkRemove \{\s*opacity:\s*1;/);
+  assert.match(css, /#root\.is-board \.boardSiteEdit \{\s*opacity:\s*0;/);
+});

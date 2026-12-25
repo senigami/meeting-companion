@@ -227,7 +227,17 @@ dialog.settingsOverlay[hidden] {
   overflow-y: auto;
   padding: var(--chrome-space-4);
   display: grid;
+  /* The dialog is a fixed height, so without this the grid rows stretch and cards grow blank gaps. */
+  align-content: start;
   gap: var(--chrome-space-4);
+}
+
+.settingsPaceNote {
+  display: none;
+}
+
+#root.is-board .settingsPaceNote {
+  display: block;
 }
 
 .settingsDetail [data-settings-section][hidden] {
@@ -790,4 +800,109 @@ button.providerOption.active .providerStatus {
   background: var(--chrome-bg-control);
   color: var(--chrome-text);
   font-size: 13px;
+}
+
+/* Timing reads as one inset list: the name and its note on the left, the control on the right. */
+.settingsDetail [data-settings-section="timing"] .settingsStack {
+  gap: 0;
+  border-radius: var(--chrome-radius-md);
+  background: var(--chrome-bg-elevated);
+  border: 1px solid var(--chrome-separator);
+  overflow: hidden;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > * + * {
+  border-top: 1px solid var(--chrome-separator);
+}
+
+.settingsDetail [data-settings-section="timing"] .range-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+  grid-template-areas: "head control" "note control";
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 2px;
+  padding: 12px 14px;
+}
+
+.settingsDetail [data-settings-section="timing"] .range-field .range-head {
+  grid-area: head;
+}
+
+.settingsDetail [data-settings-section="timing"] .range-field > input,
+.settingsDetail [data-settings-section="timing"] .range-field > select {
+  grid-area: control;
+}
+
+.settingsDetail [data-settings-section="timing"] .range-field > .field-note {
+  grid-area: note;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > .field-note,
+.settingsDetail [data-settings-section="timing"] .settingsCheckboxRow {
+  padding: 12px 14px;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > .field-note {
+  margin: 0;
+}
+
+.settingsDetail [data-settings-section="timing"] {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.settingsDetail [data-settings-section="timing"] .range-field {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* Group labels sit between the inset lists, so each group is its own rounded box of rows. */
+.settingsDetail [data-settings-section="timing"] .settingsStack {
+  gap: 0;
+  background: none;
+  border: 0;
+  overflow: visible;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > .settingsGroupLabel {
+  margin: 14px 0 6px;
+  border: 0;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > .settingsPaceNote + .settingsGroupLabel,
+.settingsDetail [data-settings-section="timing"] .settingsStack > .range-field:first-child {
+  margin-top: 0;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.range-field, .settingsCheckboxRow) {
+  background: var(--chrome-bg-elevated);
+  border: 1px solid var(--chrome-separator);
+  border-width: 0 1px 1px;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.settingsGroupLabel, .settingsPaceNote) + :is(.range-field, .settingsCheckboxRow) {
+  border-width: 1px;
+  border-radius: var(--chrome-radius-md) var(--chrome-radius-md) 0 0;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.range-field, .settingsCheckboxRow):has(+ .settingsGroupLabel),
+.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.range-field, .settingsCheckboxRow):has(+ .field-note) {
+  border-radius: 0 0 var(--chrome-radius-md) var(--chrome-radius-md);
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.settingsGroupLabel, .settingsPaceNote) + :is(.range-field, .settingsCheckboxRow):has(+ .settingsGroupLabel),
+.settingsDetail [data-settings-section="timing"] .settingsStack > :is(.settingsGroupLabel, .settingsPaceNote) + :is(.range-field, .settingsCheckboxRow):has(+ .field-note) {
+  border-radius: var(--chrome-radius-md);
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > .field-note {
+  padding: 8px 2px 0;
+}
+
+.settingsDetail [data-settings-section="timing"] .settingsStack > .settingsPaceNote {
+  padding: 0;
+  margin: 0 0 6px;
 }

@@ -30,7 +30,7 @@ function fakeElement(extra = {}) {
   };
 }
 
-// One website row is [grip, name, pencil, send arrow]; the arrow becomes Back to cards on the showing row.
+// One website row is [grip, name, pencil, Show]; Show reads Showing and becomes Back to cards on the showing row.
 const row = (elements, index) => elements.boardSignVideoList.children[index];
 const sendButton = (elements, index) => row(elements, index).children[3];
 
@@ -179,7 +179,9 @@ test('Show website frames a web page in the TV page', () => {
   assert.equal(elements.boardTvStatus.textContent, 'TV showing website');
   assert.equal(elements.boardSignVideoBack.hidden, false);
   assert.equal(row(elements, 0).dataset.showing, 'true', 'the showing row is highlighted');
-  assert.equal(sendButton(elements, 0).attributes['aria-label'], 'Back to cards', 'its arrow becomes Back to cards');
+  assert.equal(sendButton(elements, 0).attributes['aria-label'], 'Back to cards', 'its Show button becomes Back to cards');
+  assert.equal(sendButton(elements, 0).textContent, 'Showing');
+  assert.equal(sendButton(elements, 1).textContent, 'Show', 'a row that is not on the TV reads Show');
   assert.equal(sendButton(elements, 1).disabled, true, 'other rows wait until the website is taken off');
   assert.match(elements.boardSignVideoState.textContent, /TV is showing a website: Church site/);
   assert.equal(ctx.state.videoShowing.label, 'Church site');

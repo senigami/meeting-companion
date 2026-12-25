@@ -83,7 +83,7 @@ function bannerPage(hold, state = {}) {
     'boardNextCountdown', 'boardNextQueue', 'boardNextRejectButton', 'holdSecondsInput', 'holdSecondsValue', 'boardWaitingList',
     'boardWaitingEmpty', 'boardDiscardWaiting', 'railStatus', 'boardBanner', 'boardBannerTitle', 'boardBannerDetail', 'boardBannerAction',
     'boardNextRingFill', 'boardNextRingNumber', 'boardNextSendButton', 'boardNextEditButton', 'boardNextSent', 'boardNextHeard', 'boardNextHeardText',
-    'boardNextTitle', 'boardTvStripTitle', 'boardNextHoldNote'
+    'boardNextTitle', 'boardTvStripTitle', 'boardNextHoldNote', 'boardNextMeta', 'boardNextMetaIcon', 'boardNextMetaName', 'boardNextMetaMode'
   ];
   const elements = Object.fromEntries(ids.map((id) => [id, fakeElement()]));
   const runtime = {
@@ -148,4 +148,24 @@ test('the held card edge takes that card\'s own mode, not the mode selected now'
   const idle = bannerPage({}, { mode: 'song' });
   idle.board.setTvConnected(true);
   assert.equal(idle.elements.boardNextCard.dataset.cardMode, 'song', 'nothing held falls back to the selected mode');
+});
+
+test('the held card names its own speaker and mode, and says how many more wait behind it', () => {
+  const { board, elements } = bannerPage({ cards: ['One.', 'Two.'], heard: ['a', 'b'], modes: ['prayer', 'speaker'], speakers: ['Sister Allen', ''], remainingMs: 2000 }, { mode: 'speaker' });
+  board.setTvConnected(true);
+  assert.equal(elements.boardNextMeta.hidden, false);
+  assert.equal(elements.boardNextMetaName.textContent, 'Sister Allen');
+  assert.equal(elements.boardNextMetaMode.textContent, ', prayer');
+  assert.equal(elements.boardNextMetaIcon.className, 'mode-icon icon-prayer');
+  assert.equal(elements.boardNextQueue.textContent, '1 more held behind it');
+});
+
+test('with no speaker the meta line is the mode alone, and it hides when nothing is held or sent', () => {
+  const { board, elements } = bannerPage({ cards: ['One.'], heard: ['a'], modes: ['information'], speakers: [''], remainingMs: 2000 });
+  board.setTvConnected(true);
+  assert.equal(elements.boardNextMetaName.textContent, '');
+  assert.equal(elements.boardNextMetaMode.textContent, 'info');
+  const empty = bannerPage({});
+  empty.board.setTvConnected(true);
+  assert.equal(empty.elements.boardNextMeta.hidden, true);
 });

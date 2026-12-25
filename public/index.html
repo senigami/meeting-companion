@@ -90,7 +90,7 @@
       <div class="boardNextHead">
         <h2 id="boardSignVideoTitle" class="boardTitle">External content</h2>
         <button id="boardSignVideoBack" type="button" class="primary boardRowButton" hidden>Back to cards</button>
-        <button id="boardSignVideoAddToggle" type="button" class="boardRowButton" aria-expanded="false" aria-controls="boardSignVideoList">+ Add</button>
+        <button id="boardSignVideoAddToggle" type="button" class="boardRowButton" aria-expanded="false" aria-controls="boardSignVideoList" aria-label="Add a website" title="Add a website">+</button>
       </div>
       <p id="boardSignVideoEmpty" class="boardEmpty">No websites saved yet.</p>
       <ul id="boardSignVideoList" class="boardSiteList boardEditList"></ul>
@@ -109,6 +109,7 @@
           <svg viewBox="0 0 52 52"><circle class="boardRingTrack" cx="26" cy="26" r="22"></circle><circle id="boardNextRingFill" class="boardRingFill" cx="26" cy="26" r="22"></circle></svg>
           <span id="boardNextRingNumber" class="boardRingNumber"></span>
         </div>
+        <p id="boardNextMeta" class="boardNextMeta" hidden><span id="boardNextMetaIcon" class="mode-icon" aria-hidden="true"></span><span><b id="boardNextMetaName"></b><span id="boardNextMetaMode"></span></span></p>
         <div class="boardNextRow">
           <textarea id="boardNextEdit" class="boardNextEdit" rows="2" aria-label="Next card. Click to edit, Enter sends, Escape cancels." placeholder="No card is waiting." readonly></textarea>
           <p id="boardNextSent" class="boardNextEdit boardNextSent" hidden></p>
@@ -325,7 +326,7 @@
 
           <div class="speakerNameRow">
             <label class="speakerNameLabel" for="speakerNameInput">Speaker</label>
-            <input id="speakerNameInput" type="text" class="speakerNameInput" placeholder="Type who's talking" autocomplete="off" list="speakerNameDatalist" />
+            <input id="speakerNameInput" type="text" class="speakerNameInput" placeholder="Type a name for a header card" autocomplete="off" list="speakerNameDatalist" />
             <datalist id="speakerNameDatalist"></datalist>
             <button id="speakerHeaderSend" type="button" class="iconButton speakerHeaderSend" aria-label="Show as header card" title="Show as header card">
               <svg class="controlIcon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
@@ -403,7 +404,7 @@
     <section id="manualBar" class="manualBar manualLinePanel" aria-label="Manual line">
       <div class="manualBarInner">
         <label class="manualLabel" for="manualInput">Manual line</label>
-        <input id="manualInput" type="text" placeholder="Type a line to show immediately" autocomplete="off" aria-keyshortcuts="/" />
+        <input id="manualInput" type="text" placeholder="Type a line for the TV. It goes out at once." autocomplete="off" aria-keyshortcuts="/" />
         <kbd class="keyCap boardComposerKey" aria-hidden="true">/</kbd>
         <button id="addManual" type="button" class="primary">Show now</button>
       </div>
@@ -454,6 +455,7 @@
           <section class="settingsCard settingsViewCard" data-settings-section="timing">
             <div class="section-label">Reading load</div>
             <div class="settingsStack">
+              <p class="field-note settingsPaceNote">The board is on, so words per card, update speed and prayer speed are in the board's Pace row.</p>
               <div class="range-field" id="summaryMaxWordsField">
                 <div class="range-head">
                   <label for="summaryMaxWords">Words per card</label>
@@ -487,6 +489,7 @@
                 <input id="prayerInterval" class="sliderInput" type="range" min="5" max="20" step="1" value="14" />
                 <div class="field-note">Prayer mode uses its own speed, with shorter cards. A prayer that ends in amen goes out at once.</div>
               </div>
+              <div class="section-label settingsGroupLabel">Reader</div>
               <div class="range-field" id="readingPaceProfileField">
                 <div class="range-head">
                   <label for="readingPaceProfileSelect">Reader profile</label>
@@ -509,6 +512,7 @@
                 </select>
                 <div id="speechLanguageNote" class="field-note">English drops anything heard in another script and never translates. Auto-detect translates other languages into English cards.</div>
               </div>
+              <div class="section-label settingsGroupLabel">Display</div>
               <label class="settingsCheckboxRow" for="showDisplayCountdown">
                 <input type="checkbox" id="showDisplayCountdown" checked />
                 <span>Show next-card countdown on the display</span>

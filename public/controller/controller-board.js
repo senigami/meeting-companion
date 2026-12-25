@@ -2,7 +2,7 @@ import { EDIT_LIMIT_MS, EDIT_WARN_MS } from '../services/card-hold.js';
 import { isChunkInFlight } from '../services/transcript-bucket.js';
 import { normalizeText } from '../services/text.js';
 import { renderReadyCheck } from './view.js';
-import { HTTPS_ONLY_MESSAGE, addVideoLink, isHttpsLink, moveVideoLink, removeVideoLink, updateVideoLink } from '../services/sign-video.js';
+import { HTTPS_ONLY_MESSAGE, addVideoLink, isDirectMediaUrl, isHttpsLink, moveVideoLink, removeVideoLink, updateVideoLink } from '../services/sign-video.js';
 
 // Controller board: when the TV is in its own window this page stops being the reader's screen and
 // becomes the operator's board. The layout is CSS under #root.is-board (styles/board.css); this file
@@ -137,6 +137,8 @@ export function describeTvStatus({ connected, videoShowing }) {
 }
 
 // The deck's collapsed row: what the reader is paced at and how long each card is held.
+const MODE_WORDS = { speaker: 'speaker', information: 'info', song: 'song', prayer: 'prayer' };
+
 export function describePace(state, holdSeconds) {
   const pacing = state.pacing;
   const words = pacing?.maxWords ?? state.summaryMaxWords;
@@ -179,7 +181,7 @@ export function pickBoardBanner({ active, tvConnected, videoShowing, held, heldC
     return {
       reason: 'website',
       title: 'The TV is showing a website',
-      detail: `${videoShowing.label || 'A website'} is on the TV, so the reader is not getting cards.`,
+      detail: `${videoShowing.label || 'A website'}. New cards are held until you go back, and the reader is not getting words.`,
       action: 'Back to cards'
     };
   }
@@ -265,6 +267,10 @@ export function bindControllerBoard(ctx, runtime, {
     nextSent: $('boardNextSent'),
     nextHeard: $('boardNextHeard'),
     nextHeardText: $('boardNextHeardText'),
+    nextMeta: $('boardNextMeta'),
+    nextMetaIcon: $('boardNextMetaIcon'),
+    nextMetaName: $('boardNextMetaName'),
+    nextMetaMode: $('boardNextMetaMode'),
     nextTitle: $('boardNextTitle'),
     nextSendButton: $('boardNextSendButton'),
     nextEditButton: $('boardNextEditButton'),
@@ -482,7 +488,8 @@ export function bindControllerBoard(ctx, runtime, {
     }
     setText(el.tvNow, line);
     if (el.tvNowDot) el.tvNowDot.dataset.state = state;
-    setText(el.tvSent, last ? `Last sent ${formatAgo(nowFn() - (last.createdAt || nowFn()))} ago` : '');
+    if (tvConnected && videoShowing) setText(el.tvSent, 'Cards are held. Go back to resume.');
+    else setText(el.tvSent, last ? `Last sent ${formatAgo(nowFn() - (last.createdAt || nowFn()))} ago` : '');
     // The thumbnail mirrors the TV, so while a website is up it shows the website's name and nothing else.
     if (el.display?.dataset) {
       el.display.dataset.website = String(Boolean(tvConnected && videoShowing));
@@ -510,7 +517,7 @@ export function bindControllerBoard(ctx, runtime, {
     if (!el.fullscreen || !active) return;
     const on = Boolean(ctx.state.tvFullscreen);
     const label = on ? 'Exit TV full screen' : 'Ask the TV window to go full screen';
-    if (fullscreenLabel) setText(fullscreenLabel, on ? 'Exit TV full screen' : 'TV full screen');
+    if (fullscreenLabel) setText(fullscreenLabel, on ? 'Exit full screen' : 'Full screen');
     el.fullscreen.setAttribute?.('aria-pressed', String(on));
     el.fullscreen.setAttribute?.('aria-label', label);
     el.fullscreen.setAttribute?.('title', label);
@@ -519,7 +526,8 @@ export function bindControllerBoard(ctx, runtime, {
   const RING_LENGTH = 2 * Math.PI * 22;
   function renderNextCountdown() {
     const hold = runtime.holdState();
-    setText(el.nextCountdown, describeHoldCountdown(hold));
+    const coming = !hold.cards.length && !hold.editing ? /^Next send in (\d+)s$/.exec(describeNextSend(ctx.state, nowFn())) : null;
+    setText(el.nextCountdown, coming ? `The next card appears here about ${coming[1]}s from now` : describeHoldCountdown(hold));
     setText(el.nextHoldNote, holdSeconds === 0 ? 'Hold each card: off' : `Hold each card ${holdSeconds}s`);
     if (el.nextPanel) el.nextPanel.dataset.warning = String(hold.editing && hold.editElapsedMs >= EDIT_WARN_MS);
     // The ring freezes where it was while the clock is stopped for editing. It reads the same value the
@@ -536,6 +544,17 @@ export function bindControllerBoard(ctx, runtime, {
     if (counting) setText(el.nextRingNumber, String(Math.max(0, Math.ceil(hold.remainingMs / 1000))));
     else if (!hold.cards.length) setText(el.nextRingNumber, '');
     else setText(el.nextRingNumber, '\u2013');
+  }
+
+  // That card's own speaker and mode, not the ones selected now.
+  function renderNextMeta(speaker, mode, show) {
+    if (!el.nextMeta) return;
+    const key = MODE_WORDS[mode] ? mode : 'speaker';
+    const name = normalizeText(speaker);
+    el.nextMeta.hidden = !show;
+    if (el.nextMetaIcon) el.nextMetaIcon.className = `mode-icon icon-${key}`;
+    setText(el.nextMetaName, name);
+    setText(el.nextMetaMode, name ? `, ${MODE_WORDS[key]}` : MODE_WORDS[key]);
   }
 
   function renderNextCard() {
@@ -576,6 +595,7 @@ export function bindControllerBoard(ctx, runtime, {
     const heard = hasCard ? hold.heard?.[0] : last?.sourceText;
     if (el.nextHeard) el.nextHeard.hidden = !heard;
     setText(el.nextHeardText, heard || '');
+    renderNextMeta(hasCard ? hold.speakers?.[0] : last?.speaker, hasCard ? hold.modes?.[0] : last?.mode, hasCard || Boolean(last));
     if (behind > 0) setText(el.nextQueue, `${behind} more held behind it`);
     else if (last) setText(el.nextQueue, `Sent ${formatAgo(nowFn() - (last.createdAt || nowFn()))} ago. Nothing is held.`);
     else setText(el.nextQueue, '');
@@ -630,6 +650,7 @@ export function bindControllerBoard(ctx, runtime, {
     }
     const remove = buildRowButton('\u00d7', `Remove: ${text}`, () => runtime.removeWaitingChunk(chunk, 'remove'));
     remove.title = 'Remove this line before it is sent';
+    remove.className += ' boardChunkRemove';
     row.appendChild(remove);
     return row;
   }
@@ -812,6 +833,17 @@ export function bindControllerBoard(ctx, runtime, {
     name.className = 'boardSiteName';
     name.textContent = link.label;
     name.title = link.url;
+    // A video file and a web page get different symbols, so the list reads at a glance.
+    const kindSvg = documentImpl.createElementNS?.(SVG_NS, 'svg');
+    if (kindSvg) {
+      kindSvg.setAttribute('class', 'boardSiteKind');
+      kindSvg.setAttribute('viewBox', '0 0 24 24');
+      kindSvg.setAttribute('aria-hidden', 'true');
+      const kindUse = documentImpl.createElementNS(SVG_NS, 'use');
+      kindUse.setAttribute('href', isDirectMediaUrl(link.url) ? '#icon-video' : '#icon-globe');
+      kindSvg.append(kindUse);
+      name.prepend(kindSvg);
+    }
     const edit = iconButton('pencil', `Edit ${link.label}`, '✎', () => {
       siteEditing = index;
       siteDraft = null;
@@ -819,9 +851,19 @@ export function bindControllerBoard(ctx, runtime, {
       siteFocus = 'name';
       renderSignVideo();
     });
+    if (index === current) {
+      const sub = documentImpl.createElement('span');
+      sub.className = 'boardSiteSub';
+      sub.textContent = 'On the TV now';
+      name.append(sub);
+    }
+    // The row on the TV reads Showing, and pressing it takes the website off.
     const send = index === current
-      ? iconButton('undo', 'Back to cards', '↩', backToCards)
-      : iconButton('arrow-right', `Show ${link.label} on the TV`, '→', () => showLink(index));
+      ? textButton('Showing', 'boardSiteShow', backToCards)
+      : textButton('Show', 'boardSiteShow', () => showLink(index));
+    send.setAttribute('aria-label', index === current ? 'Back to cards' : `Show ${link.label} on the TV`);
+    send.title = index === current ? 'Back to cards' : `Show ${link.label} on the TV`;
+    if (index === current) send.setAttribute('aria-pressed', 'true');
     // One website at a time: another row waits until this one is taken off the TV.
     send.disabled = Boolean(showing) && index !== current;
     // A link saved before https was required still loads, but the TV cannot frame it.
@@ -847,6 +889,7 @@ export function bindControllerBoard(ctx, runtime, {
       row.draggable = true;
       documentImpl.addEventListener?.('pointerup', releaseHandle);
     });
+    edit.className += ' boardSiteEdit';
     row.append(handle, name, edit, send);
     row.addEventListener('dragstart', (event) => {
       if (!handleDown) {
@@ -1185,7 +1228,9 @@ export function bindControllerBoard(ctx, runtime, {
     if (event.newState !== 'open' || !el.tvCapsule?.getBoundingClientRect) return;
     const rect = el.tvCapsule.getBoundingClientRect();
     el.tvPopover.style.top = `${Math.round(rect.bottom + 8)}px`;
-    el.tvPopover.style.left = `${Math.max(8, Math.round(rect.left))}px`;
+    // Right edges line up, so the popover opens under the capsule instead of past the bar's end.
+    el.tvPopover.style.left = 'auto';
+    el.tvPopover.style.right = `${Math.max(8, Math.round((globalThis.innerWidth || rect.right) - rect.right))}px`;
   });
   el.readyRun?.addEventListener('click', () => {
     runtime.refreshMicReadiness?.();
