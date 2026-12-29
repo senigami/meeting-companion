@@ -3093,12 +3093,25 @@ export function createRuntime(ctx, deps = {}) {
   // Mirrors refreshRecordingList/populateRecordingOptions (issue #3) -- same shape, fetch the
   // server's list, rebuild the <option> set, same defensive empty-list fallback.
   async function refreshReadingPaceProfileList() {
+    let loaded = false;
     try {
       const response = await fetchImpl('/api/reading-pace/list');
       const data = await response.json().catch(() => ({}));
-      ctx.state.availableReadingPaceProfiles = Array.isArray(data?.profiles) ? data.profiles : [];
+      if (response.ok && Array.isArray(data?.profiles)) {
+        ctx.state.availableReadingPaceProfiles = data.profiles;
+        loaded = true;
+      } else {
+        ctx.state.availableReadingPaceProfiles = ctx.state.availableReadingPaceProfiles || [];
+      }
     } catch {
       ctx.state.availableReadingPaceProfiles = ctx.state.availableReadingPaceProfiles || [];
+    }
+    if (
+      loaded &&
+      ctx.state.readingPaceProfileName &&
+      !ctx.state.availableReadingPaceProfiles.some((p) => p.name === ctx.state.readingPaceProfileName)
+    ) {
+      setReadingPaceProfileName('');
     }
     populateReadingPaceProfileOptions();
   }

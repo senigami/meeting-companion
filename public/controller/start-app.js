@@ -863,6 +863,14 @@ function bindViewerControls(ctx, runtime) {
   ctx.dom.readingPaceProfileSelect?.addEventListener('change', (e) => {
     runtime.setReadingPaceProfileName(e.target.value);
   });
+  ctx.dom.readingPaceProfileSelect?.addEventListener('focus', () => {
+    void runtime.refreshReadingPaceProfileList();
+  });
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('focus', () => {
+      void runtime.refreshReadingPaceProfileList();
+    });
+  }
 
   bindDragFade(ctx.dom.fontSizeInput, ctx.dom.fontSizeField);
   if (ctx.dom.fontWeightInput && ctx.dom.fontWeightField) {

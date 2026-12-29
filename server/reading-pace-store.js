@@ -1,4 +1,4 @@
-import { mkdir, writeFile, readdir, readFile, stat } from 'node:fs/promises';
+import { mkdir, writeFile, readdir, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
 // First slice of #44 (named reader profiles): the reading-pace measurement is a one-time, in-person
@@ -59,6 +59,21 @@ export async function readReadingPaceProfile(name, dir = DEFAULT_READING_PACE_DI
   }
 }
 
+export async function removeReadingPaceProfile(name, dir = DEFAULT_READING_PACE_DIR) {
+  if (!isValidReaderName(name)) {
+    return { ok: false, invalid: true, error: 'invalid name' };
+  }
+  try {
+    await unlink(path.join(dir, `${name}.json`));
+    return { ok: true };
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      return { ok: false, notFound: true, error: 'not found' };
+    }
+    return { ok: false, error: String(error?.code || error?.message || 'delete failed').slice(0, 200) };
+  }
+}
+
 export function createReadingPaceStore({ dir = DEFAULT_READING_PACE_DIR } = {}) {
   const ensuredDirs = new Set();
 
@@ -90,6 +105,7 @@ export function createReadingPaceStore({ dir = DEFAULT_READING_PACE_DIR } = {}) 
   return {
     save,
     list: () => listReadingPaceProfiles(dir),
-    read: (name) => readReadingPaceProfile(name, dir)
+    read: (name) => readReadingPaceProfile(name, dir),
+    remove: (name) => removeReadingPaceProfile(name, dir)
   };
 }

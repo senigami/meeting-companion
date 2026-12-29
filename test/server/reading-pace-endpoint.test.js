@@ -241,3 +241,90 @@ test('reading-pace by name returns 404 with the usual JSON error shape when not 
   assert.equal(response.statusCode, 404);
   assert.deepEqual(JSON.parse(response.body), { error: 'Reading-pace profile not found.' });
 });
+
+test('DELETE /api/reading-pace/:name removes the profile and returns 204 for loopback', async () => {
+  let removedName = null;
+  const app = createApp({
+    readingPaceStore: {
+      async save() { return { ok: true }; },
+      async list() { return []; },
+      async read() { return null; },
+      async remove(name) {
+        removedName = name;
+        return { ok: true };
+      }
+    }
+  });
+
+  const response = await invoke(app, {
+    method: 'DELETE',
+    url: '/api/reading-pace/jane-doe',
+    remoteAddress: '127.0.0.1'
+  });
+
+  assert.equal(response.statusCode, 204);
+  assert.equal(response.body, '');
+  assert.equal(removedName, 'jane-doe');
+});
+
+test('DELETE /api/reading-pace/:name returns 404 when the profile is absent', async () => {
+  const app = createApp({
+    readingPaceStore: {
+      async save() { return { ok: true }; },
+      async list() { return []; },
+      async read() { return null; },
+      async remove() { return { ok: false, notFound: true }; }
+    }
+  });
+
+  const response = await invoke(app, {
+    method: 'DELETE',
+    url: '/api/reading-pace/missing-profile'
+  });
+
+  assert.equal(response.statusCode, 404);
+  assert.deepEqual(JSON.parse(response.body), { error: 'Reading-pace profile not found.' });
+});
+
+test('DELETE /api/reading-pace/:name returns 400 for an invalid name', async () => {
+  const app = createApp({
+    readingPaceStore: {
+      async save() { return { ok: true }; },
+      async list() { return []; },
+      async read() { return null; },
+      async remove() { return { ok: false, invalid: true, error: 'invalid name' }; }
+    }
+  });
+
+  const response = await invoke(app, {
+    method: 'DELETE',
+    url: '/api/reading-pace/bad%20name!'
+  });
+
+  assert.equal(response.statusCode, 400);
+  assert.deepEqual(JSON.parse(response.body), { error: 'Invalid reading-pace profile name.' });
+});
+
+test('DELETE /api/reading-pace/:name is refused for a non-loopback remote address', async () => {
+  let called = false;
+  const app = createApp({
+    readingPaceStore: {
+      async save() { return { ok: true }; },
+      async list() { return []; },
+      async read() { return null; },
+      async remove() {
+        called = true;
+        return { ok: true };
+      }
+    }
+  });
+
+  const response = await invoke(app, {
+    method: 'DELETE',
+    url: '/api/reading-pace/jane-doe',
+    remoteAddress: '192.168.1.50'
+  });
+
+  assert.equal(response.statusCode, 403);
+  assert.equal(called, false);
+});

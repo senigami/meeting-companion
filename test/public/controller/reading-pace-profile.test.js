@@ -235,3 +235,43 @@ test('a measured 30wpm profile at a 20-word card lands on brief, and a faster re
   const fast = readingBudget(90, 20).words;
   assert.equal(chooseSummaryLevel({ cardWords: fast, mode: 'speaker' }), 'condense');
 });
+
+test('when the selected profile was deleted, refreshReadingPaceProfileList clears it and falls back to the default pace', async () => {
+  await withRuntimeHarness({
+    elementOverrides: {
+      summaryMaxWordsInput: createElement({ value: '0' }),
+      summaryMaxWordsValue: createElement({ textContent: '' }),
+      summaryIntervalInput: createElement({ value: '0' }),
+      summaryIntervalValue: createElement({ textContent: '' }),
+      readingPaceProfileSelect: createElement({ value: 'ansel', innerHTML: '', appendChild() {} })
+    },
+    stateOverrides: {
+      summaryMaxWords: 15,
+      readingPaceProfileName: 'ansel'
+    },
+    fetchImpl: async (url) => {
+      if (url === '/api/reading-pace/list') {
+        return {
+          ok: true,
+          json: async () => ({ profiles: [{ name: 'other', recordedAt: '2026-12-01T00:00:00.000Z' }] })
+        };
+      }
+      return { ok: false, json: async () => ({}) };
+    }
+  }, async ({ ctx, runtime }) => {
+    global.localStorage.setItem('readingPaceProfileName', 'ansel');
+    runtime.applyReadingPaceProfile('ansel', {
+      recordedAt: '2026-08-02T00:00:00.000Z',
+      cards: [{ words: 15, ms: 10000 }] // 90 wpm
+    });
+    assert.equal(ctx.state.readingPaceProfile.medianWpm, 90);
+
+    await runtime.refreshReadingPaceProfileList();
+
+    assert.equal(ctx.state.readingPaceProfileName, '');
+    assert.equal(global.localStorage.getItem('readingPaceProfileName'), '');
+    assert.equal(ctx.state.readingPaceProfile, null);
+    assert.equal(ctx.dom.readingPaceProfileSelect.value, '');
+    assert.equal(ctx.state.summaryIntervalSeconds, recommendSummaryIntervalSeconds(DEFAULT_MEDIAN_WPM, 15).seconds);
+  });
+});

@@ -16,15 +16,33 @@ function createNode(initial = {}) {
     textContent: '',
     value: '',
     hidden: false,
+    open: false,
     innerHTML: '',
+    className: '',
+    classList: {
+      classes: new Set(),
+      add(...names) { names.forEach((n) => this.classes.add(n)); },
+      remove(...names) { names.forEach((n) => this.classes.delete(n)); },
+      contains(name) { return this.classes.has(name); }
+    },
     handlers: {},
     children: [],
     style: { setProperty() {} },
     addEventListener(type, handler) {
       this.handlers[type] = handler;
     },
+    appendChild(node) {
+      this.children.push(node);
+      return node;
+    },
     replaceChildren(...nodes) {
       this.children = [...nodes];
+    },
+    showModal() {
+      this.open = true;
+    },
+    close() {
+      this.open = false;
     },
     ...initial
   };
@@ -35,17 +53,22 @@ const PAGE_IDS = [
   'resultsScreen', 'resultsEmpty', 'resultsBody', 'resultsTableBody', 'resultsMedian',
   'resultsFastest', 'resultsSlowest', 'resultsSlope', 'resultsRecommendation',
   'resultsRecommendationMath', 'resultsRawJson', 'downloadResults',
-  'saveProfileForm', 'saveProfileName', 'saveProfileStatus'
+  'latestRunGroup', 'latestRunSummary', 'latestRunSubtitle',
+  'saveProfileForm', 'saveProfileName', 'saveProfileStatus',
+  'savedProfilesList', 'savedProfilesEmpty',
+  'deleteProfileDialog', 'deleteProfileTitle', 'deleteProfileMessage',
+  'deleteProfileCancel', 'deleteProfileConfirm'
 ];
 
 // Each test imports the module fresh, because it runs its entry branch on import and the branch it
 // takes depends on the URL. The query string is the cache-buster.
 let importCounter = 0;
 
-async function loadPage({ search = '', storedResults = null, fetchImpl, nowSteps = [], fontSize } = {}) {
+async function loadPage({ search = '', storedResults = null, inUseProfile = '', fetchImpl, nowSteps = [], fontSize } = {}) {
   const elements = Object.fromEntries(PAGE_IDS.map((id) => [id, createNode()]));
   const storage = new Map();
   if (storedResults) storage.set('readingPaceResults', JSON.stringify(storedResults));
+  if (inUseProfile) storage.set('readingPaceProfileName', inUseProfile);
   if (fontSize !== undefined) storage.set('fontSize', String(fontSize));
 
   const saved = {
@@ -60,6 +83,7 @@ async function loadPage({ search = '', storedResults = null, fetchImpl, nowSteps
   let nowIndex = 0;
 
   global.document = {
+    body: createNode(),
     documentElement: { style: { setProperty() {} } },
     getElementById: (id) => elements[id] ?? null,
     createElement: () => createNode()
@@ -213,6 +237,113 @@ test('#46: pressing through the whole sequence reaches the done screen and recor
     assert.equal(stored.cards.length, READING_PACE_CARDS.length,
       'the practice cards are discarded, the rest are kept');
     assert.equal(stored.fontSizePx, 84, 'the size the run was measured at is recorded with it');
+  } finally {
+    page.restore();
+  }
+});
+
+function collectText(node) {
+  let out = node.textContent || '';
+  for (const child of node.children || []) {
+    out += ' ' + collectText(child);
+  }
+  return out.trim();
+}
+
+function findButtons(node, className) {
+  const found = [];
+  if (node.className && node.className.split(/\s+/).includes(className)) found.push(node);
+  for (const child of node.children || []) found.push(...findButtons(child, className));
+  return found;
+}
+
+test('results view lists saved profiles with date, words a second, and In use capsule', async () => {
+  const profiles = [
+    { name: 'steven-dec', recordedAt: '2026-12-20T12:00:00.000Z' },
+    { name: 'steven-aug', recordedAt: '2026-08-12T12:00:00.000Z' }
+  ];
+  const payloads = {
+    'steven-dec': { recordedAt: '2026-12-20T12:00:00.000Z', cards: [{ words: 6, ms: 2000 }] }, // 180 wpm = 3.0 wps
+    'steven-aug': { recordedAt: '2026-08-12T12:00:00.000Z', cards: [{ words: 4, ms: 2000 }] }  // 120 wpm = 2.0 wps
+  };
+  const page = await loadPage({
+    search: '?results',
+    inUseProfile: 'steven-dec',
+    fetchImpl: async (url) => {
+      if (url === '/api/reading-pace/list') {
+        return { ok: true, json: async () => ({ profiles }) };
+      }
+      if (url.startsWith('/api/reading-pace/')) {
+        const name = decodeURIComponent(url.slice('/api/reading-pace/'.length));
+        return { ok: true, json: async () => payloads[name] };
+      }
+      return { ok: false, json: async () => ({}) };
+    }
+  });
+  try {
+    assert.equal(page.elements.latestRunGroup.hidden, true, 'no unsaved local run exists');
+    assert.equal(page.elements.savedProfilesEmpty.hidden, true);
+    assert.equal(page.elements.savedProfilesList.children.length, 2);
+
+    const firstRowText = collectText(page.elements.savedProfilesList.children[0]);
+    const secondRowText = collectText(page.elements.savedProfilesList.children[1]);
+    assert.match(firstRowText, /steven-dec/);
+    assert.match(firstRowText, /3\.0 words a second/);
+    assert.match(firstRowText, /In use/);
+    assert.match(secondRowText, /steven-aug/);
+    assert.match(secondRowText, /2\.0 words a second/);
+    assert.doesNotMatch(secondRowText, /In use/);
+  } finally {
+    page.restore();
+  }
+});
+
+test('Delete opens dialog with in-use warning when active, sends DELETE, and refreshes list', async () => {
+  let profiles = [
+    { name: 'steven-dec', recordedAt: '2026-12-20T12:00:00.000Z' },
+    { name: 'steven-aug', recordedAt: '2026-08-12T12:00:00.000Z' }
+  ];
+  const payloads = {
+    'steven-dec': { recordedAt: '2026-12-20T12:00:00.000Z', cards: [{ words: 6, ms: 2000 }] },
+    'steven-aug': { recordedAt: '2026-08-12T12:00:00.000Z', cards: [{ words: 4, ms: 2000 }] }
+  };
+  const page = await loadPage({
+    search: '?results',
+    inUseProfile: 'steven-dec',
+    fetchImpl: async (url, options) => {
+      if (url === '/api/reading-pace/list') {
+        return { ok: true, json: async () => ({ profiles }) };
+      }
+      if (url.startsWith('/api/reading-pace/') && options?.method === 'DELETE') {
+        const name = decodeURIComponent(url.slice('/api/reading-pace/'.length));
+        profiles = profiles.filter((p) => p.name !== name);
+        return { ok: true, status: 204 };
+      }
+      if (url.startsWith('/api/reading-pace/')) {
+        const name = decodeURIComponent(url.slice('/api/reading-pace/'.length));
+        return { ok: true, json: async () => payloads[name] };
+      }
+      return { ok: false, json: async () => ({}) };
+    }
+  });
+  try {
+    const deleteButtons = findButtons(page.elements.savedProfilesList, 'paceProfileDelete');
+    assert.equal(deleteButtons.length, 2);
+
+    // Click Delete on the in-use profile
+    deleteButtons[0].handlers.click();
+    assert.equal(page.elements.deleteProfileDialog.open, true);
+    assert.equal(page.elements.deleteProfileTitle.textContent, 'Delete "steven-dec"?');
+    assert.match(page.elements.deleteProfileMessage.textContent, /This profile is in use\. Cards go back to the default pace until you pick another\./);
+
+    // Confirm Delete
+    await page.elements.deleteProfileConfirm.handlers.click();
+    const deleteCalls = page.fetchCalls.filter((c) => c.options?.method === 'DELETE');
+    assert.equal(deleteCalls.length, 1);
+    assert.equal(deleteCalls[0].url, '/api/reading-pace/steven-dec');
+    assert.equal(page.elements.deleteProfileDialog.open, false);
+    assert.equal(page.elements.savedProfilesList.children.length, 1);
+    assert.match(collectText(page.elements.savedProfilesList.children[0]), /steven-aug/);
   } finally {
     page.restore();
   }

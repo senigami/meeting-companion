@@ -37,18 +37,43 @@
 
     <!-- Results view, reached only via ?results so he cannot land on it by pressing anything here. -->
     <section id="resultsScreen" class="paceScreen paceResultsScreen" hidden aria-labelledby="resultsHeading">
-      <h1 id="resultsHeading">Reading pace results</h1>
+      <h1 id="resultsHeading" class="paceResultsTitle">Manage profiles</h1>
 
       <!-- Naming lives HERE, not on the done screen. The done screen is HIS screen: he is the one
            who presses the last button and reads what follows it, so a field asking for his name
            appears to be asking HIM. This view is reached only by typing ?results, which is the
            operator deliberately stepping away from him. -->
-      <form id="saveProfileForm" class="paceSaveForm">
-        <label for="saveProfileName">Save these results as</label>
-        <input id="saveProfileName" name="name" type="text" autocomplete="off" />
-        <button id="saveProfileButton" type="submit" class="paceButton paceSecondaryButton">Save</button>
+      <div id="latestRunGroup" class="paceLatestRun" hidden>
+        <p id="latestRunHeading" class="paceSectionLabel">Latest run on this device</p>
+        <div class="paceInsetGroup">
+          <div class="paceInsetRow">
+            <div class="paceRowText">
+              <div id="latestRunSummary" class="paceRowTitle"></div>
+              <div id="latestRunSubtitle" class="paceRowSub"></div>
+            </div>
+          </div>
+          <form id="saveProfileForm" class="paceInsetRow paceSaveForm">
+            <input id="saveProfileName" name="name" type="text" autocomplete="off" aria-label="Profile name" placeholder="Name this profile" class="paceNameInput" />
+            <button id="saveProfileButton" type="submit" class="pacePrimaryBtn">Save</button>
+          </form>
+        </div>
         <p id="saveProfileStatus" class="paceSaveStatus" role="status"></p>
-      </form>
+      </div>
+
+      <div class="paceSavedSection">
+        <p class="paceSectionLabel">Saved profiles</p>
+        <div id="savedProfilesList" class="paceInsetGroup"></div>
+        <p id="savedProfilesEmpty" class="paceRowSub paceSavedEmpty" hidden>No saved profiles yet.</p>
+      </div>
+
+      <dialog id="deleteProfileDialog" class="paceDialog" aria-labelledby="deleteProfileTitle">
+        <h2 id="deleteProfileTitle" class="paceDialogTitle"></h2>
+        <p id="deleteProfileMessage" class="paceRowSub"></p>
+        <div class="paceDialogActions">
+          <button id="deleteProfileCancel" type="button" class="paceDialogCancel">Cancel</button>
+          <button id="deleteProfileConfirm" type="button" class="paceDialogDanger">Delete</button>
+        </div>
+      </dialog>
 
       <div id="resultsEmpty" class="paceResultsBlock" hidden>
         <p>No results saved yet on this device.</p>

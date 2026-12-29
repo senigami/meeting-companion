@@ -160,6 +160,63 @@ function formatWpm(wpm) {
   return `${Math.round(wpm)} wpm`;
 }
 
+function formatSavedDate(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function profileWordsPerSecond(payload) {
+  const cards = Array.isArray(payload?.cards) ? payload.cards : [];
+  const wpms = cards.map((card) => cardWordsPerMinute(card)).filter((v) => Number.isFinite(v) && v > 0);
+  if (wpms.length === 0) return null;
+  return median(wpms) / 60;
+}
+
+function isLocalRunUnsaved(localResults, profiles) {
+  if (!localResults || !Array.isArray(localResults.cards) || localResults.cards.length === 0) {
+    return false;
+  }
+  if (!localResults.recordedAt) return true;
+  return !profiles.some((p) => p.recordedAt && p.recordedAt === localResults.recordedAt);
+}
+
+async function fetchSavedProfilesWithDetails() {
+  try {
+    const response = await fetch('/api/reading-pace/list');
+    if (!response.ok) return [];
+    const data = await response.json().catch(() => ({}));
+    const list = Array.isArray(data?.profiles) ? data.profiles : [];
+    return await Promise.all(list.map(async (entry) => {
+      let wps = null;
+      try {
+        const detailRes = await fetch(`/api/reading-pace/${encodeURIComponent(entry.name)}`);
+        if (detailRes.ok) {
+          const payload = await detailRes.json().catch(() => null);
+          wps = profileWordsPerSecond(payload);
+        }
+      } catch {
+        // Missing or unreadable detail should not hide the profile row.
+      }
+      return { name: entry.name, recordedAt: entry.recordedAt || null, wps };
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function deleteProfileFromDisk(name) {
+  try {
+    const response = await fetch(`/api/reading-pace/${encodeURIComponent(name)}`, {
+      method: 'DELETE'
+    });
+    return response.ok || response.status === 204;
+  } catch {
+    return false;
+  }
+}
+
 async function renderResults() {
   // Hide every other screen first. Without this the intro sat above the results with a live START
   // button: opening ?results in front of the reader showed him the instructions again, and a stray
@@ -169,13 +226,19 @@ async function renderResults() {
     if (el) el.hidden = true;
   }
 
+  document.body?.classList?.add('is-results');
   const resultsScreen = document.getElementById('resultsScreen');
   resultsScreen.hidden = false;
+
+  const latestRunHeading = document.getElementById('latestRunHeading');
+  if (latestRunHeading) {
+    latestRunHeading.textContent = 'Latest test on this device · not saved yet';
+  }
 
   // ?results=NAME looks up the named saved profile on disk first; plain ?results (or a lookup
   // failure) falls back to whatever this device has in localStorage.
   const name = new URLSearchParams(window.location.search).get('results') || '';
-  const stored = await loadResultsForDisplay(name);
+  const localResults = loadStoredResults();
 
   // The save handler belongs HERE, not in runMeasurementFlow. The form lives on this screen and
   // this screen is the only one that renders on ?results, so a listener attached in the other
@@ -185,6 +248,123 @@ async function renderResults() {
   const saveProfileForm = document.getElementById('saveProfileForm');
   const saveProfileName = document.getElementById('saveProfileName');
   const saveProfileStatus = document.getElementById('saveProfileStatus');
+  const latestRunGroup = document.getElementById('latestRunGroup');
+  const latestRunSummary = document.getElementById('latestRunSummary');
+  const latestRunSubtitle = document.getElementById('latestRunSubtitle');
+  const savedProfilesList = document.getElementById('savedProfilesList');
+  const savedProfilesEmpty = document.getElementById('savedProfilesEmpty');
+  const deleteProfileDialog = document.getElementById('deleteProfileDialog');
+  const deleteProfileTitle = document.getElementById('deleteProfileTitle');
+  const deleteProfileMessage = document.getElementById('deleteProfileMessage');
+  const deleteProfileCancel = document.getElementById('deleteProfileCancel');
+  const deleteProfileConfirm = document.getElementById('deleteProfileConfirm');
+
+  let pendingDeleteName = '';
+
+  function closeDeleteDialog() {
+    if (!deleteProfileDialog) return;
+    if (typeof deleteProfileDialog.close === 'function') {
+      deleteProfileDialog.close();
+    } else {
+      deleteProfileDialog.open = false;
+    }
+  }
+
+  function openDeleteDialog(profileName) {
+    if (!deleteProfileDialog) return;
+    pendingDeleteName = profileName;
+    const inUseName = localStorage.getItem('readingPaceProfileName') || '';
+    const isInUse = profileName === inUseName;
+    if (deleteProfileTitle) {
+      deleteProfileTitle.textContent = `Delete "${profileName}"?`;
+    }
+    if (deleteProfileMessage) {
+      deleteProfileMessage.textContent = isInUse
+        ? 'This profile is in use. Cards go back to the default pace until you pick another. This cannot be undone.'
+        : 'This cannot be undone.';
+    }
+    if (typeof deleteProfileDialog.showModal === 'function') {
+      deleteProfileDialog.showModal();
+    } else {
+      deleteProfileDialog.open = true;
+    }
+  }
+
+  function renderLatestRun(profiles) {
+    if (!latestRunGroup) return;
+    const unsaved = isLocalRunUnsaved(localResults, profiles);
+    latestRunGroup.hidden = !unsaved;
+    if (!unsaved) return;
+
+    const cardCount = localResults.cards.length;
+    const dateStr = formatSavedDate(localResults.recordedAt);
+    if (latestRunSummary) {
+      latestRunSummary.textContent = dateStr ? `${dateStr}, ${cardCount} cards` : `${cardCount} cards`;
+    }
+    if (latestRunSubtitle) {
+      const wps = profileWordsPerSecond(localResults);
+      latestRunSubtitle.textContent = wps !== null ? `Average ${wps.toFixed(1)} words a second` : '';
+    }
+  }
+
+  function renderSavedProfilesList(profiles) {
+    if (!savedProfilesList) return;
+    const inUseName = localStorage.getItem('readingPaceProfileName') || '';
+    if (savedProfilesEmpty) {
+      savedProfilesEmpty.hidden = profiles.length > 0;
+    }
+
+    const rows = profiles.map((profile) => {
+      const row = document.createElement('div');
+      row.className = 'paceInsetRow';
+
+      const textWrap = document.createElement('div');
+      textWrap.className = 'paceRowText';
+
+      const title = document.createElement('div');
+      title.className = 'paceRowTitle';
+      title.textContent = profile.name;
+      textWrap.appendChild(title);
+
+      const subtitleParts = [];
+      const dateStr = formatSavedDate(profile.recordedAt);
+      if (dateStr) subtitleParts.push(`Saved ${dateStr}`);
+      if (profile.wps !== null) subtitleParts.push(`${profile.wps.toFixed(1)} words a second`);
+
+      if (subtitleParts.length > 0) {
+        const sub = document.createElement('div');
+        sub.className = 'paceRowSub';
+        sub.textContent = subtitleParts.join(' · ');
+        textWrap.appendChild(sub);
+      }
+
+      row.appendChild(textWrap);
+
+      if (profile.name === inUseName) {
+        const capsule = document.createElement('span');
+        capsule.className = 'paceProfileInUse';
+        capsule.textContent = 'In use';
+        row.appendChild(capsule);
+      }
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'paceProfileDelete';
+      deleteBtn.textContent = 'Delete';
+      deleteBtn.addEventListener('click', () => openDeleteDialog(profile.name));
+      row.appendChild(deleteBtn);
+
+      return row;
+    });
+
+    savedProfilesList.replaceChildren(...rows);
+  }
+
+  async function refreshProfilesAndLatestRun() {
+    const profiles = await fetchSavedProfilesWithDetails();
+    renderLatestRun(profiles);
+    renderSavedProfilesList(profiles);
+  }
 
   if (saveProfileForm) {
     saveProfileForm.addEventListener('submit', async (event) => {
@@ -196,18 +376,40 @@ async function renderResults() {
         saveProfileStatus.textContent = 'Give it a name first.';
         return;
       }
-      if (!stored) {
+      if (!localResults) {
         saveProfileStatus.textContent = 'Nothing to save: no results on this device.';
         return;
       }
 
       saveProfileStatus.textContent = 'Saving...';
-      const saved = await saveResultsToDisk(readerName, stored);
+      const saved = await saveResultsToDisk(readerName, localResults);
       saveProfileStatus.textContent = saved
         ? `Saved as "${readerName}".`
         : 'Could not save to disk. Still kept on this device.';
+      if (saved) {
+        await refreshProfilesAndLatestRun();
+      }
     });
   }
+
+  if (deleteProfileCancel) {
+    deleteProfileCancel.addEventListener('click', closeDeleteDialog);
+  }
+
+  if (deleteProfileConfirm) {
+    deleteProfileConfirm.addEventListener('click', async () => {
+      if (!pendingDeleteName) return;
+      const target = pendingDeleteName;
+      pendingDeleteName = '';
+      await deleteProfileFromDisk(target);
+      closeDeleteDialog();
+      await refreshProfilesAndLatestRun();
+    });
+  }
+
+  await refreshProfilesAndLatestRun();
+
+  const stored = await loadResultsForDisplay(name);
   const emptyBlock = document.getElementById('resultsEmpty');
   const body = document.getElementById('resultsBody');
 

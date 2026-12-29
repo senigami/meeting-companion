@@ -18,6 +18,10 @@ All request and response bodies are JSON except the static asset routes. The cli
 | `/api/transcribe` | `POST` | Transcribe a short audio chunk with OpenAI. | `{ text }` or `{ error }` |
 | `/api/summarize` | `POST` | Summarize recent transcript text into one useful line. | `{ line, reason? }` or `{ error }` |
 | `/api/provider/test` | `POST` | Validate a candidate OpenAI or Claude key without exposing it back to the UI. | `{ ok: true }` or `{ error }` |
+| `/api/reading-pace` | `POST` | Save a named reader profile on disk (loopback only). | `{ ok: true }` or `{ ok: false, error }` |
+| `/api/reading-pace/list` | `GET` | List saved reader profiles (loopback only). | `{ profiles }` |
+| `/api/reading-pace/:name` | `GET` | Read a saved reader profile by name (loopback only). | profile JSON or `{ error }` |
+| `/api/reading-pace/:name` | `DELETE` | Delete a saved reader profile by name (loopback only). | `204` empty, `404` or `400` `{ error }` |
 
 ## Request rules
 
