@@ -2111,17 +2111,17 @@ test('first cards slide up via FLIP translateY when wall is not overflowing, and
     };
 
     renderDisplay(ctx);
-    assert.equal(card1.style.transform, 'translateY(100px)', 'existing card starts at old visual position');
+    assert.equal(card1.style.translate, '0 100px', 'existing card starts at old visual position');
     assert.equal(rafQueue.length, 1, 'schedules FLIP frame');
 
     // Halfway through TRANSCRIPT_SCROLL_DURATION_MS (1000ms): eased(0.5) = 0.5 -> 50px
     rafQueue.shift().cb(fakeNow);
     rafQueue.shift().cb(fakeNow + 500);
-    assert.equal(card1.style.transform, 'translateY(50px)');
+    assert.equal(card1.style.translate, '0 50px');
 
     // At completion (1000ms): transform cleared
     rafQueue.shift().cb(fakeNow + 1000);
-    assert.equal(card1.style.transform, '');
+    assert.equal(card1.style.translate, '');
     assert.equal(rafQueue.length, 0);
 
     // Reduced motion skips animation
@@ -2129,7 +2129,7 @@ test('first cards slide up via FLIP translateY when wall is not overflowing, and
     ctx.state.prefersReducedMotion = true;
     ctx.state.transcriptItems.push({ id: 'c3', mode: 'speaker', text: 'Third', createdAt: 3, source: 'ai' });
     renderDisplay(ctx);
-    assert.equal(card1.style.transform, '');
+    assert.equal(card1.style.translate, '');
     assert.equal(rafQueue.length, 0);
 
     // Hidden document skips animation
@@ -2137,7 +2137,7 @@ test('first cards slide up via FLIP translateY when wall is not overflowing, and
     doc.hidden = true;
     ctx.state.transcriptItems.push({ id: 'c4', mode: 'speaker', text: 'Fourth', createdAt: 4, source: 'ai' });
     renderDisplay(ctx);
-    assert.equal(card1.style.transform, '');
+    assert.equal(card1.style.translate, '');
     assert.equal(rafQueue.length, 0);
   } finally {
     globalThis.document = prevDocument;

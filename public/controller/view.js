@@ -522,7 +522,7 @@ function clearCardShiftAnimation(ctx, cancelFrame) {
     ctx.state.transcriptCardShiftFrame = null;
   }
   for (const node of ctx.dom.transcriptStack?.children || []) {
-    if (node?.style?.transform) node.style.transform = '';
+    if (node?.style?.translate) node.style.translate = '';
   }
 }
 
@@ -567,7 +567,9 @@ function scrollTranscriptToBottom(ctx, { reducedMotion = false, oldTops = null }
     }
 
     for (const { node, delta } of shifts) {
-      node.style.transform = `translateY(${delta}px)`;
+      // The individual translate property, not transform: the card's finished entry animation holds
+      // transform with fill both and would override an inline transform.
+      node.style.translate = `0 ${delta}px`;
     }
 
     let startedAt = null;
@@ -577,7 +579,7 @@ function scrollTranscriptToBottom(ctx, { reducedMotion = false, oldTops = null }
       const elapsed = Math.min(1, (now - startedAt) / TRANSCRIPT_SCROLL_DURATION_MS);
       const remaining = 1 - easeInOutQuad(elapsed);
       for (const { node, delta } of shifts) {
-        node.style.transform = elapsed < 1 ? `translateY(${delta * remaining}px)` : '';
+        node.style.translate = elapsed < 1 ? `0 ${delta * remaining}px` : '';
       }
       if (elapsed < 1) {
         ctx.state.transcriptCardShiftFrame = requestFrame(animateShift);
@@ -594,7 +596,7 @@ function scrollTranscriptToBottom(ctx, { reducedMotion = false, oldTops = null }
       if (!ctx.state.transcriptCardShiftFrame) return;
       cancelFrame(ctx.state.transcriptCardShiftFrame);
       ctx.state.transcriptCardShiftFrame = null;
-      for (const { node } of shifts) node.style.transform = '';
+      for (const { node } of shifts) node.style.translate = '';
       trimTranscriptOverflow(ctx);
     }, TRANSCRIPT_SCROLL_DURATION_MS + 100);
     return;
