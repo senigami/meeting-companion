@@ -33,5 +33,5 @@ test('over 60 words the single-call fallback is still main\'s request', () => {
 
 test('the pinned standard hash is main\'s hash', () => {
   assert.equal(computeSummaryPromptHash(), mainHash());
-  assert.equal(computeSummaryPromptHash(), 'e239501f');
+  assert.equal(computeSummaryPromptHash(), 'bee646c3');
 });

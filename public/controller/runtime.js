@@ -116,11 +116,16 @@ import {
   buildInterimSplitRecord,
   buildVideoShowRecord,
   buildVideoHideRecord,
-  buildModeChangeRecord
+  buildModeChangeRecord,
+  buildSkippedLanguageRecord
 } from '../services/session-recording.js';
 import { computeSummaryPromptHash } from '../services/summary-prompt-minimal.js';
 import { moveProgramEntry as moveProgramEntries, parseStoredProgram } from '../services/program-list.js';
 import { normalizeReplaySpeed } from '../services/transcription/replay.js';
+
+export function SKIPPED_LANGUAGE_NOTE(count) {
+  return `Skipped speech in another language (${count} ${count === 1 ? 'time' : 'times'} so far).`;
+}
 
 const STORAGE = {
   fontSize: 'fontSize',
@@ -778,6 +783,7 @@ export function createRuntime(ctx, deps = {}) {
     // seconds later on a screen the operator deliberately emptied.
     cardReleaseQueue.clear();
     ctx.state.summaryHistory = [];
+    ctx.state.skippedLanguageCount = 0;
     renderDisplay(ctx);
     const lineWord = outgoing.length === 1 ? 'line' : 'lines';
     const heldNote = held.length ? ` and ${held.length} held ${held.length === 1 ? 'card' : 'cards'}` : '';
@@ -1058,6 +1064,18 @@ export function createRuntime(ctx, deps = {}) {
       if (ctx.state.speechLanguage !== 'auto' && hasNonLatinLetter(event.text)) {
         // Its partial may still be showing in the rail; the final is what ends it.
         ctx.state.transcriptPreview = '';
+        ctx.state.skippedLanguageCount = (ctx.state.skippedLanguageCount || 0) + 1;
+        const note = SKIPPED_LANGUAGE_NOTE(ctx.state.skippedLanguageCount);
+        // Incidental level keeps the rail status honest without raising Problem.
+        updateStatus(ctx, note, incidentalStatusOptions(activeTranscriptionStatusLevel()));
+        if (!PROTECTED_AUDIO_LEVELS.has(ctx.state.railStatusLevel)) {
+          flashRailNote(ctx, note, { setTimeoutFn, clearTimeoutFn });
+        }
+        queueRecord(() => buildSkippedLanguageRecord({
+          at: nowFn(),
+          mode: ctx.state.mode,
+          text: event.text
+        }));
         showRecentTranscript();
         return;
       }
@@ -3150,7 +3168,10 @@ export function createRuntime(ctx, deps = {}) {
     // The operator's own Start press begins a new speaker, an internal force:true resume
     // (pause/resume, song mode's auto-resume) continues the same one, so only a genuine press
     // clears the name.
-    if (!force) setSpeakerName('');
+    if (!force) {
+      setSpeakerName('');
+      ctx.state.skippedLanguageCount = 0;
+    }
 
     const driver = await ensureTranscriptionDriver();
     if (typeof driver.setMode === 'function') driver.setMode(ctx.state.mode);

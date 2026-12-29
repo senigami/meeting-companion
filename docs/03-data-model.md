@@ -48,6 +48,7 @@ Provider keys are treated as server-managed configuration when the helper saves 
 | `providerKeys` | `Record<'openai' | 'claude', { configured: boolean, origin: string, label: string, masked: string }>` | Masked provider configuration status returned by the server. |
 | `recordingEnabled` | `boolean` | Whether the ADR-0004 debugging/tuning session recorder is armed; persisted in `localStorage`, defaults `true`. |
 | `recordingSessionId` | `string` | The current session's recording filename stem (`recordings/<id>.ndjson`), derived from a capture-time timestamp. |
+| `skippedLanguageCount` | `number` | Count of non-Latin-script finals dropped under English-only in the current session; resets on Clear and on a new session. |
 
 ## Transcript item shape
 
@@ -90,9 +91,9 @@ governs audio). The header appears first and the `chunk` and `summary` records a
 `id`. Every record type the recorder writes is listed below, so nothing on disk is undocumented
 (issue #145): `header`, `chunk`, `summary`, `manual`, `card`, `card-edit`, `card-remove`,
 `card-restore`, `card-reject`, `card-reject-undo`, `card-hold-edit`, `output-connect`,
-`output-disconnect`, `chunk-remove`, `chunk-edit`, `interim-split`, `video-show`, `video-hide` and `mode-change`.
+`output-disconnect`, `chunk-remove`, `chunk-edit`, `interim-split`, `video-show`, `video-hide`, `mode-change` and `skipped`.
 Only the ones that carry words someone said hold transcript text (`chunk`, `summary`, `manual`, `card`,
-the edit and remove records, and the held-card records). `correction` and `speaker-break` have builders
+the edit and remove records, the held-card records, and `skipped`). `correction` and `speaker-break` have builders
 in `session-recording.js` and the review page reads them, but nothing in the running app writes them
 today.
 
@@ -168,6 +169,7 @@ throws into the live transcription/summarize path.
 { "t": "video-show", "at": "...", "label": "Sign talk" }
 { "t": "video-hide", "at": "..." }
 { "t": "mode-change", "at": "...", "mode": "song" }
+{ "t": "skipped", "reason": "another-language", "at": "...", "mode": "speaker", "text": "はい。" }
 ```
 
 - `manual`: a line the operator typed or pasted. It is shown at once and never summarized.
@@ -177,6 +179,7 @@ throws into the live transcription/summarize path.
 - `video-show`, `video-hide`: a sign video went onto the TV window and came off. Only the label the operator gave the link is kept. The address is never written, since a link can carry a token in its query string.
 
 - `mode-change`: the operator switched mode, including into and out of Music. `mode` is one of `speaker`, `information`, `song` or `prayer`. It carries no transcript text and no speaker name. Pressing the mode you are already on writes nothing. The review page draws the mode-change border on the first row after it, so a switch that left no chunk or summary behind still shows.
+- `skipped`: written when English-only drops a non-Latin-script final before it enters the bucket, with `reason: "another-language"`. The rail shows `"Skipped speech in another language (N time/times so far)."` at the incidental level without raising Problem or reaching the TV.
 
 ## Operator edit records (hold and review, waiting blocks)
 
