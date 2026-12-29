@@ -5344,6 +5344,90 @@ test('under the English setting a non-Latin chunk never enters the bucket', asyn
   });
 });
 
+test('under English-only a non-Latin final increments skippedLanguageCount, shows the rail note without raising Problem, and resets on Clear and new session', async () => {
+  const { buildWallSnapshot } = await import('../../../public/services/wall-channel.js');
+  await withRuntimeHarness({
+    stateOverrides: { speechLanguage: 'en', skippedLanguageCount: 0, listening: true }
+  }, async ({ ctx, runtime }) => {
+    runtime.handleTranscriptEvent({ type: 'final', text: 'はい。' });
+    assert.equal(ctx.state.skippedLanguageCount, 1);
+    assert.equal(ctx.dom.railNote.textContent, 'Skipped speech in another language (1 time so far).');
+    assert.notEqual(ctx.state.railStatusLevel, 'problem');
+    assert.equal(ctx.state.summarizeFailureCount || 0, 0);
+
+    runtime.handleTranscriptEvent({ type: 'final', text: 'Руси.' });
+    assert.equal(ctx.state.skippedLanguageCount, 2);
+    assert.equal(ctx.dom.railNote.textContent, 'Skipped speech in another language (2 times so far).');
+    assert.notEqual(ctx.state.railStatusLevel, 'problem');
+    assert.equal(ctx.state.summarizeFailureCount || 0, 0);
+
+    const snapshotJson = JSON.stringify(buildWallSnapshot(ctx.state, { sessionId: 's', rev: 1 }));
+    assert.doesNotMatch(snapshotJson, /Skipped speech in another language|skippedLanguageCount|another-language/);
+
+    runtime.addLine('One card.');
+    runtime.clearLines();
+    runtime.clearLines();
+    assert.equal(ctx.state.skippedLanguageCount, 0, 'Clear resets skippedLanguageCount');
+
+    runtime.handleTranscriptEvent({ type: 'final', text: 'はい。' });
+    assert.equal(ctx.state.skippedLanguageCount, 1);
+    ctx.state.listening = false;
+    await runtime.startListening();
+    assert.equal(ctx.state.skippedLanguageCount, 0, 'new session resets skippedLanguageCount');
+  });
+});
+
+test('a skipped phrase never covers a Problem or Paused status, and still counts', async () => {
+  for (const setup of [
+    (ctx) => { ctx.state.listening = true; ctx.state.railStatusLevel = 'problem'; ctx.dom.railNote.textContent = 'The AI is not answering.'; },
+    (ctx) => { ctx.state.listening = true; ctx.state.paused = true; ctx.dom.railNote.textContent = 'Paused note.'; }
+  ]) {
+    await withRuntimeHarness({ stateOverrides: { speechLanguage: 'en', skippedLanguageCount: 0 } }, async ({ ctx, runtime }) => {
+      setup(ctx);
+      const before = ctx.dom.railNote.textContent;
+      const level = ctx.state.railStatusLevel;
+      runtime.handleTranscriptEvent({ type: 'final', text: 'はい。' });
+      assert.equal(ctx.state.skippedLanguageCount, 1);
+      assert.equal(ctx.dom.railNote.textContent, before);
+      assert.equal(ctx.state.railStatusLevel, level);
+    });
+  }
+});
+
+test('a late skipped final after Stop counts but leaves the rail alone', async () => {
+  await withRuntimeHarness({ stateOverrides: { speechLanguage: 'en', skippedLanguageCount: 0, listening: false } }, async ({ ctx, runtime }) => {
+    const word = ctx.dom.railStatusWord?.textContent;
+    const note = ctx.dom.railNote.textContent;
+    runtime.handleTranscriptEvent({ type: 'final', text: 'はい。' });
+    assert.equal(ctx.state.skippedLanguageCount, 1);
+    assert.equal(ctx.dom.railNote.textContent, note);
+    assert.equal(ctx.dom.railStatusWord?.textContent, word);
+  });
+});
+
+test('Clear on an empty wall still resets the skipped count', async () => {
+  await withRuntimeHarness({ stateOverrides: { speechLanguage: 'en', skippedLanguageCount: 0 } }, async ({ ctx, runtime }) => {
+    runtime.handleTranscriptEvent({ type: 'final', text: 'はい。' });
+    assert.equal(ctx.state.skippedLanguageCount, 1);
+    runtime.clearLines();
+    runtime.clearLines();
+    assert.equal(ctx.state.skippedLanguageCount, 0);
+  });
+});
+
+test('with recording on, each skipped non-Latin final queues a skipped another-language record', async () => {
+  await withRuntimeHarness({
+    stateOverrides: { speechLanguage: 'en', recordingEnabled: true, recordingQueue: [], mode: 'speaker' }
+  }, async ({ ctx, runtime }) => {
+    runtime.handleTranscriptEvent({ type: 'final', text: 'はい。' });
+    const skipped = ctx.state.recordingQueue.filter((record) => record.t === 'skipped');
+    assert.equal(skipped.length, 1);
+    assert.equal(skipped[0].reason, 'another-language');
+    assert.equal(skipped[0].mode, 'speaker');
+    assert.equal(skipped[0].text, 'はい。');
+  });
+});
+
 test('under auto-detect a non-Latin chunk is kept', async () => {
   await withRuntimeHarness({
     stateOverrides: { speechLanguage: 'auto' }

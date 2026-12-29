@@ -219,3 +219,17 @@ test('after a lost final, a new utterance sharing only the first two words with 
     stop(ctx);
   });
 });
+
+test('a foreign final after a split records only the words not already sent', async () => {
+  const s = setup();
+  s.options.stateOverrides = { ...s.options.stateOverrides, recordingEnabled: true, speechLanguage: 'en' };
+  await withRuntimeHarness(s.options, async ({ ctx, runtime }) => {
+    await listenAndSplit(runtime, s.c, s.seen);
+    runtime.handleTranscriptEvent({ type: 'final', text: `${FINAL} привет` });
+    const skipped = ctx.state.recordingQueue.filter((record) => record.t === 'skipped');
+    assert.equal(skipped.length, 1);
+    assert.doesNotMatch(skipped[0].text.toLowerCase(), /we drove out to the lake/);
+    assert.match(skipped[0].text, /привет/);
+    stop(ctx);
+  });
+});

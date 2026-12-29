@@ -164,6 +164,16 @@ export function buildModeChangeRecord({ at = Date.now(), mode }) {
   };
 }
 
+export function buildSkippedLanguageRecord({ at = Date.now(), mode = null, text = '' } = {}) {
+  return {
+    t: 'skipped',
+    reason: 'another-language',
+    at: new Date(at).toISOString(),
+    mode: mode || null,
+    text: text || ''
+  };
+}
+
 // A line the operator typed rather than one the app heard: "Show now", a program header send, and
 // the fixed "Music is playing." line all land here. Until #135 these left no trace in the recording
 // at all -- not logged imperfectly, logged nowhere -- so a session review or a replay showed only
