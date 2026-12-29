@@ -486,7 +486,8 @@ export function renderDisplay(ctx) {
   }
 
   if (shouldStick) {
-    scrollTranscriptToBottom(ctx, { reducedMotion, oldTops });
+    const unchanged = previousIsPrefix && previousIds.length === renderIds.length;
+    scrollTranscriptToBottom(ctx, { reducedMotion, oldTops, unchanged });
     ctx.onWallChange?.(ctx);
     return;
   }
@@ -529,13 +530,11 @@ function clearCardShiftAnimation(ctx, cancelFrame) {
 // Every exit from this function trims, including the two that do no animation at all. Trimming only
 // on the animated path would let the overflow grow without bound under reduced motion, which is the
 // setting a reader most likely to be hurt by a long card list is using.
-function scrollTranscriptToBottom(ctx, { reducedMotion = false, oldTops = null } = {}) {
+function scrollTranscriptToBottom(ctx, { reducedMotion = false, oldTops = null, unchanged = false } = {}) {
   const viewport = ctx.dom.transcriptViewport;
   const targetTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
   const requestFrame = globalThis.requestAnimationFrame || ((callback) => setTimeout(() => callback(Date.now()), 16));
   const cancelFrame = globalThis.cancelAnimationFrame || clearTimeout;
-
-  clearCardShiftAnimation(ctx, cancelFrame);
 
   // A hidden document does not run requestAnimationFrame at all, so the animation below would never
   // start and the trim that hangs off its completion would never run either -- cards would pile up
@@ -544,23 +543,34 @@ function scrollTranscriptToBottom(ctx, { reducedMotion = false, oldTops = null }
   // protect when nobody can see it.
   const documentHidden = typeof document !== 'undefined' && document.hidden === true;
   if (reducedMotion || documentHidden) {
+    clearCardShiftAnimation(ctx, cancelFrame);
     viewport.scrollTop = targetTop;
     trimTranscriptOverflow(ctx);
     return;
+  }
+
+  // Heartbeat snapshots re-render the same cards; cancelling mid-slide would snap them.
+  if (unchanged && (ctx.state.transcriptCardShiftFrame || ctx.state.transcriptScrollFrame)) {
+    return;
+  }
+
+  clearCardShiftAnimation(ctx, cancelFrame);
+
+  // Measure instant top changes before any scroll moves the viewport so spare-space absorption is
+  // animated in both the non-scrolling and scrolling branches.
+  const shifts = [];
+  if (oldTops && oldTops.size > 0) {
+    for (const [node, oldTop] of oldTops.entries()) {
+      if (typeof node.getBoundingClientRect !== 'function' || !node.style) continue;
+      const delta = oldTop - node.getBoundingClientRect().top;
+      if (Math.abs(delta) >= 1) shifts.push({ node, delta });
+    }
   }
 
   const startTop = Number(viewport.scrollTop) || 0;
   const distance = targetTop - startTop;
   if (Math.abs(distance) < 1) {
     viewport.scrollTop = targetTop;
-    const shifts = [];
-    if (oldTops && oldTops.size > 0) {
-      for (const [node, oldTop] of oldTops.entries()) {
-        if (typeof node.getBoundingClientRect !== 'function' || !node.style) continue;
-        const delta = oldTop - node.getBoundingClientRect().top;
-        if (Math.abs(delta) >= 1) shifts.push({ node, delta });
-      }
-    }
     if (!shifts.length) {
       trimTranscriptOverflow(ctx);
       return;
@@ -607,13 +617,21 @@ function scrollTranscriptToBottom(ctx, { reducedMotion = false, oldTops = null }
     ctx.state.transcriptScrollFrame = null;
   }
 
+  for (const { node, delta } of shifts) {
+    node.style.translate = `0 ${delta}px`;
+  }
+
   let startedAt = null;
   const animate = (timestamp) => {
     const now = Number.isFinite(timestamp) ? timestamp : Date.now();
     startedAt ??= now;
     const elapsed = Math.min(1, (now - startedAt) / TRANSCRIPT_SCROLL_DURATION_MS);
     const eased = easeInOutQuad(elapsed);
+    const remaining = 1 - eased;
     viewport.scrollTop = startTop + distance * eased;
+    for (const { node, delta } of shifts) {
+      node.style.translate = elapsed < 1 ? `0 ${delta * remaining}px` : '';
+    }
 
     if (elapsed < 1) {
       ctx.state.transcriptScrollFrame = requestFrame(animate);
@@ -842,7 +860,13 @@ function syncQuickPanelContainer(ctx, drawerActive) {
   drawer.hidden = !drawerActive;
   const targetParent = drawerActive ? drawer : ctx.dom.railBody;
   if (panel && targetParent && panel.parentElement !== targetParent) {
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    const focusedInside = active && panel.contains?.(active) ? active : null;
     targetParent.appendChild?.(panel);
+    // appendChild blurs the moved subtree in browsers; restore focus without scrolling.
+    if (focusedInside && focusedInside.isConnected !== false) {
+      focusedInside.focus?.({ preventScroll: true });
+    }
   }
 }
 

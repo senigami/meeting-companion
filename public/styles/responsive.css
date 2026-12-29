@@ -155,8 +155,9 @@
    * entirely, so it doesn't consume a flex slot despite living inside the
    * now-`display:contents` railBody.
    */
+  /* Wrapper exists only for inert/dialog semantics; display:contents keeps it out of .meetingShell's flex gap. */
   .quickPanelDrawer {
-    display: block;
+    display: contents;
   }
 
   .drawerContent {

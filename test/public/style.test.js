@@ -125,6 +125,7 @@ test('display text stays centered and viewport-safe', async () => {
   assert.match(css, /\.transcript-stack\s*\{[^}]*max-width:\s*100%;/s);
   assert.match(css, /\.transcript-item\s*\{[^}]*animation:\s*transcriptIn 420ms ease-out both;/s);
   assert.match(css, /\.transcript-text\s*\{[^}]*font-size:\s*var\(--font-size\);/s);
+  assert.match(css, /\.transcript-text\s*\{[^}]*overflow-wrap:\s*break-word;/s);
 });
 
 test('mobile is a full-screen home: display fills the screen, Mode and manual bar are pinned chrome', async () => {
@@ -243,9 +244,10 @@ test('#174: drawer aria and container live on #quickPanelDrawer, never on #quick
 
   assert.match(html, /id="quickPanelToggle"[\s\S]*?aria-controls="quickPanelDrawer"/);
   assert.match(html, /<div class="drawerContent" id="quickPanel">/);
-  assert.match(html, /<div id="quickPanelDrawer" class="quickPanelDrawer" role="dialog" aria-modal="true" aria-label="Quick controls" hidden><\/div>/);
+  assert.match(html, /<div id="quickPanelDrawer" class="quickPanelDrawer" role="dialog" aria-label="Quick controls" hidden><\/div>/);
+  assert.doesNotMatch(html, /id="quickPanelDrawer"[^>]*aria-modal/);
   assert.match(css, /\.quickPanelDrawer\s*\{\s*display:\s*none;\s*\}/);
-  assert.match(css, /@media \(max-width: 900px\)[\s\S]*\.quickPanelDrawer\s*\{\s*display:\s*block;\s*\}/s);
+  assert.match(css, /@media \(max-width: 900px\)[\s\S]*\.quickPanelDrawer\s*\{\s*display:\s*contents;\s*\}/s);
 });
 
 test('range sliders are plain native inputs, not restyled', async () => {
