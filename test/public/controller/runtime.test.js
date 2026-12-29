@@ -5379,8 +5379,8 @@ test('under English-only a non-Latin final increments skippedLanguageCount, show
 
 test('a skipped phrase never covers a Problem or Paused status, and still counts', async () => {
   for (const setup of [
-    (ctx) => { ctx.state.railStatusLevel = 'problem'; ctx.dom.railNote.textContent = 'The AI is not answering.'; },
-    (ctx) => { ctx.state.paused = true; ctx.dom.railNote.textContent = 'Paused note.'; }
+    (ctx) => { ctx.state.listening = true; ctx.state.railStatusLevel = 'problem'; ctx.dom.railNote.textContent = 'The AI is not answering.'; },
+    (ctx) => { ctx.state.listening = true; ctx.state.paused = true; ctx.dom.railNote.textContent = 'Paused note.'; }
   ]) {
     await withRuntimeHarness({ stateOverrides: { speechLanguage: 'en', skippedLanguageCount: 0 } }, async ({ ctx, runtime }) => {
       setup(ctx);
