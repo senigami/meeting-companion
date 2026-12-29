@@ -196,10 +196,10 @@ function isLocalRunUnsaved(localResults, profiles) {
 async function fetchSavedProfilesWithDetails() {
   try {
     const response = await fetch('/api/reading-pace/list');
-    if (!response.ok) return [];
+    if (!response.ok) return { ok: false, profiles: [] };
     const data = await response.json().catch(() => ({}));
-    const list = Array.isArray(data?.profiles) ? data.profiles : [];
-    return await Promise.all(list.map(async (entry) => {
+    if (!Array.isArray(data?.profiles)) return { ok: false, profiles: [] };
+    const profiles = await Promise.all(data.profiles.map(async (entry) => {
       let wps = null;
       try {
         const detailRes = await fetch(`/api/reading-pace/${encodeURIComponent(entry.name)}`);
@@ -212,8 +212,9 @@ async function fetchSavedProfilesWithDetails() {
       }
       return { name: entry.name, recordedAt: entry.recordedAt || null, wps };
     }));
+    return { ok: true, profiles };
   } catch {
-    return [];
+    return { ok: false, profiles: [] };
   }
 }
 
@@ -278,6 +279,7 @@ async function renderResults() {
   let pendingDeleteName = '';
 
   function closeDeleteDialog() {
+    pendingDeleteName = '';
     if (!deleteProfileDialog) return;
     if (typeof deleteProfileDialog.close === 'function') {
       deleteProfileDialog.close();
@@ -325,11 +327,14 @@ async function renderResults() {
     }
   }
 
-  function renderSavedProfilesList(profiles) {
+  function renderSavedProfilesList(profiles, { loadFailed = false } = {}) {
     if (!savedProfilesList) return;
     const inUseName = localStorage.getItem('readingPaceProfileName') || '';
     if (savedProfilesEmpty) {
-      savedProfilesEmpty.hidden = profiles.length > 0;
+      savedProfilesEmpty.textContent = loadFailed
+        ? 'Could not load saved profiles.'
+        : 'No saved profiles yet.';
+      savedProfilesEmpty.hidden = !loadFailed && profiles.length > 0;
     }
 
     const rows = profiles.map((profile) => {
@@ -379,9 +384,9 @@ async function renderResults() {
   }
 
   async function refreshProfilesAndLatestRun() {
-    const profiles = await fetchSavedProfilesWithDetails();
+    const { ok, profiles } = await fetchSavedProfilesWithDetails();
     renderLatestRun(profiles);
-    renderSavedProfilesList(profiles);
+    renderSavedProfilesList(profiles, { loadFailed: !ok });
   }
 
   if (saveProfileForm) {
@@ -423,8 +428,14 @@ async function renderResults() {
     deleteProfileConfirm.addEventListener('click', async () => {
       if (!pendingDeleteName) return;
       const target = pendingDeleteName;
+      const deleted = await deleteProfileFromDisk(target);
+      if (!deleted) {
+        if (deleteProfileMessage) {
+          deleteProfileMessage.textContent = 'Could not delete. Try again.';
+        }
+        return;
+      }
       pendingDeleteName = '';
-      await deleteProfileFromDisk(target);
       closeDeleteDialog();
       await refreshProfilesAndLatestRun();
     });

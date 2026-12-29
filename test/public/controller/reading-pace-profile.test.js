@@ -275,3 +275,150 @@ test('when the selected profile was deleted, refreshReadingPaceProfileList clear
     assert.equal(ctx.state.summaryIntervalSeconds, recommendSummaryIntervalSeconds(DEFAULT_MEDIAN_WPM, 15).seconds);
   });
 });
+
+test('when the selected profile was deleted, refreshReadingPaceProfileList notifies railNote and Settings status without raising Problem', async () => {
+  await withRuntimeHarness({
+    elementOverrides: {
+      summaryMaxWordsInput: createElement({ value: '0' }),
+      summaryMaxWordsValue: createElement({ textContent: '' }),
+      summaryIntervalInput: createElement({ value: '0' }),
+      summaryIntervalValue: createElement({ textContent: '' }),
+      readingPaceProfileSelect: createElement({ value: 'ansel', innerHTML: '', appendChild() {} })
+    },
+    stateOverrides: {
+      summaryMaxWords: 15,
+      readingPaceProfileName: 'ansel',
+      railStatusLevel: 'listening'
+    },
+    fetchImpl: async (url) => {
+      if (url === '/api/reading-pace/list') {
+        return {
+          ok: true,
+          json: async () => ({ profiles: [] })
+        };
+      }
+      return { ok: false, json: async () => ({}) };
+    }
+  }, async ({ ctx, runtime }) => {
+    global.localStorage.setItem('readingPaceProfileName', 'ansel');
+    runtime.applyReadingPaceProfile('ansel', {
+      recordedAt: '2026-08-02T00:00:00.000Z',
+      cards: [{ words: 15, ms: 10000 }]
+    });
+
+    await runtime.refreshReadingPaceProfileList();
+
+    const expected = 'Reader profile ansel was deleted. Cards use the default pace.';
+    assert.equal(ctx.dom.status.textContent, expected);
+    assert.equal(ctx.dom.railNote.textContent, expected);
+    assert.notEqual(ctx.state.railStatusLevel, 'problem');
+    assert.equal(ctx.state.railProblemNote, false);
+  });
+});
+
+test('refreshReadingPaceProfileList keeps the selected profile when fetch fails, returns non-200, or returns a non-array', async () => {
+  for (const responseFactory of [
+    async () => { throw new Error('network down'); },
+    async () => ({ ok: false, status: 500, json: async () => ({ error: 'boom' }) }),
+    async () => ({ ok: true, status: 200, json: async () => ({ profiles: null }) })
+  ]) {
+    await withRuntimeHarness({
+      elementOverrides: {
+        summaryMaxWordsInput: createElement({ value: '0' }),
+        summaryMaxWordsValue: createElement({ textContent: '' }),
+        summaryIntervalInput: createElement({ value: '0' }),
+        summaryIntervalValue: createElement({ textContent: '' }),
+        readingPaceProfileSelect: createElement({
+          value: 'ansel',
+          children: [{ value: '' }, { value: 'ansel' }],
+          innerHTML: '',
+          appendChild() {}
+        })
+      },
+      stateOverrides: {
+        summaryMaxWords: 15,
+        readingPaceProfileName: 'ansel'
+      },
+      fetchImpl: responseFactory
+    }, async ({ ctx, runtime }) => {
+      global.localStorage.setItem('readingPaceProfileName', 'ansel');
+      runtime.applyReadingPaceProfile('ansel', {
+        recordedAt: '2026-08-02T00:00:00.000Z',
+        cards: [{ words: 15, ms: 10000 }]
+      });
+
+      await runtime.refreshReadingPaceProfileList();
+
+      assert.equal(ctx.state.readingPaceProfileName, 'ansel');
+      assert.equal(global.localStorage.getItem('readingPaceProfileName'), 'ansel');
+      assert.equal(ctx.state.readingPaceProfile?.medianWpm, 90);
+      assert.equal(ctx.dom.readingPaceProfileSelect.value, 'ansel');
+    });
+  }
+});
+
+test('refreshReadingPaceProfileList leaves select options untouched when fetched names match current ones', async () => {
+  const select = createElement({ value: 'ansel' });
+  let rebuildCount = 0;
+  let appendCount = 0;
+  select.children = [];
+  select.appendChild = (opt) => {
+    appendCount += 1;
+    select.children.push(opt);
+  };
+  Object.defineProperty(select, 'innerHTML', {
+    set() {
+      rebuildCount += 1;
+      select.children = [];
+    },
+    get() { return ''; }
+  });
+
+  await withRuntimeHarness({
+    elementOverrides: {
+      summaryMaxWordsInput: createElement({ value: '0' }),
+      summaryMaxWordsValue: createElement({ textContent: '' }),
+      summaryIntervalInput: createElement({ value: '0' }),
+      summaryIntervalValue: createElement({ textContent: '' }),
+      readingPaceProfileSelect: select
+    },
+    stateOverrides: {
+      summaryMaxWords: 15,
+      readingPaceProfileName: 'ansel'
+    },
+    fetchImpl: async (url) => {
+      if (url === '/api/reading-pace/list') {
+        return {
+          ok: true,
+          json: async () => ({
+            profiles: [
+              { name: 'ansel', recordedAt: '2026-12-01T00:00:00.000Z' },
+              { name: 'steve', recordedAt: '2026-12-02T00:00:00.000Z' }
+            ]
+          })
+        };
+      }
+      return { ok: false, json: async () => ({}) };
+    }
+  }, async ({ ctx, runtime }) => {
+    await runtime.refreshReadingPaceProfileList();
+    assert.equal(rebuildCount, 1);
+    const firstChildrenSnapshot = [...select.children];
+    assert.equal(select.value, 'ansel');
+
+    const appendsBeforeSecondRefresh = appendCount;
+    await runtime.refreshReadingPaceProfileList();
+
+    assert.equal(rebuildCount, 1, 'unchanged list must not clear/rebuild select options');
+    assert.equal(appendCount, appendsBeforeSecondRefresh, 'unchanged list must not append new option nodes');
+    assert.deepEqual(select.children, firstChildrenSnapshot);
+    assert.equal(ctx.dom.readingPaceProfileSelect.value, 'ansel');
+  });
+});
+
+test('start-app refreshes profile list on window focus, not on profile select focus', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const startAppSource = await readFile(new URL('../../../public/controller/start-app.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(startAppSource, /readingPaceProfileSelect\?\.\s*addEventListener\(\s*['"]focus['"]/);
+  assert.match(startAppSource, /window\.addEventListener\(\s*['"]focus['"]/);
+});

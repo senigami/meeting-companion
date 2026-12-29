@@ -186,6 +186,20 @@ test('reading-pace list is refused for a non-loopback remote address', async () 
   assert.equal(response.statusCode, 403);
 });
 
+test('reading-pace list returns 500 when the store throws', async () => {
+  const app = createApp({
+    readingPaceStore: {
+      async save() { return { ok: true }; },
+      async list() { throw new Error('EACCES: permission denied'); },
+      async read() { return null; }
+    }
+  });
+
+  const response = await invoke(app, { method: 'GET', url: '/api/reading-pace/list', remoteAddress: '127.0.0.1' });
+
+  assert.equal(response.statusCode, 500);
+});
+
 test('reading-pace by name returns the saved payload for a loopback request', async () => {
   const app = createApp({
     readingPaceStore: {

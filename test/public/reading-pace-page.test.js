@@ -457,3 +457,57 @@ test('latest run from today is titled Today, N cards and older details live in c
     page.restore();
   }
 });
+
+test('failed DELETE keeps the dialog open and shows Could not delete. Try again.', async () => {
+  const profiles = [
+    { name: 'steven-dec', recordedAt: '2026-12-20T12:00:00.000Z' }
+  ];
+  const page = await loadPage({
+    search: '?results',
+    fetchImpl: async (url, options) => {
+      if (url === '/api/reading-pace/list') {
+        return { ok: true, json: async () => ({ profiles }) };
+      }
+      if (url.startsWith('/api/reading-pace/') && options?.method === 'DELETE') {
+        return { ok: false, status: 500, json: async () => ({ error: 'disk error' }) };
+      }
+      if (url.startsWith('/api/reading-pace/')) {
+        return { ok: true, json: async () => ({ recordedAt: '2026-12-20T12:00:00.000Z', cards: [{ words: 6, ms: 2000 }] }) };
+      }
+      return { ok: false, json: async () => ({}) };
+    }
+  });
+  try {
+    const deleteButtons = findButtons(page.elements.savedProfilesList, 'paceProfileDelete');
+    assert.equal(deleteButtons.length, 1);
+
+    deleteButtons[0].handlers.click();
+    assert.equal(page.elements.deleteProfileDialog.open, true);
+
+    await page.elements.deleteProfileConfirm.handlers.click();
+
+    assert.equal(page.elements.deleteProfileDialog.open, true);
+    assert.equal(page.elements.deleteProfileMessage.textContent, 'Could not delete. Try again.');
+    assert.equal(page.elements.savedProfilesList.children.length, 1);
+  } finally {
+    page.restore();
+  }
+});
+
+test('failed list fetch shows Could not load saved profiles. instead of No saved profiles yet.', async () => {
+  const page = await loadPage({
+    search: '?results',
+    fetchImpl: async (url) => {
+      if (url === '/api/reading-pace/list') {
+        return { ok: false, status: 500, json: async () => ({ error: 'failed' }) };
+      }
+      return { ok: false, json: async () => ({}) };
+    }
+  });
+  try {
+    assert.equal(page.elements.savedProfilesEmpty.hidden, false);
+    assert.equal(page.elements.savedProfilesEmpty.textContent, 'Could not load saved profiles.');
+  } finally {
+    page.restore();
+  }
+});

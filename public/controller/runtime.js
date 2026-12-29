@@ -3100,18 +3100,21 @@ export function createRuntime(ctx, deps = {}) {
       if (response.ok && Array.isArray(data?.profiles)) {
         ctx.state.availableReadingPaceProfiles = data.profiles;
         loaded = true;
-      } else {
-        ctx.state.availableReadingPaceProfiles = ctx.state.availableReadingPaceProfiles || [];
       }
     } catch {
-      ctx.state.availableReadingPaceProfiles = ctx.state.availableReadingPaceProfiles || [];
+      // Keep the last known list and current selection on network or server errors.
     }
+    if (!loaded) return;
+
     if (
-      loaded &&
       ctx.state.readingPaceProfileName &&
       !ctx.state.availableReadingPaceProfiles.some((p) => p.name === ctx.state.readingPaceProfileName)
     ) {
+      const deletedName = ctx.state.readingPaceProfileName;
       setReadingPaceProfileName('');
+      const message = `Reader profile ${deletedName} was deleted. Cards use the default pace.`;
+      updateStatus(ctx, message);
+      flashRailNote(ctx, message, { setTimeoutFn, clearTimeoutFn });
     }
     populateReadingPaceProfileOptions();
   }
@@ -3121,6 +3124,24 @@ export function createRuntime(ctx, deps = {}) {
     if (!select) return;
 
     const profiles = ctx.state.availableReadingPaceProfiles || [];
+    const desiredValues = ['', ...profiles.map((profile) => profile.name)];
+    const currentOptions = Array.from(select.options || select.children || []);
+    const currentValues = currentOptions.map((option) => option.value);
+    const optionsMatch =
+      currentValues.length === desiredValues.length &&
+      desiredValues.every((value, index) => currentValues[index] === value);
+
+    // A remembered name that no longer exists on disk (deleted since last load) falls back to no
+    // profile -- same correction populateRecordingOptions makes for a deleted recording -- rather
+    // than leaving the select showing a name the server has nothing behind.
+    const stillExists = profiles.some((profile) => profile.name === ctx.state.readingPaceProfileName);
+    const nextValue = stillExists ? ctx.state.readingPaceProfileName : '';
+
+    if (optionsMatch) {
+      if (select.value !== nextValue) select.value = nextValue;
+      return;
+    }
+
     select.innerHTML = '';
 
     const noneOption = createOptionElementFn();
@@ -3135,11 +3156,7 @@ export function createRuntime(ctx, deps = {}) {
       select.appendChild(option);
     }
 
-    // A remembered name that no longer exists on disk (deleted since last load) falls back to no
-    // profile -- same correction populateRecordingOptions makes for a deleted recording -- rather
-    // than leaving the select showing a name the server has nothing behind.
-    const stillExists = profiles.some((profile) => profile.name === ctx.state.readingPaceProfileName);
-    select.value = stillExists ? ctx.state.readingPaceProfileName : '';
+    select.value = nextValue;
   }
 
   // Picking a profile (or "No profile") from the settings picker: persists the pointer, then applies

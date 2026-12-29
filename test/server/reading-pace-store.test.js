@@ -53,6 +53,20 @@ test('list() resolves to [] when the directory does not exist', async () => {
   assert.deepEqual(profiles, []);
 });
 
+test('list() throws on non-ENOENT directory read errors', async () => {
+  const parent = await mkdtemp(path.join(tmpdir(), 'reading-pace-test-'));
+  try {
+    const fileAsDir = path.join(parent, 'not-a-directory');
+    await writeFile(fileAsDir, 'x');
+    await assert.rejects(
+      () => listReadingPaceProfiles(fileAsDir),
+      (error) => error && error.code !== 'ENOENT'
+    );
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
 test('list() sorts newest recordedAt first and ignores non-json files and invalid names', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'reading-pace-test-'));
   try {

@@ -25,8 +25,9 @@ export async function listReadingPaceProfiles(dir = DEFAULT_READING_PACE_DIR) {
   let entries;
   try {
     entries = await readdir(dir);
-  } catch {
-    return [];
+  } catch (error) {
+    if (error?.code === 'ENOENT') return [];
+    throw error;
   }
 
   const profiles = [];
