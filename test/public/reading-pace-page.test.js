@@ -494,6 +494,35 @@ test('failed DELETE keeps the dialog open and shows Could not delete. Try again.
   }
 });
 
+test('deleting a profile that is already gone closes the dialog and refreshes the list', async () => {
+  let profiles = [{ name: 'steven-dec', recordedAt: '2026-12-20T12:00:00.000Z' }];
+  const page = await loadPage({
+    search: '?results',
+    fetchImpl: async (url, options) => {
+      if (url === '/api/reading-pace/list') {
+        return { ok: true, json: async () => ({ profiles }) };
+      }
+      if (url.startsWith('/api/reading-pace/') && options?.method === 'DELETE') {
+        profiles = [];
+        return { ok: false, status: 404, json: async () => ({ error: 'not found' }) };
+      }
+      if (url.startsWith('/api/reading-pace/')) {
+        return { ok: true, json: async () => ({ recordedAt: '2026-12-20T12:00:00.000Z', cards: [{ words: 6, ms: 2000 }] }) };
+      }
+      return { ok: false, json: async () => ({}) };
+    }
+  });
+  try {
+    findButtons(page.elements.savedProfilesList, 'paceProfileDelete')[0].handlers.click();
+    await page.elements.deleteProfileConfirm.handlers.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(page.elements.deleteProfileDialog.open, false);
+    assert.equal(findButtons(page.elements.savedProfilesList, 'paceProfileDelete').length, 0);
+  } finally {
+    page.restore();
+  }
+});
+
 test('failed list fetch shows Could not load saved profiles. instead of No saved profiles yet.', async () => {
   const page = await loadPage({
     search: '?results',

@@ -223,7 +223,8 @@ async function deleteProfileFromDisk(name) {
     const response = await fetch(`/api/reading-pace/${encodeURIComponent(name)}`, {
       method: 'DELETE'
     });
-    return response.ok || response.status === 204;
+    // Already gone (another tab deleted it) is the outcome the operator asked for.
+    return response.ok || response.status === 404;
   } catch {
     return false;
   }
