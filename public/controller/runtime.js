@@ -1076,7 +1076,7 @@ export function createRuntime(ctx, deps = {}) {
         queueRecord(() => buildSkippedLanguageRecord({
           at: nowFn(),
           mode: ctx.state.mode,
-          text: event.text
+          text: trimmed.text
         }));
         showRecentTranscript();
         return;
