@@ -5347,7 +5347,7 @@ test('under the English setting a non-Latin chunk never enters the bucket', asyn
 test('under English-only a non-Latin final increments skippedLanguageCount, shows the rail note without raising Problem, and resets on Clear and new session', async () => {
   const { buildWallSnapshot } = await import('../../../public/services/wall-channel.js');
   await withRuntimeHarness({
-    stateOverrides: { speechLanguage: 'en', skippedLanguageCount: 0 }
+    stateOverrides: { speechLanguage: 'en', skippedLanguageCount: 0, listening: true }
   }, async ({ ctx, runtime }) => {
     runtime.handleTranscriptEvent({ type: 'final', text: 'はい。' });
     assert.equal(ctx.state.skippedLanguageCount, 1);
@@ -5371,6 +5371,7 @@ test('under English-only a non-Latin final increments skippedLanguageCount, show
 
     runtime.handleTranscriptEvent({ type: 'final', text: 'はい。' });
     assert.equal(ctx.state.skippedLanguageCount, 1);
+    ctx.state.listening = false;
     await runtime.startListening();
     assert.equal(ctx.state.skippedLanguageCount, 0, 'new session resets skippedLanguageCount');
   });
@@ -5391,6 +5392,17 @@ test('a skipped phrase never covers a Problem or Paused status, and still counts
       assert.equal(ctx.state.railStatusLevel, level);
     });
   }
+});
+
+test('a late skipped final after Stop counts but leaves the rail alone', async () => {
+  await withRuntimeHarness({ stateOverrides: { speechLanguage: 'en', skippedLanguageCount: 0, listening: false } }, async ({ ctx, runtime }) => {
+    const word = ctx.dom.railStatusWord?.textContent;
+    const note = ctx.dom.railNote.textContent;
+    runtime.handleTranscriptEvent({ type: 'final', text: 'はい。' });
+    assert.equal(ctx.state.skippedLanguageCount, 1);
+    assert.equal(ctx.dom.railNote.textContent, note);
+    assert.equal(ctx.dom.railStatusWord?.textContent, word);
+  });
 });
 
 test('Clear on an empty wall still resets the skipped count', async () => {

@@ -1068,8 +1068,9 @@ export function createRuntime(ctx, deps = {}) {
         ctx.state.transcriptPreview = '';
         ctx.state.skippedLanguageCount = (ctx.state.skippedLanguageCount || 0) + 1;
         const note = SKIPPED_LANGUAGE_NOTE(ctx.state.skippedLanguageCount);
-        // Never over a persistent condition or Paused: those say what to do, this only counts.
-        if (!ctx.state.paused && !PERSISTENT_STATUS_LEVELS.has(ctx.state.railStatusLevel)) {
+        // Only while listening, and never over a persistent condition or Paused: those say what to do,
+        // this only counts.
+        if (ctx.state.listening && !ctx.state.paused && !PERSISTENT_STATUS_LEVELS.has(ctx.state.railStatusLevel)) {
           updateStatus(ctx, note, incidentalStatusOptions(activeTranscriptionStatusLevel()));
           flashRailNote(ctx, note, { setTimeoutFn, clearTimeoutFn });
         }

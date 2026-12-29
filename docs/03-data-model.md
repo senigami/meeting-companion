@@ -179,7 +179,7 @@ throws into the live transcription/summarize path.
 - `video-show`, `video-hide`: a sign video went onto the TV window and came off. Only the label the operator gave the link is kept. The address is never written, since a link can carry a token in its query string.
 
 - `mode-change`: the operator switched mode, including into and out of Music. `mode` is one of `speaker`, `information`, `song` or `prayer`. It carries no transcript text and no speaker name. Pressing the mode you are already on writes nothing. The review page draws the mode-change border on the first row after it, so a switch that left no chunk or summary behind still shows.
-- `skipped`: written when English-only drops a non-Latin-script final before it enters the bucket, with `reason: "another-language"`. The rail shows `"Skipped speech in another language (N time/times so far)."` at the incidental level without raising Problem or reaching the TV. The note is not shown while paused or while a persistent condition (problem, dropped, behind, clipping, silence, quiet) is up; the count and record still happen, and Clear resets the count.
+- `skipped`: written when English-only drops a non-Latin-script final before it enters the bucket, with `reason: "another-language"`. The rail shows `"Skipped speech in another language (N time/times so far)."` at the incidental level without raising Problem or reaching the TV. The note is not shown while stopped, while paused, or while a persistent condition (problem, dropped, behind, clipping, silence, quiet) is up; the count and record still happen, and Clear resets the count.
 
 ## Operator edit records (hold and review, waiting blocks)
 
