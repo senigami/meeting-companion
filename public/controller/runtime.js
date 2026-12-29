@@ -60,6 +60,7 @@ import {
 import { createMicProbe, CLIPPING_SUSTAINED_MS, QUIET_SUSTAINED_MS } from '../services/audio-capture/audio-processing.js';
 import {
   flashRailNote,
+  PERSISTENT_STATUS_LEVELS,
   renderDisplay,
   renderReadyCheck,
   setSettingsOpen,
@@ -761,6 +762,7 @@ export function createRuntime(ctx, deps = {}) {
     const outgoing = ctx.state.transcriptItems;
     const held = cardHold.entries();
     if (!outgoing.length && !held.length) {
+      ctx.state.skippedLanguageCount = 0;
       updateStatus(ctx, 'Nothing to clear.');
       return;
     }
@@ -1066,9 +1068,9 @@ export function createRuntime(ctx, deps = {}) {
         ctx.state.transcriptPreview = '';
         ctx.state.skippedLanguageCount = (ctx.state.skippedLanguageCount || 0) + 1;
         const note = SKIPPED_LANGUAGE_NOTE(ctx.state.skippedLanguageCount);
-        // Incidental level keeps the rail status honest without raising Problem.
-        updateStatus(ctx, note, incidentalStatusOptions(activeTranscriptionStatusLevel()));
-        if (!PROTECTED_AUDIO_LEVELS.has(ctx.state.railStatusLevel)) {
+        // Never over a persistent condition or Paused: those say what to do, this only counts.
+        if (!ctx.state.paused && !PERSISTENT_STATUS_LEVELS.has(ctx.state.railStatusLevel)) {
+          updateStatus(ctx, note, incidentalStatusOptions(activeTranscriptionStatusLevel()));
           flashRailNote(ctx, note, { setTimeoutFn, clearTimeoutFn });
         }
         queueRecord(() => buildSkippedLanguageRecord({
