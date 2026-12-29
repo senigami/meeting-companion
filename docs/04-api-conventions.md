@@ -49,6 +49,7 @@ All request and response bodies are JSON except the static asset routes. The cli
 
 - `/api/transcribe` must keep using `gpt-4o-transcribe` unless the provider wrapper is updated everywhere.
 - `/api/summarize` must keep the prompt policy centralized in `public/services/summary-prompt.js`.
+- `/api/summarize` returns `{ line: '', reason: EMPTY_REPLY_REASON }` (`'The AI sent back an empty reply. Still listening.'`) when either provider returns a `MALFORMED_RESPONSE` (for example a 200 with no usable content); the client shows `reason` as an incidental rail note without incrementing `summarizeFailureCount` or raising `Problem`.
 - `/api/summarize` accepts an optional `language` (`en` or `auto`); anything else is clamped to `en` server-side.
 - `/api/summarize` accepts an optional `summaryStyle` (`standard` or `simple`); anything else is clamped to `standard`. With `simple`, input over 60 words makes two provider calls (a list of the facts to keep, then the compression with that list) and falls back to one call if the first fails or finds nothing.
 - `/api/transcribe` accepts an optional `language`: `auto` leaves the OpenAI `language` parameter out, anything else sends `language: 'en'`.

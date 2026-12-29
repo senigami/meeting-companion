@@ -80,6 +80,10 @@ Browser-level constraints, requested but never assumed honoured:
 `GOOD` if RMS in [-24, -8]; `LOW` if RMS < -24. When `speaking` is false the classification is
 `IDLE` and the meter must not read LOW. Silence is not a fault.
 
+## Mic test verdicts
+
+`calibrateAmbientFloor()` flags `inputTooHot: true` (which implies `tooNoisy: true`) when `ambientFloorDbfs >= -30` (`INPUT_TOO_HOT_FLOOR_DBFS`). `describeMicCalibration()` returns `INPUT_TOO_HOT_TEXT` (instructing the operator to lower hardware gain and OS mic input volume) when `calibration.inputTooHot` is true, and `TOO_NOISY_TEXT` when `calibration.tooNoisy` is true below `-30` dBFS.
+
 ## Settings and persistence
 
 Extend the existing mechanism in `public/services/view-settings.js`. Do not invent storage.

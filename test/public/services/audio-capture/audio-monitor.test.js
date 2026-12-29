@@ -15,7 +15,8 @@ import {
   CLIP_DWELL_MS,
   TEXT_DEBOUNCE_MS,
   PEAK_HOLD_MS,
-  PEAK_DECAY_MS
+  PEAK_DECAY_MS,
+  INPUT_TOO_HOT_TEXT
 } from '../../../../public/services/audio-capture/audio-monitor.js';
 
 function fakeMediaDevices(devices) {
@@ -258,6 +259,19 @@ test('describeMicCalibration surfaces plain-language copy for a too-noisy verdic
   const fine = describeMicCalibration({ ambientFloorDbfs: -60, tooNoisy: false, gateDbfs: -54 });
   assert.equal(fine.tooNoisy, false);
   assert.equal(fine.text, '', 'no verdict text needed when the mic calibrated cleanly');
+});
+
+test('describeMicCalibration returns INPUT_TOO_HOT_TEXT when calibration.inputTooHot, and TOO_NOISY_TEXT when tooNoisy below -30', () => {
+  const hot = describeMicCalibration({ ambientFloorDbfs: -28, tooNoisy: true, inputTooHot: true, gateDbfs: null });
+  assert.equal(hot.measured, true);
+  assert.equal(hot.tooNoisy, true);
+  assert.equal(hot.text, INPUT_TOO_HOT_TEXT);
+
+  const noisyBelowHot = describeMicCalibration({ ambientFloorDbfs: -31, tooNoisy: true, inputTooHot: false, gateDbfs: null });
+  assert.equal(noisyBelowHot.measured, true);
+  assert.equal(noisyBelowHot.tooNoisy, true);
+  assert.notEqual(noisyBelowHot.text, INPUT_TOO_HOT_TEXT);
+  assert.match(noisyBelowHot.text, /too noisy/i);
 });
 
 // --- stabilizeMeterDisplay: latch, immediate-on/delayed-off, and anti-flicker settling ----------

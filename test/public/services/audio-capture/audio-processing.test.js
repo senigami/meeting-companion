@@ -15,7 +15,8 @@ import {
   NOISE_GATE_MARGIN_DB,
   chunkContainsSpeech,
   CLIPPING_SUSTAINED_MS,
-  QUIET_SUSTAINED_MS
+  QUIET_SUSTAINED_MS,
+  INPUT_TOO_HOT_FLOOR_DBFS
 } from '../../../../public/services/audio-capture/audio-processing.js';
 
 // Every existing test in this file predates ambient calibration and never intended to pay for its
@@ -733,6 +734,29 @@ test('createMicProbe.start() reports tooNoisy for a device whose ambient leaves 
   // about in the UI (Steve's ruling: say so, don't silently paper over it).
   assert.equal(probe.readLevels().speaking, true);
   probe.stop();
+});
+
+test('createMicProbe.start() reports inputTooHot (and tooNoisy) when ambientFloorDbfs >= INPUT_TOO_HOT_FLOOR_DBFS (-30), and false below it', async () => {
+  assert.equal(INPUT_TOO_HOT_FLOOR_DBFS, -30);
+
+  const hotProbe = createMicProbe({
+    getUserMediaImpl: async () => makeFakeProbeStream([]),
+    audioContextImpl: () => makeFakeProbeContext({ fill: dbfsToLinear(-29) })
+  });
+  const hotResult = await hotProbe.start();
+  assert.equal(hotResult.ok, true);
+  assert.equal(hotResult.calibration.inputTooHot, true);
+  assert.equal(hotResult.calibration.tooNoisy, true);
+  hotProbe.stop();
+
+  const quietProbe = createMicProbe({
+    getUserMediaImpl: async () => makeFakeProbeStream([]),
+    audioContextImpl: () => makeFakeProbeContext({ fill: dbfsToLinear(-60) })
+  });
+  const quietResult = await quietProbe.start();
+  assert.equal(quietResult.ok, true);
+  assert.equal(quietResult.calibration.inputTooHot, false);
+  quietProbe.stop();
 });
 
 test('createMicProbe.start() falls back cleanly (no calibration) when ambient sampling never produced a finite reading', async () => {
