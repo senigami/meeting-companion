@@ -14,6 +14,7 @@ import {
 import { PRACTICE_CARDS, READING_PACE_CARDS } from './services/reading-pace-cards.js';
 
 const STORAGE_KEY = 'readingPaceResults';
+const VALID_PROFILE_NAME = /^[A-Za-z0-9_-]{1,120}$/;
 
 function wordCount(text) {
   return text.trim().split(/\s+/).filter(Boolean).length;
@@ -160,6 +161,16 @@ function formatWpm(wpm) {
   return `${Math.round(wpm)} wpm`;
 }
 
+function isToday(iso) {
+  if (!iso) return false;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return false;
+  const now = new Date();
+  return date.getFullYear() === now.getFullYear()
+    && date.getMonth() === now.getMonth()
+    && date.getDate() === now.getDate();
+}
+
 function formatSavedDate(iso) {
   if (!iso) return '';
   const date = new Date(iso);
@@ -226,6 +237,7 @@ async function renderResults() {
     if (el) el.hidden = true;
   }
 
+  document.documentElement?.classList?.add('is-results');
   document.body?.classList?.add('is-results');
   const resultsScreen = document.getElementById('resultsScreen');
   resultsScreen.hidden = false;
@@ -233,6 +245,10 @@ async function renderResults() {
   const latestRunHeading = document.getElementById('latestRunHeading');
   if (latestRunHeading) {
     latestRunHeading.textContent = 'Latest test on this device · not saved yet';
+  }
+  const resultsDetailsSummary = document.getElementById('resultsDetailsSummary');
+  if (resultsDetailsSummary) {
+    resultsDetailsSummary.textContent = 'Test details for this device';
   }
 
   // ?results=NAME looks up the named saved profile on disk first; plain ?results (or a lookup
@@ -297,9 +313,11 @@ async function renderResults() {
     if (!unsaved) return;
 
     const cardCount = localResults.cards.length;
-    const dateStr = formatSavedDate(localResults.recordedAt);
+    const dateLabel = isToday(localResults.recordedAt)
+      ? 'Today'
+      : formatSavedDate(localResults.recordedAt);
     if (latestRunSummary) {
-      latestRunSummary.textContent = dateStr ? `${dateStr}, ${cardCount} cards` : `${cardCount} cards`;
+      latestRunSummary.textContent = dateLabel ? `${dateLabel}, ${cardCount} cards` : `${cardCount} cards`;
     }
     if (latestRunSubtitle) {
       const wps = profileWordsPerSecond(localResults);
@@ -376,6 +394,10 @@ async function renderResults() {
         saveProfileStatus.textContent = 'Give it a name first.';
         return;
       }
+      if (!VALID_PROFILE_NAME.test(readerName)) {
+        saveProfileStatus.textContent = 'Use only letters, numbers, dashes, and underscores (no spaces).';
+        return;
+      }
       if (!localResults) {
         saveProfileStatus.textContent = 'Nothing to save: no results on this device.';
         return;
@@ -387,6 +409,7 @@ async function renderResults() {
         ? `Saved as "${readerName}".`
         : 'Could not save to disk. Still kept on this device.';
       if (saved) {
+        saveProfileName.value = '';
         await refreshProfilesAndLatestRun();
       }
     });

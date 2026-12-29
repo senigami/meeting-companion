@@ -8,6 +8,7 @@
 // native submit did not, one press advances exactly one card, and the flow reaches the end.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 import { PRACTICE_CARDS, READING_PACE_CARDS } from '../../public/services/reading-pace-cards.js';
 
@@ -54,10 +55,11 @@ const PAGE_IDS = [
   'resultsFastest', 'resultsSlowest', 'resultsSlope', 'resultsRecommendation',
   'resultsRecommendationMath', 'resultsRawJson', 'downloadResults',
   'latestRunGroup', 'latestRunSummary', 'latestRunSubtitle',
-  'saveProfileForm', 'saveProfileName', 'saveProfileStatus',
+  'saveProfileForm', 'saveProfileName', 'saveProfileHint', 'saveProfileStatus',
   'savedProfilesList', 'savedProfilesEmpty',
   'deleteProfileDialog', 'deleteProfileTitle', 'deleteProfileMessage',
-  'deleteProfileCancel', 'deleteProfileConfirm'
+  'deleteProfileCancel', 'deleteProfileConfirm',
+  'resultsDetails', 'resultsDetailsSummary'
 ];
 
 // Each test imports the module fresh, because it runs its entry branch on import and the branch it
@@ -84,7 +86,7 @@ async function loadPage({ search = '', storedResults = null, inUseProfile = '', 
 
   global.document = {
     body: createNode(),
-    documentElement: { style: { setProperty() {} } },
+    documentElement: createNode(),
     getElementById: (id) => elements[id] ?? null,
     createElement: () => createNode()
   };
@@ -344,6 +346,113 @@ test('Delete opens dialog with in-use warning when active, sends DELETE, and ref
     assert.equal(page.elements.deleteProfileDialog.open, false);
     assert.equal(page.elements.savedProfilesList.children.length, 1);
     assert.match(collectText(page.elements.savedProfilesList.children[0]), /steven-aug/);
+  } finally {
+    page.restore();
+  }
+});
+
+test('results view is scrollable while reader test screens keep overflow hidden', async () => {
+  const resultsPage = await loadPage({ search: '?results' });
+  try {
+    assert.equal(global.document.body.classList.contains('is-results'), true);
+    assert.equal(global.document.documentElement.classList.contains('is-results'), true);
+  } finally {
+    resultsPage.restore();
+  }
+
+  const readerPage = await loadPage({ search: '' });
+  try {
+    assert.equal(global.document.body.classList.contains('is-results'), false);
+    assert.equal(global.document.documentElement.classList.contains('is-results'), false);
+  } finally {
+    readerPage.restore();
+  }
+
+  const css = await readFile(new URL('../../public/styles/reading-pace.css', import.meta.url), 'utf8');
+  assert.match(css, /html\.is-results[\s\S]*overflow-y:\s*auto/);
+  assert.match(css, /\.paceResultsScreen[\s\S]*max-width:\s*440px/);
+  assert.match(css, /\.paceResultsTitle[\s\S]*font-size:\s*17px[\s\S]*font-weight:\s*600/);
+});
+
+test('saving a profile shows Saved as confirmation outside latestRunGroup and refreshes Saved profiles list', async () => {
+  const profiles = [];
+  const payloads = {};
+  const page = await loadPage({
+    search: '?results',
+    storedResults: STORED,
+    fetchImpl: async (url, options) => {
+      if (url === '/api/reading-pace' && options?.method === 'POST') {
+        const body = JSON.parse(options.body);
+        profiles.push({ name: body.name, recordedAt: body.payload.recordedAt });
+        payloads[body.name] = body.payload;
+        return { ok: true, json: async () => ({ ok: true }) };
+      }
+      if (url === '/api/reading-pace/list') {
+        return { ok: true, json: async () => ({ profiles }) };
+      }
+      if (url.startsWith('/api/reading-pace/')) {
+        const name = decodeURIComponent(url.slice('/api/reading-pace/'.length));
+        return { ok: true, json: async () => payloads[name] };
+      }
+      return { ok: false, json: async () => ({}) };
+    }
+  });
+  try {
+    page.elements.saveProfileName.value = 'Steve';
+    await page.elements.saveProfileForm.handlers.submit({ preventDefault() {} });
+
+    assert.equal(page.elements.latestRunGroup.hidden, true, 'latest run hides once saved');
+    assert.match(page.elements.saveProfileStatus.textContent, /Saved as "Steve"/);
+    assert.equal(page.elements.savedProfilesList.children.length, 1);
+    assert.match(collectText(page.elements.savedProfilesList.children[0]), /Steve/);
+
+    const html = await readFile(new URL('../../public/reading-pace.html', import.meta.url), 'utf8');
+    const latestGroupStart = html.indexOf('id="latestRunGroup"');
+    const statusPos = html.indexOf('id="saveProfileStatus"');
+    assert.ok(latestGroupStart !== -1 && statusPos > latestGroupStart);
+    const between = html.slice(latestGroupStart, statusPos);
+    assert.match(between, /<\/div>\s*<p\s+$/, 'latestRunGroup must close before saveProfileStatus');
+  } finally {
+    page.restore();
+  }
+});
+
+test('invalid profile name is blocked client-side with a clear message and matching field hint', async () => {
+  const page = await loadPage({ search: '?results', storedResults: STORED });
+  try {
+    page.elements.saveProfileName.value = 'Steve Dunn';
+    let defaultPrevented = false;
+
+    await page.elements.saveProfileForm.handlers.submit({
+      preventDefault() { defaultPrevented = true; }
+    });
+
+    assert.equal(defaultPrevented, true);
+    assert.equal(page.fetchCalls.filter((c) => c.options?.method === 'POST').length, 0, 'no POST sent for invalid name');
+    assert.match(page.elements.saveProfileStatus.textContent, /letters, numbers/i);
+
+    const html = await readFile(new URL('../../public/reading-pace.html', import.meta.url), 'utf8');
+    assert.match(html, /id="saveProfileName"[^>]*pattern="\[A-Za-z0-9_-\]/);
+    assert.match(html, /Letters, numbers and dashes/);
+  } finally {
+    page.restore();
+  }
+});
+
+test('latest run from today is titled Today, N cards and older details live in closed details', async () => {
+  const todayRun = {
+    recordedAt: new Date().toISOString(),
+    fontSizePx: 84,
+    cards: STORED.cards
+  };
+  const page = await loadPage({ search: '?results', storedResults: todayRun });
+  try {
+    assert.equal(page.elements.latestRunSummary.textContent, 'Today, 3 cards');
+    assert.equal(page.elements.resultsDetailsSummary.textContent, 'Test details for this device');
+
+    const html = await readFile(new URL('../../public/reading-pace.html', import.meta.url), 'utf8');
+    assert.match(html, /<details[^>]*id="resultsDetails"[^>]*>/);
+    assert.doesNotMatch(html, /<details[^>]*id="resultsDetails"[^>]*open/);
   } finally {
     page.restore();
   }

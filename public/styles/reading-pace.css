@@ -212,6 +212,14 @@ body.is-results {
   }
 }
 
+html.is-results,
+body.is-results {
+  height: auto;
+  min-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
 body.is-results .readingPaceRoot {
   height: auto;
   min-height: 100dvh;
@@ -221,14 +229,14 @@ body.is-results .readingPaceRoot {
 }
 
 .paceResultsScreen {
-  max-width: 36rem;
+  max-width: 440px;
   gap: 1.25rem;
 }
 
 .paceResultsTitle {
   margin: 0;
-  font-size: 1.375rem;
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 600;
 }
 
 .paceSectionLabel {
@@ -287,6 +295,20 @@ body.is-results .readingPaceRoot {
   color: var(--rp-text, var(--text));
 }
 
+body.is-results .paceNameInput::placeholder,
+body.is-results input::placeholder,
+body.is-results textarea::placeholder {
+  color: var(--rp-sub);
+  opacity: 1;
+}
+
+.paceSaveHint,
+.paceSaveStatus {
+  margin: 6px 16px 0;
+  font-size: 13px;
+  color: var(--rp-sub, var(--muted));
+}
+
 .pacePrimaryBtn {
   background: var(--rp-blue, #007aff);
   color: #ffffff;
@@ -319,14 +341,79 @@ body.is-results .readingPaceRoot {
   cursor: pointer;
 }
 
-.paceSaveStatus {
-  margin: 6px 16px 0;
-  font-size: 13px;
-  color: var(--rp-sub, var(--muted));
-}
-
 .paceSavedEmpty {
   padding: 8px 16px;
+}
+
+.paceDetails {
+  background: var(--rp-card, var(--panel));
+  border-radius: 12px;
+  padding: 12px 16px;
+  color: var(--rp-text, var(--text));
+}
+
+.paceDetailsSummary {
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--rp-text, var(--text));
+}
+
+.paceDetails[open] .paceDetailsSummary {
+  margin-bottom: 12px;
+}
+
+body.is-results .paceResultsTable th,
+body.is-results .paceResultsTable td {
+  border-bottom-color: var(--rp-sep);
+  color: var(--rp-text);
+}
+
+body.is-results .paceResultsSummary dt {
+  color: var(--rp-sub);
+}
+
+body.is-results .paceResultsSummary dd {
+  color: var(--rp-text);
+}
+
+body.is-results .paceResultsBlock h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--rp-text);
+}
+
+body.is-results .paceResultsBlock p {
+  margin: 0;
+  color: var(--rp-text);
+}
+
+body.is-results .paceResultsMath {
+  color: var(--rp-sub);
+}
+
+body.is-results .paceRawJson {
+  background: var(--rp-bg);
+  color: var(--rp-text);
+  border: 1px solid var(--rp-sep);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+body.is-results .paceSecondaryButton {
+  background: var(--rp-bg);
+  color: var(--rp-text);
+  border: 1px solid var(--rp-sep);
+  font: 600 15px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  min-height: 44px;
+  min-width: 0;
+  padding: 8px 14px;
+  border-radius: 8px;
+}
+
+body.is-results .paceSecondaryButton:hover {
+  background: var(--rp-sep);
 }
 
 .paceDialog {

@@ -52,13 +52,14 @@
               <div id="latestRunSubtitle" class="paceRowSub"></div>
             </div>
           </div>
-          <form id="saveProfileForm" class="paceInsetRow paceSaveForm">
-            <input id="saveProfileName" name="name" type="text" autocomplete="off" aria-label="Profile name" placeholder="Name this profile" class="paceNameInput" />
+          <form id="saveProfileForm" class="paceInsetRow paceSaveForm" novalidate>
+            <input id="saveProfileName" name="name" type="text" autocomplete="off" aria-label="Profile name" aria-describedby="saveProfileHint" pattern="[A-Za-z0-9_-]{1,120}" maxlength="120" placeholder="Name this profile" class="paceNameInput" />
             <button id="saveProfileButton" type="submit" class="pacePrimaryBtn">Save</button>
           </form>
         </div>
-        <p id="saveProfileStatus" class="paceSaveStatus" role="status"></p>
+        <p id="saveProfileHint" class="paceSaveHint">Letters, numbers and dashes</p>
       </div>
+      <p id="saveProfileStatus" class="paceSaveStatus" role="status"></p>
 
       <div class="paceSavedSection">
         <p class="paceSectionLabel">Saved profiles</p>
@@ -75,54 +76,58 @@
         </div>
       </dialog>
 
-      <div id="resultsEmpty" class="paceResultsBlock" hidden>
-        <p>No results saved yet on this device.</p>
-      </div>
+      <details id="resultsDetails" class="paceDetails">
+        <summary id="resultsDetailsSummary" class="paceDetailsSummary">Run details for this device</summary>
 
-      <div id="resultsBody" class="paceResultsBlock" hidden>
-        <table id="resultsTable" class="paceResultsTable" aria-label="Words per minute per card">
-          <thead>
-            <tr>
-              <th scope="col">Card</th>
-              <th scope="col">Words</th>
-              <th scope="col">Seconds</th>
-              <th scope="col">Words / minute</th>
-            </tr>
-          </thead>
-          <tbody id="resultsTableBody"></tbody>
-        </table>
-
-        <dl class="paceResultsSummary">
-          <div>
-            <dt>Median words per minute</dt>
-            <dd id="resultsMedian"></dd>
-          </div>
-          <div>
-            <dt>Fastest card</dt>
-            <dd id="resultsFastest"></dd>
-          </div>
-          <div>
-            <dt>Slowest card</dt>
-            <dd id="resultsSlowest"></dd>
-          </div>
-          <div>
-            <dt>Do longer cards read proportionally slower?</dt>
-            <dd id="resultsSlope"></dd>
-          </div>
-        </dl>
-
-        <div class="paceResultsBlock">
-          <h2>Recommendation</h2>
-          <p id="resultsRecommendation"></p>
-          <p id="resultsRecommendationMath" class="paceResultsMath"></p>
+        <div id="resultsEmpty" class="paceResultsBlock" hidden>
+          <p>No results saved yet on this device.</p>
         </div>
 
-        <div class="paceResultsBlock">
-          <h2>Raw data</h2>
-          <textarea id="resultsRawJson" class="paceRawJson" readonly></textarea>
-          <button id="downloadResults" type="button" class="paceButton paceSecondaryButton">Download JSON</button>
+        <div id="resultsBody" class="paceResultsBlock" hidden>
+          <table id="resultsTable" class="paceResultsTable" aria-label="Words per minute per card">
+            <thead>
+              <tr>
+                <th scope="col">Card</th>
+                <th scope="col">Words</th>
+                <th scope="col">Seconds</th>
+                <th scope="col">Words / minute</th>
+              </tr>
+            </thead>
+            <tbody id="resultsTableBody"></tbody>
+          </table>
+
+          <dl class="paceResultsSummary">
+            <div>
+              <dt>Median words per minute</dt>
+              <dd id="resultsMedian"></dd>
+            </div>
+            <div>
+              <dt>Fastest card</dt>
+              <dd id="resultsFastest"></dd>
+            </div>
+            <div>
+              <dt>Slowest card</dt>
+              <dd id="resultsSlowest"></dd>
+            </div>
+            <div>
+              <dt>Do longer cards read proportionally slower?</dt>
+              <dd id="resultsSlope"></dd>
+            </div>
+          </dl>
+
+          <div class="paceResultsBlock">
+            <h2>Recommendation</h2>
+            <p id="resultsRecommendation"></p>
+            <p id="resultsRecommendationMath" class="paceResultsMath"></p>
+          </div>
+
+          <div class="paceResultsBlock">
+            <h2>Raw data</h2>
+            <textarea id="resultsRawJson" class="paceRawJson" readonly></textarea>
+            <button id="downloadResults" type="button" class="paceButton paceSecondaryButton">Download JSON</button>
+          </div>
         </div>
-      </div>
+      </details>
     </section>
   </main>
 
