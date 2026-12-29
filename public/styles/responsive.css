@@ -184,11 +184,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .quickPanelDrawer {
-    display: block;
-  }
-
-  .drawerContent {
+    .drawerContent {
       transition: none;
     }
   }
