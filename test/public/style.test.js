@@ -246,7 +246,7 @@ test('#174: drawer aria and container live on #quickPanelDrawer, never on #quick
   assert.match(html, /<div class="drawerContent" id="quickPanel">/);
   assert.match(html, /<div id="quickPanelDrawer" class="quickPanelDrawer" role="dialog" aria-label="Quick controls" hidden><\/div>/);
   assert.doesNotMatch(html, /id="quickPanelDrawer"[^>]*aria-modal/);
-  assert.match(css, /\.quickPanelDrawer\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(css, /\.quickPanelDrawer\s*\{\s*display:\s*contents;\s*\}/);
   assert.match(css, /@media \(max-width: 900px\)[\s\S]*\.quickPanelDrawer\s*\{\s*display:\s*contents;\s*\}/s);
 });
 

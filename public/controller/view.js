@@ -362,6 +362,7 @@ export function renderDisplay(ctx) {
   // item id, so it is stripped before the id-based diff below runs, then re-added after if it is
   // still owed -- it must never be mistaken for "the previous last card" by that diff.
   const existingChildren = ctx.dom.transcriptStack.children;
+  const childCountBefore = existingChildren?.length || 0;
   const previousTrailingNode = existingChildren && existingChildren.length
     ? existingChildren[existingChildren.length - 1]
     : null;
@@ -486,7 +487,9 @@ export function renderDisplay(ctx) {
   }
 
   if (shouldStick) {
-    const unchanged = previousIsPrefix && previousIds.length === renderIds.length;
+    // A pending mode divider added or dropped counts as a change: the scroll target moved.
+    const unchanged = previousIsPrefix && previousIds.length === renderIds.length
+      && (ctx.dom.transcriptStack.children?.length || 0) === childCountBefore;
     scrollTranscriptToBottom(ctx, { reducedMotion, oldTops, unchanged });
     ctx.onWallChange?.(ctx);
     return;
