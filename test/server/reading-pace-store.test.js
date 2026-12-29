@@ -4,7 +4,13 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { createReadingPaceStore, isValidReaderName, listReadingPaceProfiles, readReadingPaceProfile } from '../../server/reading-pace-store.js';
+import {
+  createReadingPaceStore,
+  isValidReaderName,
+  listReadingPaceProfiles,
+  readReadingPaceProfile,
+  removeReadingPaceProfile
+} from '../../server/reading-pace-store.js';
 
 // Issue #44, first slice of named reader profiles: a reading-pace result is a one-time, in-person
 // measurement of a real person's reading speed, so it must survive a cleared browser and be movable
@@ -45,6 +51,20 @@ test('list() resolves to [] when the directory does not exist', async () => {
   await rm(dir, { recursive: true, force: true });
   const profiles = await listReadingPaceProfiles(dir);
   assert.deepEqual(profiles, []);
+});
+
+test('list() throws on non-ENOENT directory read errors', async () => {
+  const parent = await mkdtemp(path.join(tmpdir(), 'reading-pace-test-'));
+  try {
+    const fileAsDir = path.join(parent, 'not-a-directory');
+    await writeFile(fileAsDir, 'x');
+    await assert.rejects(
+      () => listReadingPaceProfiles(fileAsDir),
+      (error) => error && error.code !== 'ENOENT'
+    );
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
 });
 
 test('list() sorts newest recordedAt first and ignores non-json files and invalid names', async () => {
@@ -100,5 +120,41 @@ test('a filesystem failure degrades to { ok: false } rather than throwing', asyn
     });
   } finally {
     await rm(parent, { recursive: true, force: true });
+  }
+});
+
+test('remove() deletes a saved profile and returns ok: true', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'reading-pace-test-'));
+  try {
+    const store = createReadingPaceStore({ dir });
+    await store.save('jane-doe', { recordedAt: '2026-07-31T10:00:00.000Z', cards: [] });
+    const removed = await store.remove('jane-doe');
+    assert.equal(removed.ok, true);
+    assert.equal(await store.read('jane-doe'), null);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('remove() returns notFound: true when the profile does not exist', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'reading-pace-test-'));
+  try {
+    const removed = await removeReadingPaceProfile('does-not-exist', dir);
+    assert.equal(removed.ok, false);
+    assert.equal(removed.notFound, true);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('remove() rejects an invalid name without touching the filesystem', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'reading-pace-test-'));
+  try {
+    const store = createReadingPaceStore({ dir });
+    const removed = await store.remove('bad name!');
+    assert.equal(removed.ok, false);
+    assert.equal(removed.invalid, true);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

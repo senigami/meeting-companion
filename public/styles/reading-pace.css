@@ -180,3 +180,292 @@
   outline: 0.2em solid #fff;
   outline-offset: 0.2em;
 }
+
+/* Operator results view (?results): Apple-style inset grouped list, light and dark. */
+body.is-results {
+  color-scheme: light dark;
+  --rp-bg: #f2f2f7;
+  --rp-card: #ffffff;
+  --rp-text: #1c1c1e;
+  --rp-sub: #6e6e73;
+  --rp-sep: #d1d1d6;
+  --rp-blue: #007aff;
+  --rp-red: #d70015;
+  --rp-green: #1c7a34;
+  --rp-fill-blue: #0066d6;
+  --rp-green-bg: #e5f6ea;
+  background: var(--rp-bg);
+  color: var(--rp-text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  body.is-results {
+    --rp-bg: #000000;
+    --rp-card: #1c1c1e;
+    --rp-text: #f5f5f7;
+    --rp-sub: #98989d;
+    --rp-sep: #38383a;
+    --rp-blue: #0a84ff;
+    --rp-red: #ff453a;
+    --rp-green: #30d158;
+    --rp-fill-blue: #0060df;
+    --rp-green-bg: #0f2e18;
+  }
+}
+
+html.is-results,
+body.is-results {
+  height: auto;
+  min-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+body.is-results .readingPaceRoot {
+  height: auto;
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.paceResultsScreen {
+  max-width: 440px;
+  gap: 1.25rem;
+}
+
+.paceResultsTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.paceSectionLabel {
+  margin: 0 16px 6px;
+  font-size: 13px;
+  color: var(--rp-sub, var(--muted));
+}
+
+.paceInsetGroup {
+  background: var(--rp-card, var(--panel));
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.paceInsetRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--rp-sep, var(--panel-line));
+}
+
+.paceInsetRow:first-child {
+  border-top: 0;
+}
+
+.paceRowText {
+  flex: 1;
+  min-width: 0;
+}
+
+.paceRowTitle {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.paceRowSub {
+  font-size: 13px;
+  color: var(--rp-sub, var(--muted));
+  margin: 0;
+}
+
+.paceSaveForm {
+  width: 100%;
+}
+
+.paceNameInput {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--rp-sep, var(--panel-line));
+  background: var(--rp-card, var(--panel));
+  color: var(--rp-text, var(--text));
+}
+
+body.is-results .paceNameInput::placeholder,
+body.is-results input::placeholder,
+body.is-results textarea::placeholder {
+  color: var(--rp-sub);
+  opacity: 1;
+}
+
+.paceSaveHint,
+.paceSaveStatus {
+  margin: 6px 16px 0;
+  font-size: 13px;
+  color: var(--rp-sub, var(--muted));
+}
+
+.pacePrimaryBtn {
+  background: var(--rp-fill-blue, #0066d6);
+  color: #ffffff;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font: 600 15px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.paceProfileInUse {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--rp-green, #1c7a34);
+  background: var(--rp-green-bg, #e5f6ea);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.paceProfileDelete {
+  color: var(--rp-red, #d70015);
+  background: none;
+  border: 0;
+  font: inherit;
+  padding: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.paceSavedEmpty {
+  padding: 8px 16px;
+}
+
+.paceDetails {
+  background: var(--rp-card, var(--panel));
+  border-radius: 12px;
+  padding: 12px 16px;
+  color: var(--rp-text, var(--text));
+}
+
+.paceDetailsSummary {
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--rp-text, var(--text));
+}
+
+.paceDetails[open] .paceDetailsSummary {
+  margin-bottom: 12px;
+}
+
+body.is-results .paceResultsTable th,
+body.is-results .paceResultsTable td {
+  border-bottom-color: var(--rp-sep);
+  color: var(--rp-text);
+}
+
+body.is-results .paceResultsSummary dt {
+  color: var(--rp-sub);
+}
+
+body.is-results .paceResultsSummary dd {
+  color: var(--rp-text);
+}
+
+body.is-results .paceResultsBlock h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--rp-text);
+}
+
+body.is-results .paceResultsBlock p {
+  margin: 0;
+  color: var(--rp-text);
+}
+
+body.is-results .paceResultsMath {
+  color: var(--rp-sub);
+}
+
+body.is-results .paceRawJson {
+  background: var(--rp-bg);
+  color: var(--rp-text);
+  border: 1px solid var(--rp-sep);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+body.is-results .paceSecondaryButton {
+  background: var(--rp-bg);
+  color: var(--rp-text);
+  border: 1px solid var(--rp-sep);
+  font: 600 15px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  min-height: 44px;
+  min-width: 0;
+  padding: 8px 14px;
+  border-radius: 8px;
+}
+
+body.is-results .paceSecondaryButton:hover {
+  background: var(--rp-sep);
+}
+
+.paceDialog {
+  border: 0;
+  border-radius: 14px;
+  padding: 16px;
+  max-width: 24rem;
+  width: calc(100vw - 2rem);
+  background: var(--rp-card, #ffffff);
+  color: var(--rp-text, #1c1c1e);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+}
+
+.paceDialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.paceDialogTitle {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.paceDialogActions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.paceDialogActions button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 0;
+  font: 600 15px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.paceDialogCancel {
+  background: var(--rp-bg, #f2f2f7);
+  color: var(--rp-text, #1c1c1e);
+}
+
+/* Fixed in both themes: white on the dark-mode red is under 4.5:1. */
+.paceDialogDanger {
+  background: #d70015;
+  color: #ffffff;
+}
+
+.paceSaveStatus:empty {
+  display: none;
+}

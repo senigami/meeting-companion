@@ -37,67 +37,97 @@
 
     <!-- Results view, reached only via ?results so he cannot land on it by pressing anything here. -->
     <section id="resultsScreen" class="paceScreen paceResultsScreen" hidden aria-labelledby="resultsHeading">
-      <h1 id="resultsHeading">Reading pace results</h1>
+      <h1 id="resultsHeading" class="paceResultsTitle">Manage profiles</h1>
 
       <!-- Naming lives HERE, not on the done screen. The done screen is HIS screen: he is the one
            who presses the last button and reads what follows it, so a field asking for his name
            appears to be asking HIM. This view is reached only by typing ?results, which is the
            operator deliberately stepping away from him. -->
-      <form id="saveProfileForm" class="paceSaveForm">
-        <label for="saveProfileName">Save these results as</label>
-        <input id="saveProfileName" name="name" type="text" autocomplete="off" />
-        <button id="saveProfileButton" type="submit" class="paceButton paceSecondaryButton">Save</button>
-        <p id="saveProfileStatus" class="paceSaveStatus" role="status"></p>
-      </form>
+      <div id="latestRunGroup" class="paceLatestRun" hidden>
+        <p id="latestRunHeading" class="paceSectionLabel">Latest run on this device</p>
+        <div class="paceInsetGroup">
+          <div class="paceInsetRow">
+            <div class="paceRowText">
+              <div id="latestRunSummary" class="paceRowTitle"></div>
+              <div id="latestRunSubtitle" class="paceRowSub"></div>
+            </div>
+          </div>
+          <form id="saveProfileForm" class="paceInsetRow paceSaveForm" novalidate>
+            <input id="saveProfileName" name="name" type="text" autocomplete="off" aria-label="Profile name" aria-describedby="saveProfileHint" pattern="[A-Za-z0-9_-]{1,120}" maxlength="120" placeholder="Name this profile" class="paceNameInput" />
+            <button id="saveProfileButton" type="submit" class="pacePrimaryBtn">Save</button>
+          </form>
+        </div>
+        <p id="saveProfileHint" class="paceSaveHint">Letters, numbers, dashes and underscores</p>
+      </div>
+      <p id="saveProfileStatus" class="paceSaveStatus" role="status"></p>
 
-      <div id="resultsEmpty" class="paceResultsBlock" hidden>
-        <p>No results saved yet on this device.</p>
+      <div class="paceSavedSection">
+        <p class="paceSectionLabel">Saved profiles</p>
+        <div id="savedProfilesList" class="paceInsetGroup"></div>
+        <p id="savedProfilesEmpty" class="paceRowSub paceSavedEmpty" hidden>No saved profiles yet.</p>
       </div>
 
-      <div id="resultsBody" class="paceResultsBlock" hidden>
-        <table id="resultsTable" class="paceResultsTable" aria-label="Words per minute per card">
-          <thead>
-            <tr>
-              <th scope="col">Card</th>
-              <th scope="col">Words</th>
-              <th scope="col">Seconds</th>
-              <th scope="col">Words / minute</th>
-            </tr>
-          </thead>
-          <tbody id="resultsTableBody"></tbody>
-        </table>
+      <dialog id="deleteProfileDialog" class="paceDialog" aria-labelledby="deleteProfileTitle">
+        <h2 id="deleteProfileTitle" class="paceDialogTitle"></h2>
+        <p id="deleteProfileMessage" class="paceRowSub"></p>
+        <div class="paceDialogActions">
+          <button id="deleteProfileCancel" type="button" class="paceDialogCancel">Cancel</button>
+          <button id="deleteProfileConfirm" type="button" class="paceDialogDanger">Delete</button>
+        </div>
+      </dialog>
 
-        <dl class="paceResultsSummary">
-          <div>
-            <dt>Median words per minute</dt>
-            <dd id="resultsMedian"></dd>
-          </div>
-          <div>
-            <dt>Fastest card</dt>
-            <dd id="resultsFastest"></dd>
-          </div>
-          <div>
-            <dt>Slowest card</dt>
-            <dd id="resultsSlowest"></dd>
-          </div>
-          <div>
-            <dt>Do longer cards read proportionally slower?</dt>
-            <dd id="resultsSlope"></dd>
-          </div>
-        </dl>
+      <details id="resultsDetails" class="paceDetails">
+        <summary id="resultsDetailsSummary" class="paceDetailsSummary">Run details for this device</summary>
 
-        <div class="paceResultsBlock">
-          <h2>Recommendation</h2>
-          <p id="resultsRecommendation"></p>
-          <p id="resultsRecommendationMath" class="paceResultsMath"></p>
+        <div id="resultsEmpty" class="paceResultsBlock" hidden>
+          <p>No results saved yet on this device.</p>
         </div>
 
-        <div class="paceResultsBlock">
-          <h2>Raw data</h2>
-          <textarea id="resultsRawJson" class="paceRawJson" readonly></textarea>
-          <button id="downloadResults" type="button" class="paceButton paceSecondaryButton">Download JSON</button>
+        <div id="resultsBody" class="paceResultsBlock" hidden>
+          <table id="resultsTable" class="paceResultsTable" aria-label="Words per minute per card">
+            <thead>
+              <tr>
+                <th scope="col">Card</th>
+                <th scope="col">Words</th>
+                <th scope="col">Seconds</th>
+                <th scope="col">Words / minute</th>
+              </tr>
+            </thead>
+            <tbody id="resultsTableBody"></tbody>
+          </table>
+
+          <dl class="paceResultsSummary">
+            <div>
+              <dt>Median words per minute</dt>
+              <dd id="resultsMedian"></dd>
+            </div>
+            <div>
+              <dt>Fastest card</dt>
+              <dd id="resultsFastest"></dd>
+            </div>
+            <div>
+              <dt>Slowest card</dt>
+              <dd id="resultsSlowest"></dd>
+            </div>
+            <div>
+              <dt>Do longer cards read proportionally slower?</dt>
+              <dd id="resultsSlope"></dd>
+            </div>
+          </dl>
+
+          <div class="paceResultsBlock">
+            <h2>Recommendation</h2>
+            <p id="resultsRecommendation"></p>
+            <p id="resultsRecommendationMath" class="paceResultsMath"></p>
+          </div>
+
+          <div class="paceResultsBlock">
+            <h2>Raw data</h2>
+            <textarea id="resultsRawJson" class="paceRawJson" readonly></textarea>
+            <button id="downloadResults" type="button" class="paceButton paceSecondaryButton">Download JSON</button>
+          </div>
         </div>
-      </div>
+      </details>
     </section>
   </main>
 

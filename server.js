@@ -454,6 +454,25 @@ export function createApp({
     }
   });
 
+  app.delete('/api/reading-pace/:name', async (req, res) => {
+    try {
+      const result = await readingPaceStore.remove(req.params.name);
+      if (result.invalid) {
+        return res.status(400).json({ error: 'Invalid reading-pace profile name.' });
+      }
+      if (result.notFound) {
+        return res.status(404).json({ error: 'Reading-pace profile not found.' });
+      }
+      if (!result.ok) {
+        return res.status(500).json({ error: 'Deleting reading-pace profile failed.', detail: safeErrorDetail(result.error || 'delete failed') });
+      }
+      res.status(204).end();
+    } catch (error) {
+      console.error(safeErrorDetail(error));
+      res.status(500).json({ error: 'Deleting reading-pace profile failed.', detail: safeErrorDetail(error) });
+    }
+  });
+
   app.use((error, req, res, next) => {
     if (error?.type === 'entity.parse.failed') {
       return res.status(400).json({ error: 'Invalid JSON payload.' });
