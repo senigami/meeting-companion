@@ -434,6 +434,7 @@ function makeFakeProbeStream(trackedStops, trackSettings = { autoGainControl: tr
 }
 
 function makeFakeProbeContext({ fill = 0 } = {}) {
+  let reads = 0;
   return {
     createMediaStreamSource: () => ({ connect() {}, disconnect() {} }),
     createAnalyser: () => ({
@@ -441,7 +442,7 @@ function makeFakeProbeContext({ fill = 0 } = {}) {
       connect() {},
       disconnect() {},
       getFloatTimeDomainData(buffer) {
-        buffer.fill(fill);
+        buffer.fill(typeof fill === 'function' ? fill(reads++) : fill);
       }
     }),
     close() {}
@@ -757,6 +758,28 @@ test('createMicProbe.start() reports inputTooHot (and tooNoisy) when ambientFloo
   assert.equal(quietResult.ok, true);
   assert.equal(quietResult.calibration.inputTooHot, false);
   quietProbe.stop();
+});
+
+test('inputTooHot holds at the -30 boundary: -29.9 is hot, -30.5 is not', async () => {
+  for (const [dbfs, hot] of [[-29.9, true], [-30.5, false]]) {
+    const probe = createMicProbe({
+      getUserMediaImpl: async () => makeFakeProbeStream([]),
+      audioContextImpl: () => makeFakeProbeContext({ fill: dbfsToLinear(dbfs) })
+    });
+    const result = await probe.start();
+    assert.equal(result.calibration.inputTooHot, hot, `${dbfs} dBFS`);
+    probe.stop();
+  }
+});
+
+test('a few samples of speech during the mic test do not read as an overdriven input', async () => {
+  const probe = createMicProbe({
+    getUserMediaImpl: async () => makeFakeProbeStream([]),
+    audioContextImpl: () => makeFakeProbeContext({ fill: (i) => dbfsToLinear(i % 30 < 4 ? -18 : -60) })
+  });
+  const result = await probe.start();
+  assert.equal(result.calibration.inputTooHot, false);
+  probe.stop();
 });
 
 test('createMicProbe.start() falls back cleanly (no calibration) when ambient sampling never produced a finite reading', async () => {

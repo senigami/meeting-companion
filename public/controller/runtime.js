@@ -2518,7 +2518,12 @@ export function createRuntime(ctx, deps = {}) {
         return true;
       } else {
         updateStatus(ctx, result.reason || 'No new useful line.', incidentalStatusOptions(recoveredLevel));
-        if (result.emptyReply && result.reason) flashRailNote(ctx, result.reason, { setTimeoutFn, clearTimeoutFn });
+        // Never over a live audio note (its fix instruction matters more), and "Still listening."
+        // only while it is true.
+        if (result.emptyReply && result.reason && !PROTECTED_AUDIO_LEVELS.has(ctx.state.railStatusLevel)) {
+          const live = ctx.state.listening && !ctx.state.paused;
+          flashRailNote(ctx, live ? result.reason : result.reason.replace(/\s*Still listening\.$/, ''), { setTimeoutFn, clearTimeoutFn });
+        }
         return true;
       }
     } catch (error) {

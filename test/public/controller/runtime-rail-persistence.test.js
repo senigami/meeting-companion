@@ -64,7 +64,8 @@ async function withLiveRuntime(replies, body) {
 const TICK_REPLIES = [
   ['line returned', { line: 'A card.' }],
   ['empty line', { line: '' }],
-  ['unanswered reply', { line: '', unanswered: true }]
+  ['unanswered reply', { line: '', unanswered: true }],
+  ['empty AI reply', { line: '', reason: 'The AI sent back an empty reply. Still listening.', emptyReply: true }]
 ];
 
 for (const [condition, word, notePattern, raise, clear] of [
@@ -305,5 +306,14 @@ test('a plain empty reply with no emptyReply flag still leaves the rail note alo
     seedChunk(ctx, 'More words.');
     await runtime.summarizeCurrentText();
     assert.equal(elements.railNote.textContent, '');
+  });
+});
+
+test('an empty AI reply on the Stop flush drops "Still listening." from the note', async () => {
+  await withLiveRuntime(null, async ({ ctx, elements, runtime, setReply }) => {
+    setReply({ line: '', reason: 'The AI sent back an empty reply. Still listening.', emptyReply: true });
+    seedChunk(ctx, 'Words before Stop.');
+    await runtime.stopListening();
+    assert.equal(elements.railNote.textContent, 'The AI sent back an empty reply.');
   });
 });
