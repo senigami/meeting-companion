@@ -315,5 +315,6 @@ test('an empty AI reply on the Stop flush drops "Still listening." from the note
     seedChunk(ctx, 'Words before Stop.');
     await runtime.stopListening();
     assert.equal(elements.railNote.textContent, 'The AI sent back an empty reply.');
+    assert.doesNotMatch(elements.status.textContent, /Still listening/);
   });
 });
