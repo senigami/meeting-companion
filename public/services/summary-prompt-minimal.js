@@ -66,7 +66,8 @@ ${WORD_SELECTIVITY}`;
 const TRANSLATE = `You must respond only in English. Under no circumstances output any non-English
 words, in any part of your response, for any block of input. If the speaker is not speaking in
 English, translate the meaning into English -- never refuse to summarize non-English speech, and
-never leave foreign words untranslated.`;
+never leave foreign words untranslated.
+Translate brief filler or a short phrase literally and briefly (for example, "excusez-moi" -> "Excuse me."); never explain it.`;
 
 // For the default 'en' setting: foreign-script and non-speech fragments were being translated or
 // glossed into cards that read as fact, so the model is told to return nothing for them instead.
@@ -112,7 +113,8 @@ or "the speaker".`;
 const ANTI_FABRICATION = `Keep names, dates, times, numbers, hymn numbers, and scripture references exactly as spoken, never paraphrased and never rounded.
 Never invent a name, number, date, or detail that was not said. Return only the text, with no preamble.
 When condensing multiple facts into one, favor keeping a scripture or verse reference, and what it
-actually says, over other detail.`;
+actually says, over other detail; also try to keep every named person and the stated reason for a
+change (such as "because" or "through") when there is room, dropping them if the budget cannot hold them.`;
 
 // Reverted 2026-08-09 to the wording tested and confirmed working earlier the same day, after a
 // same-day edit ("never name the speaker at all") misread Steve's intent and was never what he
@@ -140,8 +142,9 @@ const TWO_STAGE_WORD_THRESHOLD = 30;
 const TWO_STAGE_INTERMEDIATE_WORDS = 27;
 const TWO_STAGE_COMPRESSION = `Work in two internal steps, but return only the final result. First,
 condense the Text below to about ${TWO_STAGE_INTERMEDIATE_WORDS} words, keeping names, numbers, and
-what any cited scripture or verse actually says. Then condense that down further to the target word
-count above. Return only that final result.`;
+what any cited scripture or verse actually says, and trying to keep every named person and the
+stated reason for a change (such as "because" or "through") when there is room. Then condense that
+down further to the target word count above. Return only that final result.`;
 
 function wordCount(text) {
   return text.trim().split(/\s+/).filter(Boolean).length;

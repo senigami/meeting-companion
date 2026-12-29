@@ -56,7 +56,7 @@ test('the standard style is unchanged and is the default', () => {
   const explicit = buildMinimalSummarizeMessages({ recentTranscript: 'hello there friends', mode: 'speaker', maxWords: 12, style: 'standard' });
   assert.deepEqual(implicit, explicit);
   assert.match(implicit[0].content, /Write in the third person/);
-  assert.equal(computeSummaryPromptHash(), 'e239501f');
+  assert.equal(computeSummaryPromptHash(), 'bee646c3');
 });
 
 test('an unknown style falls back to standard rules in the builder and in the clamp', () => {

@@ -88,7 +88,7 @@ const RAIL_STATUS_WORDS = {
 // fatal condition (INV-10); 'dropped' and 'behind' are confirmed-but-non-fatal (INV-13 data loss /
 // scheduling lag); 'silence' is not confirmed fatal, only prolonged and unexplained -- see
 // showRailPersistentNote for how all four are still styled and announced differently.
-const PERSISTENT_STATUS_LEVELS = new Set(['problem', 'dropped', 'behind', 'clipping', 'silence', 'quiet']);
+export const PERSISTENT_STATUS_LEVELS = new Set(['problem', 'dropped', 'behind', 'clipping', 'silence', 'quiet']);
 
 // Ordered severity for the six persistent levels, most confirmed/severe first: 'problem' (a
 // confirmed fatal condition, INV-10) must never be silently replaced by a lower-ranked persistent

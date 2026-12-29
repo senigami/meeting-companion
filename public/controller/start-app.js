@@ -243,6 +243,7 @@ export function startApp() {
       recordingQueue: [],
       recordingOk: null,
       recordingHeaderQueued: false,
+      skippedLanguageCount: 0,
       // Set for real by loadRuntimeConfig() from /api/config's appCommit (server.js is the only
       // place that can ask git -- the browser can't). 'unknown' is the honest default until that
       // resolves, and stays the honest answer if the server itself couldn't determine it either

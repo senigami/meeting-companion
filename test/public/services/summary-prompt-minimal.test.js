@@ -188,7 +188,7 @@ test('computeSummaryPromptHash is a stable value for the current prompt (fails i
   // Updated 2026-08-17: NO_PLACEHOLDER_SUBJECT extended -- when a card truly needs an unnamed
   // subject, use "they" instead of "the person"/"the speaker" (Steve: "'They' would be better than
   // 'The Person'", framed as "keep personal identifiers compact").
-  assert.equal(computeSummaryPromptHash(), 'e239501f');
+  assert.equal(computeSummaryPromptHash(), 'bee646c3');
 });
 
 test('computeSummaryPromptHash never contains the prompt wording itself', () => {
@@ -279,4 +279,25 @@ test('the prompt hash covers both languages, so a change to either one moves it'
   assert.equal(PROMPT_HASH_SAMPLE_CASES.length, 12);
   assert.equal(PROMPT_HASH_SAMPLE_CASES.filter((entry) => entry.language === 'en').length, 6);
   assert.equal(PROMPT_HASH_SAMPLE_CASES.filter((entry) => entry.language === 'auto').length, 6);
+});
+
+test('TRANSLATE tells the model to translate brief filler literally and briefly, never explain it', () => {
+  for (const [mode, level] of ALL_MODE_LEVELS) {
+    const prompt = buildMinimalSummarizePrompt({ recentTranscript: 'x', mode, level, language: 'auto' });
+    assert.match(prompt, /translate brief filler or a short phrase literally and briefly/i, `${mode}/${level}`);
+    assert.match(prompt, /never explain it/i, `${mode}/${level}`);
+  }
+});
+
+test('the priority rule tries to keep every named person and the stated reason for a change as well as scripture, droppable when there is no room', () => {
+  const longText = Array.from({ length: 31 }, () => 'word').join(' ');
+  for (const [mode, level] of ALL_MODE_LEVELS) {
+    const prompt = buildMinimalSummarizePrompt({ recentTranscript: 'x', mode, level, maxWords: 10 });
+    assert.match(prompt, /try to keep every named person and the stated reason for a\s+change/i, `${mode}/${level}`);
+    assert.match(prompt, /because.*through|through.*because/i, `${mode}/${level}`);
+    assert.match(prompt, /when there is room.*dropping them if the budget cannot hold them/i, `${mode}/${level}`);
+
+    const twoStage = buildMinimalSummarizePrompt({ recentTranscript: longText, mode, level, maxWords: 10 });
+    assert.match(twoStage, /two internal steps[\s\S]*try(?:ing)? to keep every named person and the\s+stated reason for a change[\s\S]*when there is room/i, `two-stage ${mode}/${level}`);
+  }
 });

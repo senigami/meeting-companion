@@ -268,3 +268,15 @@ test('mode-change carries the mode only, no text and no speaker name', async () 
   assert.deepEqual(record, { t: 'mode-change', at: new Date(4000).toISOString(), mode: 'song' });
   assert.deepEqual(Object.keys(record).sort(), ['at', 'mode', 't']);
 });
+
+test('buildSkippedLanguageRecord shapes a skipped another-language record', async () => {
+  const { buildSkippedLanguageRecord } = await import('../../../public/services/session-recording.js');
+  const record = buildSkippedLanguageRecord({ at: 5000, mode: 'speaker', text: 'はい。' });
+  assert.deepEqual(record, {
+    t: 'skipped',
+    reason: 'another-language',
+    at: new Date(5000).toISOString(),
+    mode: 'speaker',
+    text: 'はい。'
+  });
+});
