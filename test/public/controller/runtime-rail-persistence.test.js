@@ -286,3 +286,24 @@ test('song entry keeps a Problem that is up, and leaving song does not hide a su
     assert.equal(elements.railStatusWord.textContent, 'Problem');
   });
 });
+
+test('an empty AI reply puts its reason on the rail note, keeps Listening, and never counts toward Problem', async () => {
+  await withLiveRuntime(null, async ({ ctx, elements, runtime, setReply }) => {
+    const reason = 'The AI sent back an empty reply. Still listening.';
+    setReply({ line: '', reason, emptyReply: true });
+    seedChunk(ctx, 'Some words that came back empty.');
+    await runtime.summarizeCurrentText();
+    assert.equal(elements.railNote.textContent, reason);
+    assert.equal(elements.railStatusWord.textContent, 'Listening');
+    assert.equal(ctx.state.summarizeFailureCount || 0, 0);
+  });
+});
+
+test('a plain empty reply with no emptyReply flag still leaves the rail note alone', async () => {
+  await withLiveRuntime(null, async ({ ctx, elements, runtime, setReply }) => {
+    setReply({ line: '', reason: 'OPENAI_API_KEY is not set. Manual mode still works.' });
+    seedChunk(ctx, 'More words.');
+    await runtime.summarizeCurrentText();
+    assert.equal(elements.railNote.textContent, '');
+  });
+});

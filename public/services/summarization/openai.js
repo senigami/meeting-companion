@@ -62,7 +62,10 @@ export function createOpenAISummarizer({
         // already filtered out, so re-running cleanModelLinesWithLoss here could never rediscover it.
         // runtime.js uses this to hold back the transcript-bucket drain the same way a thrown error
         // already does (INV-11), instead of only gating display.
-        unanswered: Boolean(data.unanswered)
+        unanswered: Boolean(data.unanswered),
+        // The server's reason for an unusable reply; runtime.js shows it on the rail.
+        reason: line ? '' : String(data.reason || ''),
+        emptyReply: !line && Boolean(data.emptyReply)
       };
     }
   };

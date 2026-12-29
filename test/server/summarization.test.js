@@ -743,7 +743,7 @@ test('Claude: a 200 with no content array returns an empty line rather than rais
   assert.deepEqual(result.line, '');
 });
 
-test('OpenAI: a MALFORMED_RESPONSE returns { line: "", reason: EMPTY_REPLY_REASON }', async () => {
+test('OpenAI: a MALFORMED_RESPONSE returns { line: "", reason: EMPTY_REPLY_REASON, emptyReply: true }', async () => {
   const result = await summarizeWithSource({
     source: 'openai',
     recentTranscript: 'Some speech.',
@@ -752,10 +752,10 @@ test('OpenAI: a MALFORMED_RESPONSE returns { line: "", reason: EMPTY_REPLY_REASO
     fetchImpl: openaiFetch(() => ({ choices: [{ message: { content: null, refusal: 'no' } }] }))
   });
 
-  assert.deepEqual(result, { line: '', reason: EMPTY_REPLY_REASON });
+  assert.deepEqual(result, { line: '', reason: EMPTY_REPLY_REASON, emptyReply: true });
 });
 
-test('Claude: a MALFORMED_RESPONSE returns { line: "", reason: EMPTY_REPLY_REASON }', async () => {
+test('Claude: a MALFORMED_RESPONSE returns { line: "", reason: EMPTY_REPLY_REASON, emptyReply: true }', async () => {
   const result = await summarizeWithSource({
     source: 'claude',
     recentTranscript: 'Some speech.',
@@ -764,7 +764,7 @@ test('Claude: a MALFORMED_RESPONSE returns { line: "", reason: EMPTY_REPLY_REASO
     fetchImpl: async () => ({ ok: true, json: async () => ({ content: 'not an array' }) })
   });
 
-  assert.deepEqual(result, { line: '', reason: EMPTY_REPLY_REASON });
+  assert.deepEqual(result, { line: '', reason: EMPTY_REPLY_REASON, emptyReply: true });
 });
 
 test('language is clamped to the two allowed values, defaulting to English-only', async () => {

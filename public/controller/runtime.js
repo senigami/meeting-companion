@@ -2518,6 +2518,7 @@ export function createRuntime(ctx, deps = {}) {
         return true;
       } else {
         updateStatus(ctx, result.reason || 'No new useful line.', incidentalStatusOptions(recoveredLevel));
+        if (result.emptyReply && result.reason) flashRailNote(ctx, result.reason, { setTimeoutFn, clearTimeoutFn });
         return true;
       }
     } catch (error) {

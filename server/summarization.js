@@ -207,7 +207,7 @@ async function summarizeWithOpenAI({ apiKey, fetchImpl, mode, recentTranscript, 
     }));
   } catch (error) {
     emptyReplyOrRethrow(error);
-    return { line: '', reason: EMPTY_REPLY_REASON };
+    return { line: '', reason: EMPTY_REPLY_REASON, emptyReply: true };
   }
 
   return finishReply(rawText, visibleLines);
@@ -319,7 +319,7 @@ async function summarizeWithClaude({
     // an operator-facing error the old code never raised.
     if (error instanceof ProviderError && error.type === PROVIDER_ERROR_TYPES.MALFORMED_RESPONSE) {
       emptyReplyOrRethrow(error);
-      return { line: '', reason: EMPTY_REPLY_REASON };
+      return { line: '', reason: EMPTY_REPLY_REASON, emptyReply: true };
     }
 
     // Preserves the pre-existing Claude behaviour exactly: turn the provider's own error text into

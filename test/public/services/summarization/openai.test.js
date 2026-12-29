@@ -68,3 +68,13 @@ test('openai summarizer reports `unanswered: false` for an ordinary accepted rep
   const result = await summarizer.summarize({ recentTranscript: 'Real spoken content.', visibleLines: [] });
   assert.equal(result.unanswered, false);
 });
+
+test('openai summarizer passes the server reason and emptyReply through when no line survives', async () => {
+  const summarizer = createOpenAISummarizer({
+    fetchImpl: async () => ({ ok: true, json: async () => ({ line: '', reason: 'The AI sent back an empty reply. Still listening.', emptyReply: true }) })
+  });
+  const result = await summarizer.summarize({ recentTranscript: 'Words.', visibleLines: [] });
+  assert.equal(result.line, '');
+  assert.equal(result.reason, 'The AI sent back an empty reply. Still listening.');
+  assert.equal(result.emptyReply, true);
+});
