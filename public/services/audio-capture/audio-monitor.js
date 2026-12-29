@@ -141,6 +141,7 @@ export function isMicCalibrationValid({ calibration, deviceId, devices, nowMs = 
 // for a helper under time pressure who is not an audio engineer, so it names the fix (a headset or a
 // quieter spot) rather than describing dBFS math.
 const TOO_NOISY_TEXT = 'This microphone is too noisy in this room to read levels reliably. Try a headset, or move somewhere quieter.';
+export const INPUT_TOO_HOT_TEXT = "The microphone signal is too strong before it reaches the browser. Turn down the gain knob on your mic or audio interface, then lower this mic's input volume in your computer's sound settings, and test again.";
 
 /**
  * Turn a mic probe's calibration result into a renderable verdict. `measured: false` when
@@ -150,6 +151,9 @@ const TOO_NOISY_TEXT = 'This microphone is too noisy in this room to read levels
 export function describeMicCalibration(calibration) {
   if (!calibration || !Number.isFinite(calibration.ambientFloorDbfs)) {
     return { measured: false, tooNoisy: false, text: '' };
+  }
+  if (calibration.inputTooHot) {
+    return { measured: true, tooNoisy: true, text: INPUT_TOO_HOT_TEXT };
   }
   if (calibration.tooNoisy) {
     return { measured: true, tooNoisy: true, text: TOO_NOISY_TEXT };

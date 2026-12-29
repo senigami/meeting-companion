@@ -57,7 +57,10 @@ export function createClaudeSummarizer({
         discardedByCapClient: discardedByCap,
         // #177: see openai.js -- the server is the only place that ever sees the raw reply before
         // rejection, so this is passed through rather than re-derived from `data.line`.
-        unanswered: Boolean(data.unanswered)
+        unanswered: Boolean(data.unanswered),
+        // The server's reason for an unusable reply; runtime.js shows it on the rail.
+        reason: line ? '' : String(data.reason || ''),
+        emptyReply: !line && Boolean(data.emptyReply)
       };
     }
   };
