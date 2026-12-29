@@ -18,6 +18,7 @@
      this setting. */
   --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   --font-weight: 600;
+  --letter-spacing: 0.01em;
   --operator-rail-width: 220px;
   --line-gap: 0.28em;
   --bg: #0a0b10;

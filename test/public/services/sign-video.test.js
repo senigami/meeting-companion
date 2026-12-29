@@ -170,3 +170,40 @@ test('pages that refuse framing map to their embed address, and other links pass
   assert.equal(embedUrlFor('https://example.org/live/abcdEFG1234'), 'https://example.org/live/abcdEFG1234');
   assert.equal(embedUrlFor('https://vimeo.com/channels/staff'), 'https://vimeo.com/channels/staff');
 });
+
+test('a direct video element starts muted with controls and counts as alive on loadeddata or playing', () => {
+  const listeners = new Map();
+  const fakeDoc = {
+    createElement(tag) {
+      assert.equal(tag, 'video');
+      return {
+        attributes: {},
+        setAttribute(k, v) { this.attributes[k] = v; },
+        addEventListener(event, fn) { listeners.set(event, fn); }
+      };
+    }
+  };
+  let playingCalls = 0;
+  let errorCalls = 0;
+  const video = createVideoElement(fakeDoc, { url: 'https://example.org/sign.mp4', label: 'ASL feed' }, {
+    onPlaying: () => { playingCalls += 1; },
+    onError: () => { errorCalls += 1; }
+  });
+
+  assert.equal(video.controls, true);
+  assert.equal(video.autoplay, true);
+  assert.equal(video.playsInline, true);
+  assert.equal(video.muted, true);
+  assert.equal(video.defaultMuted, true);
+  assert.equal(video.attributes['aria-label'], 'ASL feed');
+  assert.ok(listeners.has('loadeddata'));
+  assert.ok(listeners.has('playing'));
+  assert.ok(listeners.has('error'));
+
+  listeners.get('loadeddata')();
+  assert.equal(playingCalls, 1);
+  listeners.get('playing')();
+  assert.equal(playingCalls, 2);
+  listeners.get('error')();
+  assert.equal(errorCalls, 1);
+});

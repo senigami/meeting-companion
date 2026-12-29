@@ -143,9 +143,14 @@ export function createVideoElement(documentImpl, rawMedia, { onPlaying, onError 
   video.controls = true;
   video.autoplay = true;
   video.playsInline = true;
+  video.muted = true;
+  video.defaultMuted = true;
   video.setAttribute('aria-label', media.label || 'Website video');
   video.src = media.url;
-  if (onPlaying) video.addEventListener?.('playing', onPlaying);
+  if (onPlaying) {
+    video.addEventListener?.('playing', onPlaying);
+    video.addEventListener?.('loadeddata', onPlaying);
+  }
   if (onError) video.addEventListener?.('error', onError);
   return video;
 }

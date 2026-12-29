@@ -3,6 +3,7 @@ import {
   clampFontSize,
   clampFontFamily,
   clampFontWeight,
+  clampLetterSpacing,
   clampSpeechLanguage,
   clampSummaryMaxWordsOverride,
   clampSummaryStyle,
@@ -72,6 +73,7 @@ const STORAGE = {
   displayMargin: 'displayMargin',
   fontFamily: 'fontFamily',
   fontWeight: 'fontWeight',
+  letterSpacing: 'letterSpacing',
   speechLanguage: 'speechLanguage',
   showDisplayCountdown: 'showDisplayCountdown',
   // summaryInterval (localStorage key 'summaryIntervalSeconds') removed 2026-09-01: nothing read it
@@ -131,6 +133,7 @@ export function startApp() {
       displayMargin: clampDisplayMargin(localStorage.getItem(STORAGE.displayMargin) || 4.5),
       fontFamily: clampFontFamily(localStorage.getItem(STORAGE.fontFamily) || 'atkinson-hyperlegible-next'),
       fontWeight: clampFontWeight(localStorage.getItem(STORAGE.fontWeight) || 600),
+      letterSpacing: clampLetterSpacing(localStorage.getItem(STORAGE.letterSpacing) ?? 1),
       speechLanguage: clampSpeechLanguage(localStorage.getItem(STORAGE.speechLanguage)),
       showDisplayCountdown: localStorage.getItem(STORAGE.showDisplayCountdown) !== 'false',
       operatorRailWidth: loadRailWidth(localStorage),
@@ -307,6 +310,9 @@ export function startApp() {
       fontWeightInput: $('fontWeight'),
       fontWeightValue: $('fontWeightValue'),
       fontWeightField: $('fontWeightField'),
+      letterSpacingInput: $('letterSpacing'),
+      letterSpacingValue: $('letterSpacingValue'),
+      letterSpacingField: $('letterSpacingField'),
       pacePreviewText: $('pacePreviewText'),
       paceFigureWords: $('paceFigureWords'),
       paceFigureSeconds: $('paceFigureSeconds'),
@@ -331,6 +337,8 @@ export function startApp() {
       viewPanel: $('viewPanel'),
       viewButton: $('viewButton'),
       closeViewPanel: $('closeViewPanel'),
+      railBody: document.querySelector?.('.railBody') || null,
+      quickPanelDrawer: $('quickPanelDrawer'),
       quickPanel: $('quickPanel'),
       quickPanelToggle: $('quickPanelToggle'),
       quickPanelBackdrop: $('quickPanelBackdrop'),
@@ -841,6 +849,9 @@ function bindViewerControls(ctx, runtime) {
   ctx.dom.fontWeightInput?.addEventListener('input', (e) => {
     runtime.setFontWeight(e.target.value);
   });
+  ctx.dom.letterSpacingInput?.addEventListener('input', (e) => {
+    runtime.setLetterSpacing(e.target.value);
+  });
   // The update speed slider sets the interval and the words per card follow it (pacing.js); moving
   // words per card moves the interval the other way. Prayer has its own slider.
   ctx.dom.summaryIntervalInput?.addEventListener('input', (e) => {
@@ -872,6 +883,9 @@ function bindViewerControls(ctx, runtime) {
   bindDragFade(ctx.dom.fontSizeInput, ctx.dom.fontSizeField);
   if (ctx.dom.fontWeightInput && ctx.dom.fontWeightField) {
     bindDragFade(ctx.dom.fontWeightInput, ctx.dom.fontWeightField);
+  }
+  if (ctx.dom.letterSpacingInput && ctx.dom.letterSpacingField) {
+    bindDragFade(ctx.dom.letterSpacingInput, ctx.dom.letterSpacingField);
   }
 
   bindDragFade(ctx.dom.displayMarginInput, ctx.dom.displayMarginField, {

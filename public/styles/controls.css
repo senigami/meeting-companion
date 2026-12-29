@@ -552,6 +552,12 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
   display: contents;
 }
 
+/* contents, not none: hiding it would blur focus inside the panel before the breakpoint handler can
+   move the panel out. Empty at desktop, so it renders nothing. */
+.quickPanelDrawer {
+  display: contents;
+}
+
 .quickControlsSection {
   order: 1;
 }

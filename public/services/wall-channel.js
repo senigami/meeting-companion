@@ -41,6 +41,7 @@ export function buildWallSnapshot(state, { sessionId, rev, now = Date.now() } = 
       displayMargin: state?.displayMargin,
       fontFamily: state?.fontFamily,
       fontWeight: state?.fontWeight,
+      letterSpacing: state?.letterSpacing,
       showDisplayCountdown: state?.showDisplayCountdown
     },
     countdown: {
@@ -62,7 +63,7 @@ export function buildWallSnapshot(state, { sessionId, rev, now = Date.now() } = 
 // heartbeats repeat the same ones and must not fight a reader who scrolled.
 export function didViewerSettingsChange(previous, next) {
   if (!previous) return false;
-  return ['fontSize', 'displayMargin', 'fontFamily', 'fontWeight'].some((key) => previous[key] !== next?.[key]);
+  return ['fontSize', 'displayMargin', 'fontFamily', 'fontWeight', 'letterSpacing'].some((key) => previous[key] !== next?.[key]);
 }
 
 function defaultCreateChannel() {
