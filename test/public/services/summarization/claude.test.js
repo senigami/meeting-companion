@@ -75,3 +75,13 @@ test('claude summarizer sends the summary style so the server can pick the promp
   assert.equal(body.summaryStyle, 'simple');
   assert.equal(body.source, 'claude');
 });
+
+test('claude summarizer passes the server reason and emptyReply through when no line survives', async () => {
+  const summarizer = createClaudeSummarizer({
+    fetchImpl: async () => ({ ok: true, json: async () => ({ line: '', reason: 'The AI sent back an empty reply. Still listening.', emptyReply: true }) })
+  });
+  const result = await summarizer.summarize({ recentTranscript: 'Words.', visibleLines: [] });
+  assert.equal(result.line, '');
+  assert.equal(result.reason, 'The AI sent back an empty reply. Still listening.');
+  assert.equal(result.emptyReply, true);
+});

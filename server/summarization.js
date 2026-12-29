@@ -19,6 +19,8 @@ import { callProvider, ProviderError, PROVIDER_ERROR_TYPES } from '../packages/a
 // how the line got there.
 const DISPLAY_LINE_MAX_CHARS = 140;
 
+export const EMPTY_REPLY_REASON = 'The AI sent back an empty reply. Still listening.';
+
 // maxWords arrives as untrusted request input, and the comment that used to sit here said its only
 // consumer was buildSummarizePrompt, which clamped it. That stopped being true when the minimal prompt
 // took over: it clamps nothing, so `maxWords: 100000` produced a prompt reading "no more than 100000
@@ -204,19 +206,17 @@ async function summarizeWithOpenAI({ apiKey, fetchImpl, mode, recentTranscript, 
       timeoutMs: secondCallMs
     }));
   } catch (error) {
-    rawText = emptyReplyOrRethrow(error);
+    emptyReplyOrRethrow(error);
+    return { line: '', reason: EMPTY_REPLY_REASON, emptyReply: true };
   }
 
   return finishReply(rawText, visibleLines);
 }
 
 // A 200 whose body carries no usable text (OpenAI returning `content: null` on a refusal, Claude
-// returning no content array) is treated as the model having nothing to say: empty reply, no error.
-// That is what both branches did before the provider adapters moved into packages/ai-provider
-// (#9), and #9 is an extraction -- the package now names this failure `malformed-response`, which is
-// the right vocabulary for a general caller, but adopting it here would change what an operator sees
-// on a path the card never asked to change. Whether it SHOULD stay silent is a real question, asked
-// separately; it is not this refactor's to answer.
+// returning no content array) puts nothing on the wall, but the operator is told why: callers return
+// EMPTY_REPLY_REASON, which the rail shows as a note and never counts toward Problem.
+// Rethrows anything else.
 function emptyReplyOrRethrow(error) {
   if (error instanceof ProviderError && error.type === PROVIDER_ERROR_TYPES.MALFORMED_RESPONSE) {
     return '';
@@ -318,7 +318,8 @@ async function summarizeWithClaude({
     // emptyReplyOrRethrow. Checked BEFORE the enrichment below, which would otherwise turn it into
     // an operator-facing error the old code never raised.
     if (error instanceof ProviderError && error.type === PROVIDER_ERROR_TYPES.MALFORMED_RESPONSE) {
-      return finishReply(emptyReplyOrRethrow(error), visibleLines);
+      emptyReplyOrRethrow(error);
+      return { line: '', reason: EMPTY_REPLY_REASON, emptyReply: true };
     }
 
     // Preserves the pre-existing Claude behaviour exactly: turn the provider's own error text into

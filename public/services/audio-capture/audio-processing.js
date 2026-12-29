@@ -42,6 +42,10 @@ export const GOOD_FLOOR_DBFS = -24;
 // A LOW ("Too quiet") band narrower than this is not a real reading an operator could act on, just
 // noise in the measurement; treat it as no usable band at all.
 export const MIN_LOW_BAND_DB = 4;
+// Ambient floor at or above this level indicates the analog/OS input gain is too hot before it
+// reaches the browser, so the operator needs gain-reduction guidance rather than room-noise advice.
+export const INPUT_TOO_HOT_FLOOR_DBFS = -30;
+export const INPUT_TOO_HOT_PERCENTILE = 0.1;
 
 const PRESETS = {
   off: {
@@ -581,6 +585,11 @@ export function createMicProbe({
     }
     const ambientFloorDbfs = percentileDbfs(samples);
     const { gateDbfs, tooNoisy } = computeNoiseGate(ambientFloorDbfs);
+    // Judged on the quietest samples, not the 90th percentile: a moment of speech during the test
+    // lifts the high percentile but never the true floor, and only an overdriven input keeps even
+    // its quietest samples hot.
+    const trueFloorDbfs = percentileDbfs(samples, INPUT_TOO_HOT_PERCENTILE);
+    const inputTooHot = Number.isFinite(trueFloorDbfs) && trueFloorDbfs >= INPUT_TOO_HOT_FLOOR_DBFS;
     // resolvedDeviceId records what the browser actually granted (track.getSettings().deviceId,
     // read into grantedConstraints above, before this calibration ever runs) -- the one piece of
     // real device identity available when `deviceId` requested was '' (system default). "Default"
@@ -591,7 +600,8 @@ export function createMicProbe({
     calibration = {
       ambientFloorDbfs,
       gateDbfs,
-      tooNoisy,
+      tooNoisy: tooNoisy || inputTooHot,
+      inputTooHot,
       measuredAt: Date.now(),
       sampleCount: samples.length,
       resolvedDeviceId: grantedConstraints?.deviceId || null

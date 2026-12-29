@@ -15,7 +15,8 @@ import {
   NOISE_GATE_MARGIN_DB,
   chunkContainsSpeech,
   CLIPPING_SUSTAINED_MS,
-  QUIET_SUSTAINED_MS
+  QUIET_SUSTAINED_MS,
+  INPUT_TOO_HOT_FLOOR_DBFS
 } from '../../../../public/services/audio-capture/audio-processing.js';
 
 // Every existing test in this file predates ambient calibration and never intended to pay for its
@@ -433,6 +434,7 @@ function makeFakeProbeStream(trackedStops, trackSettings = { autoGainControl: tr
 }
 
 function makeFakeProbeContext({ fill = 0 } = {}) {
+  let reads = 0;
   return {
     createMediaStreamSource: () => ({ connect() {}, disconnect() {} }),
     createAnalyser: () => ({
@@ -440,7 +442,7 @@ function makeFakeProbeContext({ fill = 0 } = {}) {
       connect() {},
       disconnect() {},
       getFloatTimeDomainData(buffer) {
-        buffer.fill(fill);
+        buffer.fill(typeof fill === 'function' ? fill(reads++) : fill);
       }
     }),
     close() {}
@@ -732,6 +734,51 @@ test('createMicProbe.start() reports tooNoisy for a device whose ambient leaves 
   // the fixed floor, which is exactly the mis-classification the too-noisy verdict exists to warn
   // about in the UI (Steve's ruling: say so, don't silently paper over it).
   assert.equal(probe.readLevels().speaking, true);
+  probe.stop();
+});
+
+test('createMicProbe.start() reports inputTooHot (and tooNoisy) when ambientFloorDbfs >= INPUT_TOO_HOT_FLOOR_DBFS (-30), and false below it', async () => {
+  assert.equal(INPUT_TOO_HOT_FLOOR_DBFS, -30);
+
+  const hotProbe = createMicProbe({
+    getUserMediaImpl: async () => makeFakeProbeStream([]),
+    audioContextImpl: () => makeFakeProbeContext({ fill: dbfsToLinear(-29) })
+  });
+  const hotResult = await hotProbe.start();
+  assert.equal(hotResult.ok, true);
+  assert.equal(hotResult.calibration.inputTooHot, true);
+  assert.equal(hotResult.calibration.tooNoisy, true);
+  hotProbe.stop();
+
+  const quietProbe = createMicProbe({
+    getUserMediaImpl: async () => makeFakeProbeStream([]),
+    audioContextImpl: () => makeFakeProbeContext({ fill: dbfsToLinear(-60) })
+  });
+  const quietResult = await quietProbe.start();
+  assert.equal(quietResult.ok, true);
+  assert.equal(quietResult.calibration.inputTooHot, false);
+  quietProbe.stop();
+});
+
+test('inputTooHot holds at the -30 boundary: -29.9 is hot, -30.5 is not', async () => {
+  for (const [dbfs, hot] of [[-29.9, true], [-30.5, false]]) {
+    const probe = createMicProbe({
+      getUserMediaImpl: async () => makeFakeProbeStream([]),
+      audioContextImpl: () => makeFakeProbeContext({ fill: dbfsToLinear(dbfs) })
+    });
+    const result = await probe.start();
+    assert.equal(result.calibration.inputTooHot, hot, `${dbfs} dBFS`);
+    probe.stop();
+  }
+});
+
+test('a few samples of speech during the mic test do not read as an overdriven input', async () => {
+  const probe = createMicProbe({
+    getUserMediaImpl: async () => makeFakeProbeStream([]),
+    audioContextImpl: () => makeFakeProbeContext({ fill: (i) => dbfsToLinear(i % 30 < 4 ? -18 : -60) })
+  });
+  const result = await probe.start();
+  assert.equal(result.calibration.inputTooHot, false);
   probe.stop();
 });
 

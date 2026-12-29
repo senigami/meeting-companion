@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { summarizeWithSource } from '../../server/summarization.js';
+import { summarizeWithSource, EMPTY_REPLY_REASON } from '../../server/summarization.js';
 import { RUNAWAY_LINE_GUARD } from '../../public/services/summary-prompt.js';
 import { readingBudget } from '../../public/services/reading-pace.js';
 import { SUMMARY_INTERVAL_MAX_SECONDS } from '../../public/services/view-settings.js';
@@ -741,6 +741,30 @@ test('Claude: a 200 with no content array returns an empty line rather than rais
   });
 
   assert.deepEqual(result.line, '');
+});
+
+test('OpenAI: a MALFORMED_RESPONSE returns { line: "", reason: EMPTY_REPLY_REASON, emptyReply: true }', async () => {
+  const result = await summarizeWithSource({
+    source: 'openai',
+    recentTranscript: 'Some speech.',
+    visibleLines: [],
+    openaiApiKey: 'test-key',
+    fetchImpl: openaiFetch(() => ({ choices: [{ message: { content: null, refusal: 'no' } }] }))
+  });
+
+  assert.deepEqual(result, { line: '', reason: EMPTY_REPLY_REASON, emptyReply: true });
+});
+
+test('Claude: a MALFORMED_RESPONSE returns { line: "", reason: EMPTY_REPLY_REASON, emptyReply: true }', async () => {
+  const result = await summarizeWithSource({
+    source: 'claude',
+    recentTranscript: 'Some speech.',
+    visibleLines: [],
+    anthropicApiKey: 'test-key',
+    fetchImpl: async () => ({ ok: true, json: async () => ({ content: 'not an array' }) })
+  });
+
+  assert.deepEqual(result, { line: '', reason: EMPTY_REPLY_REASON, emptyReply: true });
 });
 
 test('language is clamped to the two allowed values, defaulting to English-only', async () => {

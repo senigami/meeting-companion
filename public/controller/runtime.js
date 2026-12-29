@@ -2517,7 +2517,14 @@ export function createRuntime(ctx, deps = {}) {
         ctx.state.summaryHistory = [...ctx.state.summaryHistory, historyTurn].slice(-30);
         return true;
       } else {
-        updateStatus(ctx, result.reason || 'No new useful line.', incidentalStatusOptions(recoveredLevel));
+        // "Still listening." only while it is true.
+        const live = ctx.state.listening && !ctx.state.paused;
+        const reason = live ? result.reason : String(result.reason || '').replace(/\s*Still listening\.$/, '');
+        updateStatus(ctx, reason || 'No new useful line.', incidentalStatusOptions(recoveredLevel));
+        // Never over a live audio note; its fix instruction matters more.
+        if (result.emptyReply && reason && !PROTECTED_AUDIO_LEVELS.has(ctx.state.railStatusLevel)) {
+          flashRailNote(ctx, reason, { setTimeoutFn, clearTimeoutFn });
+        }
         return true;
       }
     } catch (error) {
