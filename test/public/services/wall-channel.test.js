@@ -27,7 +27,7 @@ test('the snapshot is a whitelist: planted fields never leave', () => {
       apiKey: 'sk-secret-123', sample: true, sourceText: 'source words'
     }],
     mode: 'speaker',
-    fontSize: 80, displayMargin: 4, fontFamily: 'system', fontWeight: 600, showDisplayCountdown: true,
+    fontSize: 80, displayMargin: 4, fontFamily: 'system', fontWeight: 600, letterSpacing: 1, showDisplayCountdown: true,
     providerKeys: { openai: 'sk-secret-456' },
     transcriptChunks: [{ text: 'raw speech' }],
     lastClearedItems: [{ text: 'removed' }],
@@ -42,7 +42,7 @@ test('the snapshot is a whitelist: planted fields never leave', () => {
     'createdAt', 'id', 'isHeader', 'mode', 'source', 'speaker', 'text'
   ]);
   assert.deepEqual(Object.keys(snapshot.viewerSettings).sort(), [
-    'displayMargin', 'fontFamily', 'fontSize', 'fontWeight', 'showDisplayCountdown'
+    'displayMargin', 'fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'showDisplayCountdown'
   ]);
   assert.deepEqual(Object.keys(snapshot.countdown).sort(), ['durationSeconds', 'startedAt', 'state']);
   assert.doesNotMatch(JSON.stringify(snapshot), /sk-secret|raw speech|removed|source words/);
@@ -276,12 +276,13 @@ test('a controller hearing another one raises a notice, and clears it on bye or 
 });
 
 test('only changes that reflow the cards count as a viewer-settings change', () => {
-  const base = { fontSize: 84, displayMargin: 4.5, fontFamily: 'a', fontWeight: 600, showDisplayCountdown: true };
+  const base = { fontSize: 84, displayMargin: 4.5, fontFamily: 'a', fontWeight: 600, letterSpacing: 1, showDisplayCountdown: true };
   assert.equal(didViewerSettingsChange(null, base), false, 'the first snapshot has nothing to compare');
   assert.equal(didViewerSettingsChange(base, { ...base }), false, 'a heartbeat repeats the same settings');
   assert.equal(didViewerSettingsChange(base, { ...base, showDisplayCountdown: false }), false);
   assert.equal(didViewerSettingsChange(base, { ...base, fontSize: 90 }), true);
   assert.equal(didViewerSettingsChange(base, { ...base, displayMargin: 10 }), true);
+  assert.equal(didViewerSettingsChange(base, { ...base, letterSpacing: 5 }), true);
 });
 
 test('only the controller the TV follows reads as connected; the other one reads not connected', () => {

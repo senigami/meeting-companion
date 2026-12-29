@@ -16,7 +16,9 @@ import {
   renderStatusPopover,
   previewWords,
   describeReadingPace,
-  renderReadingPace
+  renderReadingPace,
+  applyViewerSettings,
+  syncViewerControls
 } from '../../../public/controller/view.js';
 import { appendTranscriptItems } from '../../../public/services/transcript-display.js';
 
@@ -298,6 +300,70 @@ test('crossing to mobile with the quick drawer open leaves it open, not inert, a
       // next frame. Resizing a window must never move the operator's focus.
       assert.equal(quickPanelHandle.focusCalls, 0, 'a breakpoint resync must not steal focus');
     }));
+  } finally {
+    global.document = originalDocument;
+  }
+});
+
+test('#174: inert and focus release live on quickPanelDrawer, never on #quickPanel (display: contents on desktop)', () => {
+  const originalDocument = global.document;
+
+  const makeBox = () => {
+    const node = createContainerNode('div');
+    node.parentElement = null;
+    node.contains = (target) => target === node || node.children.some((c) => c === target || c.contains?.(target));
+    node.appendChild = (child) => {
+      if (child.parentElement && child.parentElement !== node) {
+        const idx = child.parentElement.children.indexOf(child);
+        if (idx !== -1) child.parentElement.children.splice(idx, 1);
+      }
+      child.parentElement = node;
+      if (!node.children.includes(child)) node.children.push(child);
+      return child;
+    };
+    return node;
+  };
+
+  const railBody = makeBox();
+  const quickPanelDrawer = makeBox();
+  const quickPanel = createSheetNode();
+  quickPanel.parentElement = railBody;
+  railBody.children.push(quickPanel);
+  const quickPanelToggle = createFocusableNode('button');
+  const startListening = createFocusableNode('button');
+  quickPanel.children.push(startListening);
+
+  global.document = { activeElement: startListening };
+
+  try {
+    withMatchMedia(true, () => {
+      const ctx = {
+        state: { quickPanelOpen: true },
+        dom: { railBody, quickPanelDrawer, quickPanel, quickPanelToggle, startListening }
+      };
+
+      setQuickPanelOpen(ctx, false);
+
+      assert.equal(quickPanel.parentElement, quickPanelDrawer, 'mobile drawer hosts #quickPanel');
+      assert.equal(quickPanelDrawer.hidden, false);
+      assert.equal(quickPanelDrawer.inert, true, 'inert lives on quickPanelDrawer');
+      assert.equal(Boolean(quickPanel.inert), false, '#quickPanel never receives inert');
+      assert.notEqual(global.document.activeElement, startListening, 'focus leaves quickPanelDrawer before inert');
+    });
+
+    withMatchMedia(false, () => {
+      const ctx = {
+        state: { quickPanelOpen: false },
+        dom: { railBody, quickPanelDrawer, quickPanel, quickPanelToggle, startListening }
+      };
+
+      syncQuickPanelBreakpoint(ctx);
+
+      assert.equal(quickPanel.parentElement, railBody, 'desktop rail hosts #quickPanel');
+      assert.equal(quickPanelDrawer.hidden, true, 'quickPanelDrawer is hidden on desktop');
+      assert.equal(quickPanelDrawer.inert, false);
+      assert.equal(Boolean(quickPanel.inert), false, 'desktop rail never receives inert');
+    });
   } finally {
     global.document = originalDocument;
   }
@@ -1883,4 +1949,423 @@ test('an open popover follows the level: a new cause replaces the old one, and a
   updateStatus(ctx, 'Listening.', { level: 'listening' });
   assert.equal(ctx.dom.railStatusPopover.closed, 1, 'Problem to Listening closes the popover');
   assert.equal(ctx.dom.railStatusMore.hidden, true);
+});
+
+test('applyViewerSettings writes --letter-spacing in em and never negative', () => {
+  const prevDocument = globalThis.document;
+  const props = new Map();
+  globalThis.document = {
+    documentElement: {
+      style: {
+        setProperty(name, value) {
+          props.set(name, value);
+        }
+      }
+    }
+  };
+  try {
+    const ctx = {
+      state: { fontSize: 84, displayMargin: 4.5, fontFamily: 'system', fontWeight: 600, letterSpacing: 1 },
+      dom: {}
+    };
+    applyViewerSettings(ctx);
+    assert.equal(props.get('--letter-spacing'), '0.01em');
+
+    ctx.state.letterSpacing = 0;
+    applyViewerSettings(ctx);
+    assert.equal(props.get('--letter-spacing'), '0em');
+
+    ctx.state.letterSpacing = 15;
+    applyViewerSettings(ctx);
+    assert.equal(props.get('--letter-spacing'), '0.15em');
+
+    ctx.state.letterSpacing = -4;
+    applyViewerSettings(ctx);
+    assert.equal(props.get('--letter-spacing'), '0em');
+
+    ctx.state.letterSpacing = undefined;
+    applyViewerSettings(ctx);
+    assert.equal(props.get('--letter-spacing'), '0.01em');
+  } finally {
+    globalThis.document = prevDocument;
+  }
+});
+
+test('syncViewerControls formats letterSpacing as Normal at 1 and N% otherwise', () => {
+  const input = {
+    min: '0',
+    max: '15',
+    value: '',
+    style: { setProperty() {} },
+    attributes: {},
+    setAttribute(name, val) { this.attributes[name] = String(val); }
+  };
+  const output = { textContent: '' };
+  const dummyInput = {
+    min: '0',
+    max: '100',
+    value: '',
+    style: { setProperty() {} },
+    setAttribute() {}
+  };
+  const ctx = {
+    state: {
+      fontSize: 84,
+      displayMargin: 4.5,
+      fontFamily: 'system',
+      fontWeight: 600,
+      letterSpacing: 1,
+      showDisplayCountdown: true,
+      speechLanguage: 'en',
+      summaryStyle: 'simple',
+      summaryIntervalSeconds: 5,
+      summaryMaxWords: 14,
+      speedOverrideSeconds: 14,
+      readingPaceProfileName: ''
+    },
+    dom: {
+      fontSizeInput: dummyInput,
+      fontSizeValue: { textContent: '' },
+      displayMarginInput: dummyInput,
+      displayMarginValue: { textContent: '' },
+      fontWeightInput: dummyInput,
+      fontWeightValue: { textContent: '' },
+      letterSpacingInput: input,
+      letterSpacingValue: output
+    }
+  };
+  syncViewerControls(ctx);
+  assert.equal(input.value, '1');
+  assert.equal(input.attributes['aria-valuetext'], 'Normal');
+  assert.equal(output.textContent, 'Normal');
+
+  ctx.state.letterSpacing = 0;
+  syncViewerControls(ctx);
+  assert.equal(input.value, '0');
+  assert.equal(input.attributes['aria-valuetext'], '0%');
+  assert.equal(output.textContent, '0%');
+
+  ctx.state.letterSpacing = 8;
+  syncViewerControls(ctx);
+  assert.equal(input.value, '8');
+  assert.equal(input.attributes['aria-valuetext'], '8%');
+  assert.equal(output.textContent, '8%');
+});
+
+test('first cards slide up via FLIP translateY when wall is not overflowing, and snap under reduced motion or hidden document', () => {
+  const prevDocument = globalThis.document;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCancel = globalThis.cancelAnimationFrame;
+
+  const makeCardNode = (id, getTop) => {
+    const node = createNode('article');
+    node.dataset.itemId = id;
+    node.style = { transform: '' };
+    node.getBoundingClientRect = () => ({ top: getTop() });
+    return node;
+  };
+
+  let fakeNow = 1000;
+  let rafQueue = [];
+  let nextRafId = 1;
+  globalThis.requestAnimationFrame = (cb) => {
+    const id = nextRafId++;
+    rafQueue.push({ id, cb });
+    return id;
+  };
+  globalThis.cancelAnimationFrame = (id) => {
+    rafQueue = rafQueue.filter((entry) => entry.id !== id);
+  };
+
+  const doc = {
+    hidden: false,
+    createElement(tag) {
+      return makeCardNode('', () => 500);
+    }
+  };
+  globalThis.document = doc;
+
+  try {
+    let card1Top = 500;
+    const card1 = makeCardNode('c1', () => card1Top);
+    const stack = createNode('div');
+    stack.children = [card1];
+    stack.append = (...nodes) => {
+      stack.children.push(...nodes);
+      // Bottom-anchored stack: appending a 100px card pushes existing card1 up by 100px.
+      card1Top -= 100;
+    };
+    const viewport = { scrollTop: 0, scrollHeight: 400, clientHeight: 600 };
+    const ctx = {
+      state: {
+        transcriptItems: [
+          { id: 'c1', mode: 'speaker', text: 'First', createdAt: 1, source: 'ai' },
+          { id: 'c2', mode: 'speaker', text: 'Second', createdAt: 2, source: 'ai' }
+        ],
+        transcriptRenderedIds: ['c1'],
+        mode: 'speaker',
+        stickToBottom: true,
+        prefersReducedMotion: false
+      },
+      dom: { transcriptStack: stack, transcriptViewport: viewport }
+    };
+
+    renderDisplay(ctx);
+    assert.equal(card1.style.translate, '0 100px', 'existing card starts at old visual position');
+    assert.equal(rafQueue.length, 1, 'schedules FLIP frame');
+
+    // Halfway through TRANSCRIPT_SCROLL_DURATION_MS (1000ms): eased(0.5) = 0.5 -> 50px
+    rafQueue.shift().cb(fakeNow);
+    rafQueue.shift().cb(fakeNow + 500);
+    assert.equal(card1.style.translate, '0 50px');
+
+    // At completion (1000ms): transform cleared
+    rafQueue.shift().cb(fakeNow + 1000);
+    assert.equal(card1.style.translate, '');
+    assert.equal(rafQueue.length, 0);
+
+    // Reduced motion skips animation
+    card1Top = 400;
+    ctx.state.prefersReducedMotion = true;
+    ctx.state.transcriptItems.push({ id: 'c3', mode: 'speaker', text: 'Third', createdAt: 3, source: 'ai' });
+    renderDisplay(ctx);
+    assert.equal(card1.style.translate, '');
+    assert.equal(rafQueue.length, 0);
+
+    // Hidden document skips animation
+    ctx.state.prefersReducedMotion = false;
+    doc.hidden = true;
+    ctx.state.transcriptItems.push({ id: 'c4', mode: 'speaker', text: 'Fourth', createdAt: 4, source: 'ai' });
+    renderDisplay(ctx);
+    assert.equal(card1.style.translate, '');
+    assert.equal(rafQueue.length, 0);
+  } finally {
+    globalThis.document = prevDocument;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCancel;
+  }
+});
+
+test('re-rendering with the same cards mid-slide keeps the FLIP slide running and finishes at empty translate', () => {
+  const prevDocument = globalThis.document;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCancel = globalThis.cancelAnimationFrame;
+
+  const makeCardNode = (id, getTop) => {
+    const node = createNode('article');
+    node.dataset.itemId = id;
+    node.style = { transform: '' };
+    node.getBoundingClientRect = () => ({ top: getTop() });
+    return node;
+  };
+
+  let fakeNow = 1000;
+  let rafQueue = [];
+  let nextRafId = 1;
+  globalThis.requestAnimationFrame = (cb) => {
+    const id = nextRafId++;
+    rafQueue.push({ id, cb });
+    return id;
+  };
+  globalThis.cancelAnimationFrame = (id) => {
+    rafQueue = rafQueue.filter((entry) => entry.id !== id);
+  };
+  globalThis.document = {
+    hidden: false,
+    createElement() {
+      return makeCardNode('', () => 500);
+    }
+  };
+
+  try {
+    let card1Top = 500;
+    const card1 = makeCardNode('c1', () => card1Top);
+    const stack = createNode('div');
+    stack.children = [card1];
+    stack.append = (...nodes) => {
+      stack.children.push(...nodes);
+      card1Top -= 100;
+    };
+    const viewport = { scrollTop: 0, scrollHeight: 400, clientHeight: 600 };
+    const ctx = {
+      state: {
+        transcriptItems: [
+          { id: 'c1', mode: 'speaker', text: 'First', createdAt: 1, source: 'ai' },
+          { id: 'c2', mode: 'speaker', text: 'Second', createdAt: 2, source: 'ai' }
+        ],
+        transcriptRenderedIds: ['c1'],
+        mode: 'speaker',
+        stickToBottom: true,
+        prefersReducedMotion: false
+      },
+      dom: { transcriptStack: stack, transcriptViewport: viewport }
+    };
+
+    renderDisplay(ctx);
+    assert.equal(card1.style.translate, '0 100px');
+
+    rafQueue.shift().cb(fakeNow);
+    rafQueue.shift().cb(fakeNow + 500);
+    assert.equal(card1.style.translate, '0 50px');
+
+    // Re-render with the exact same cards mid-slide (e.g. heartbeat snapshot).
+    renderDisplay(ctx);
+    assert.notEqual(card1.style.translate, '', 're-render with same cards must not clear running slide');
+    assert.notEqual(card1.style.translate, '0 100px', 're-render with same cards must not reset slide');
+
+    rafQueue.shift().cb(fakeNow + 1000);
+    assert.equal(card1.style.translate, '');
+    assert.equal(rafQueue.length, 0);
+  } finally {
+    globalThis.document = prevDocument;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCancel;
+  }
+});
+
+test('renderDisplay that both shifts cards and needs a scroll eases the shift over the scroll duration', () => {
+  const prevDocument = globalThis.document;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCancel = globalThis.cancelAnimationFrame;
+
+  const makeCardNode = (id, getTop) => {
+    const node = createNode('article');
+    node.dataset.itemId = id;
+    node.style = { transform: '' };
+    node.getBoundingClientRect = () => ({ top: getTop() });
+    return node;
+  };
+
+  let fakeNow = 1000;
+  let rafQueue = [];
+  let nextRafId = 1;
+  globalThis.requestAnimationFrame = (cb) => {
+    const id = nextRafId++;
+    rafQueue.push({ id, cb });
+    return id;
+  };
+  globalThis.cancelAnimationFrame = (id) => {
+    rafQueue = rafQueue.filter((entry) => entry.id !== id);
+  };
+  globalThis.document = {
+    hidden: false,
+    createElement() {
+      return makeCardNode('', () => 500);
+    }
+  };
+
+  try {
+    let card1Top = 200;
+    const card1 = makeCardNode('c1', () => card1Top);
+    const viewport = { scrollTop: 0, scrollHeight: 500, clientHeight: 600 };
+    const stack = createNode('div');
+    stack.children = [card1];
+    stack.append = (...nodes) => {
+      stack.children.push(...nodes);
+      // Part of the insert is absorbed by spare space (shifting card1 up 40px)
+      // and the rest overflows the viewport (scrollHeight grows past clientHeight).
+      card1Top -= 40;
+      viewport.scrollHeight = 700;
+    };
+    const ctx = {
+      state: {
+        transcriptItems: [
+          { id: 'c1', mode: 'speaker', text: 'First', createdAt: 1, source: 'ai' },
+          { id: 'c2', mode: 'speaker', text: 'Second', createdAt: 2, source: 'ai' }
+        ],
+        transcriptRenderedIds: ['c1'],
+        mode: 'speaker',
+        stickToBottom: true,
+        prefersReducedMotion: false
+      },
+      dom: { transcriptStack: stack, transcriptViewport: viewport }
+    };
+
+    renderDisplay(ctx);
+    assert.equal(card1.style.translate, '0 40px', 'instant shift from spare space is inverted before scroll');
+    assert.equal(viewport.scrollTop, 0);
+
+    rafQueue.shift().cb(fakeNow);
+    rafQueue.shift().cb(fakeNow + 500);
+    assert.equal(card1.style.translate, '0 20px', 'shift eases alongside scroll');
+    assert.equal(viewport.scrollTop, 50);
+
+    rafQueue.shift().cb(fakeNow + 1000);
+    assert.equal(card1.style.translate, '', 'shift clears when scroll finishes');
+    assert.equal(viewport.scrollTop, 100);
+    assert.equal(rafQueue.length, 0);
+  } finally {
+    globalThis.document = prevDocument;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCancel;
+  }
+});
+
+test('syncQuickPanelBreakpoint preserves focus inside #quickPanel when moving containers', () => {
+  const originalDocument = global.document;
+
+  const makeBox = () => {
+    const node = createContainerNode('div');
+    node.parentElement = null;
+    node.contains = (target) => target === node || node.children.some((c) => c === target || c.contains?.(target));
+    node.appendChild = (child) => {
+      if (child.parentElement && child.parentElement !== node) {
+        const idx = child.parentElement.children.indexOf(child);
+        if (idx !== -1) child.parentElement.children.splice(idx, 1);
+      }
+      child.parentElement = node;
+      if (!node.children.includes(child)) node.children.push(child);
+      // Browser appendChild blurs an active descendant when reparenting.
+      if (global.document.activeElement && child.contains?.(global.document.activeElement)) {
+        global.document.activeElement = null;
+      }
+      return child;
+    };
+    return node;
+  };
+
+  const railBody = makeBox();
+  const quickPanelDrawer = makeBox();
+  const quickPanel = createSheetNode();
+  quickPanel.parentElement = railBody;
+  railBody.children.push(quickPanel);
+  const startListening = createFocusableNode('button');
+  startListening.isConnected = true;
+  startListening.focusOptions = null;
+  startListening.focus = (opts) => {
+    startListening.focusCalls += 1;
+    startListening.focusOptions = opts;
+    global.document.activeElement = startListening;
+  };
+  quickPanel.children.push(startListening);
+
+  global.document = { activeElement: startListening };
+
+  try {
+    withMatchMedia(true, () => {
+      const ctx = {
+        state: { quickPanelOpen: false },
+        dom: { railBody, quickPanelDrawer, quickPanel, startListening }
+      };
+      syncQuickPanelBreakpoint(ctx);
+      assert.equal(quickPanel.parentElement, quickPanelDrawer);
+      assert.equal(global.document.activeElement, startListening);
+      assert.equal(startListening.focusCalls, 1);
+      assert.deepEqual(startListening.focusOptions, { preventScroll: true });
+    });
+
+    withMatchMedia(false, () => {
+      const ctx = {
+        state: { quickPanelOpen: false },
+        dom: { railBody, quickPanelDrawer, quickPanel, startListening }
+      };
+      syncQuickPanelBreakpoint(ctx);
+      assert.equal(quickPanel.parentElement, railBody);
+      assert.equal(global.document.activeElement, startListening);
+      assert.equal(startListening.focusCalls, 2);
+      assert.deepEqual(startListening.focusOptions, { preventScroll: true });
+    });
+  } finally {
+    global.document = originalDocument;
+  }
 });

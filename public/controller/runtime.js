@@ -22,6 +22,7 @@ import {
   clampFontSize,
   clampFontFamily,
   clampFontWeight,
+  clampLetterSpacing,
   clampSpeechLanguage,
   clampSummaryIntervalSeconds,
   clampSummaryMaxWordsOverride,
@@ -133,6 +134,7 @@ const STORAGE = {
   displayMargin: 'displayMargin',
   fontFamily: 'fontFamily',
   fontWeight: 'fontWeight',
+  letterSpacing: 'letterSpacing',
   speechLanguage: 'speechLanguage',
   showDisplayCountdown: 'showDisplayCountdown',
   // summaryInterval (localStorage key 'summaryIntervalSeconds') was removed 2026-09-01: #56 made the
@@ -2797,6 +2799,12 @@ export function createRuntime(ctx, deps = {}) {
     syncViewerControls(ctx);
   }
 
+  function setLetterSpacing(nextSpacing) {
+    ctx.state.letterSpacing = clampLetterSpacing(nextSpacing, ctx.state.letterSpacing);
+    saveViewerSettings(ctx);
+    syncViewerControls(ctx);
+  }
+
   function beginDisplayMarginAdjustment() {
     ctx.state.displayMarginAdjusting = true;
     clearDisplayMarginGuideTimer(ctx, { clearTimeoutFn });
@@ -3800,6 +3808,7 @@ export function createRuntime(ctx, deps = {}) {
     setFontSize,
     setFontFamily,
     setFontWeight,
+    setLetterSpacing,
     setSpeechLanguage,
     setShowDisplayCountdown,
     setMode,

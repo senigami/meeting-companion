@@ -7,10 +7,13 @@ import {
   clampFontSize,
   clampFontFamily,
   clampFontWeight,
+  clampLetterSpacing,
   fontFamilyOptions,
   FONT_FAMILY_CSS_VALUES,
   FONT_WEIGHT_MIN,
   FONT_WEIGHT_MAX,
+  LETTER_SPACING_MIN,
+  LETTER_SPACING_MAX,
   clampSummaryIntervalSeconds,
   clampSummaryMaxWords,
   SUMMARY_INTERVAL_MIN_SECONDS,
@@ -42,6 +45,12 @@ test('view settings clamp to safe display ranges', () => {
   assert.equal(clampFontWeight(100), FONT_WEIGHT_MIN);
   assert.equal(clampFontWeight(999), FONT_WEIGHT_MAX);
   assert.equal(clampFontWeight(575), 580);
+  assert.equal(clampLetterSpacing(-5), LETTER_SPACING_MIN);
+  assert.equal(clampLetterSpacing(-1), 0);
+  assert.equal(clampLetterSpacing(99), LETTER_SPACING_MAX);
+  assert.equal(clampLetterSpacing(4.6), 5);
+  assert.equal(clampLetterSpacing('garbage'), 1);
+  assert.equal(clampLetterSpacing(undefined), 1);
   assert.equal(clampFontFamily('garbage'), 'system');
   assert.equal(clampFontFamily(undefined), 'system');
   assert.equal(clampFontFamily('atkinson-hyperlegible-next'), 'atkinson-hyperlegible-next');
