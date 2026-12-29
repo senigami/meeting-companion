@@ -35,6 +35,8 @@ export const summaryMaxWordsSliderMax = summaryMaxWordsOptions.length - 1;
 // of the axis from the browser, so clamping here matches what the reader would see anyway.
 export const FONT_WEIGHT_MIN = 300;
 export const FONT_WEIGHT_MAX = 800;
+export const LETTER_SPACING_MIN = 0;
+export const LETTER_SPACING_MAX = 15;
 // 'system' keeps today's default stack (base.css's existing font-family); the low-vision option is
 // the one thing Steve chose from the actual reader's own complaint ("too thick") -- both are real,
 // named ids rather than raw CSS strings so a stored value can't inject an arbitrary font-family.
@@ -100,6 +102,10 @@ export function clampDisplayMargin(value, fallback = 4.5) {
 
 export function clampFontWeight(value, fallback = 600) {
   return roundToStep(clampNumber(value, FONT_WEIGHT_MIN, FONT_WEIGHT_MAX, fallback), 10);
+}
+
+export function clampLetterSpacing(value, fallback = 1) {
+  return Math.round(clampNumber(value, LETTER_SPACING_MIN, LETTER_SPACING_MAX, fallback));
 }
 
 export function clampFontFamily(value, fallback = 'system') {

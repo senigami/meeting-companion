@@ -1,6 +1,7 @@
 import {
   DEFAULT_SUMMARY_STYLE,
   clampSummaryMaxWordsOverride,
+  clampLetterSpacing,
   sliderPositionFromFontSize,
   FONT_FAMILY_CSS_VALUES
 } from '../services/view-settings.js';
@@ -442,12 +443,22 @@ export function renderDisplay(ctx) {
   // touches the DOM the new card needs: the previously-last card's active flag flips off in place
   // (a plain attribute write, not a remove/reinsert), and the new card is the only node that plays
   // transcriptIn. Anything that reorders or drops an existing card still gets a full rebuild.
+  const documentHidden = typeof document !== 'undefined' && document.hidden === true;
+  let oldTops = null;
   if (previousIsPrefix && previousIds.length > 0) {
     const existingChildren = ctx.dom.transcriptStack.children;
     const previousLastNode = existingChildren && existingChildren.length
       ? existingChildren[existingChildren.length - 1]
       : null;
     if (newNodes.length > 0) {
+      if (shouldStick && !reducedMotion && !documentHidden && existingChildren) {
+        oldTops = new Map();
+        for (const node of existingChildren) {
+          if (typeof node?.getBoundingClientRect === 'function') {
+            oldTops.set(node, node.getBoundingClientRect().top);
+          }
+        }
+      }
       if (previousLastNode) setDataAttribute(previousLastNode, 'active', 'false');
       if (typeof ctx.dom.transcriptStack.append === 'function') {
         ctx.dom.transcriptStack.append(...newNodes);
@@ -475,7 +486,7 @@ export function renderDisplay(ctx) {
   }
 
   if (shouldStick) {
-    scrollTranscriptToBottom(ctx, { reducedMotion });
+    scrollTranscriptToBottom(ctx, { reducedMotion, oldTops });
     ctx.onWallChange?.(ctx);
     return;
   }
@@ -498,12 +509,33 @@ export function repinWallToBottom(ctx) {
   viewport.scrollTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
 }
 
+function easeInOutQuad(elapsed) {
+  return elapsed < 0.5
+    ? 2 * elapsed * elapsed
+    : 1 - Math.pow(-2 * elapsed + 2, 2) / 2;
+}
+
+function clearCardShiftAnimation(ctx, cancelFrame) {
+  clearTimeout(ctx.state.transcriptCardShiftSettle);
+  if (ctx.state.transcriptCardShiftFrame) {
+    cancelFrame(ctx.state.transcriptCardShiftFrame);
+    ctx.state.transcriptCardShiftFrame = null;
+  }
+  for (const node of ctx.dom.transcriptStack?.children || []) {
+    if (node?.style?.transform) node.style.transform = '';
+  }
+}
+
 // Every exit from this function trims, including the two that do no animation at all. Trimming only
 // on the animated path would let the overflow grow without bound under reduced motion, which is the
 // setting a reader most likely to be hurt by a long card list is using.
-function scrollTranscriptToBottom(ctx, { reducedMotion = false } = {}) {
+function scrollTranscriptToBottom(ctx, { reducedMotion = false, oldTops = null } = {}) {
   const viewport = ctx.dom.transcriptViewport;
   const targetTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+  const requestFrame = globalThis.requestAnimationFrame || ((callback) => setTimeout(() => callback(Date.now()), 16));
+  const cancelFrame = globalThis.cancelAnimationFrame || clearTimeout;
+
+  clearCardShiftAnimation(ctx, cancelFrame);
 
   // A hidden document does not run requestAnimationFrame at all, so the animation below would never
   // start and the trim that hangs off its completion would never run either -- cards would pile up
@@ -521,12 +553,52 @@ function scrollTranscriptToBottom(ctx, { reducedMotion = false } = {}) {
   const distance = targetTop - startTop;
   if (Math.abs(distance) < 1) {
     viewport.scrollTop = targetTop;
-    trimTranscriptOverflow(ctx);
+    const shifts = [];
+    if (oldTops && oldTops.size > 0) {
+      for (const [node, oldTop] of oldTops.entries()) {
+        if (typeof node.getBoundingClientRect !== 'function' || !node.style) continue;
+        const delta = oldTop - node.getBoundingClientRect().top;
+        if (Math.abs(delta) >= 1) shifts.push({ node, delta });
+      }
+    }
+    if (!shifts.length) {
+      trimTranscriptOverflow(ctx);
+      return;
+    }
+
+    for (const { node, delta } of shifts) {
+      node.style.transform = `translateY(${delta}px)`;
+    }
+
+    let startedAt = null;
+    const animateShift = (timestamp) => {
+      const now = Number.isFinite(timestamp) ? timestamp : Date.now();
+      startedAt ??= now;
+      const elapsed = Math.min(1, (now - startedAt) / TRANSCRIPT_SCROLL_DURATION_MS);
+      const remaining = 1 - easeInOutQuad(elapsed);
+      for (const { node, delta } of shifts) {
+        node.style.transform = elapsed < 1 ? `translateY(${delta * remaining}px)` : '';
+      }
+      if (elapsed < 1) {
+        ctx.state.transcriptCardShiftFrame = requestFrame(animateShift);
+        return;
+      }
+      ctx.state.transcriptCardShiftFrame = null;
+      trimTranscriptOverflow(ctx);
+    };
+    ctx.state.transcriptCardShiftFrame = requestFrame(animateShift);
+    // A window whose frames stop (a backgrounded TV window) would leave the cards shifted and never
+    // trim; settle them once the animation's own time has passed.
+    clearTimeout(ctx.state.transcriptCardShiftSettle);
+    ctx.state.transcriptCardShiftSettle = setTimeout(() => {
+      if (!ctx.state.transcriptCardShiftFrame) return;
+      cancelFrame(ctx.state.transcriptCardShiftFrame);
+      ctx.state.transcriptCardShiftFrame = null;
+      for (const { node } of shifts) node.style.transform = '';
+      trimTranscriptOverflow(ctx);
+    }, TRANSCRIPT_SCROLL_DURATION_MS + 100);
     return;
   }
-
-  const requestFrame = globalThis.requestAnimationFrame || ((callback) => setTimeout(() => callback(Date.now()), 16));
-  const cancelFrame = globalThis.cancelAnimationFrame || clearTimeout;
 
   if (ctx.state.transcriptScrollFrame) {
     cancelFrame(ctx.state.transcriptScrollFrame);
@@ -538,9 +610,7 @@ function scrollTranscriptToBottom(ctx, { reducedMotion = false } = {}) {
     const now = Number.isFinite(timestamp) ? timestamp : Date.now();
     startedAt ??= now;
     const elapsed = Math.min(1, (now - startedAt) / TRANSCRIPT_SCROLL_DURATION_MS);
-    const eased = elapsed < 0.5
-      ? 2 * elapsed * elapsed
-      : 1 - Math.pow(-2 * elapsed + 2, 2) / 2;
+    const eased = easeInOutQuad(elapsed);
     viewport.scrollTop = startTop + distance * eased;
 
     if (elapsed < 1) {
@@ -763,6 +833,17 @@ export function setViewPanelOpen(ctx, open, { focusReturn = false } = {}) {
   }
 }
 
+function syncQuickPanelContainer(ctx, drawerActive) {
+  const drawer = ctx.dom.quickPanelDrawer;
+  const panel = ctx.dom.quickPanel;
+  if (!drawer) return;
+  drawer.hidden = !drawerActive;
+  const targetParent = drawerActive ? drawer : ctx.dom.railBody;
+  if (panel && targetParent && panel.parentElement !== targetParent) {
+    targetParent.appendChild?.(panel);
+  }
+}
+
 export function setQuickPanelOpen(ctx, open, { focusReturn = false } = {}) {
   const next = Boolean(open);
   ctx.state.quickPanelOpen = next;
@@ -772,21 +853,29 @@ export function setQuickPanelOpen(ctx, open, { focusReturn = false } = {}) {
     ctx.state.quickPanelCloseHandle = null;
   }
 
+  const drawerActive = isQuickPanelDrawerActive();
+  syncQuickPanelContainer(ctx, drawerActive);
+  const drawer = ctx.dom.quickPanelDrawer || ctx.dom.quickPanel;
+
   if (ctx.dom.quickPanel) {
     if (next) {
       // Apply the last-used (or persisted) snap height before sliding
       // up, without animating the height itself -- only the slide
       // transform should visibly animate on open.
       applyQuickPanelSnap(ctx, ctx.state.quickPanelSnap || loadQuickPanelSnap(), { animate: false });
-    } else {
-      releaseFocusBeforeHiding(ctx.dom.quickPanel, ctx.dom.quickPanelToggle);
     }
-    ctx.dom.quickPanel.inert = !next && isQuickPanelDrawerActive();
     if (next) {
       ctx.dom.quickPanel.classList?.add?.('is-open');
     } else {
       ctx.dom.quickPanel.classList?.remove?.('is-open');
     }
+  }
+
+  if (drawer) {
+    if (!next) {
+      releaseFocusBeforeHiding(drawer, ctx.dom.quickPanelToggle);
+    }
+    drawer.inert = !next && drawerActive;
   }
 
   if (ctx.dom.quickPanelBackdrop) {
@@ -818,6 +907,7 @@ export function setQuickPanelOpen(ctx, open, { focusReturn = false } = {}) {
 // a width with no drawer, so close it rather than resync it open (#82's resync did the latter).
 export function syncQuickPanelBreakpoint(ctx) {
   const drawerActive = isQuickPanelDrawerActive();
+  syncQuickPanelContainer(ctx, drawerActive);
   if (!drawerActive && ctx.state.quickPanelOpen) {
     setQuickPanelOpen(ctx, false, { focusReturn: false });
     return;
@@ -825,8 +915,9 @@ export function syncQuickPanelBreakpoint(ctx) {
   // Only the one attribute that actually depends on the breakpoint. Re-entering setQuickPanelOpen
   // for this re-persisted the snap height and stole focus to the drag handle on every crossing --
   // both self-correcting, both things the operator could still feel.
-  if (ctx.dom.quickPanel) {
-    ctx.dom.quickPanel.inert = !ctx.state.quickPanelOpen && drawerActive;
+  const drawer = ctx.dom.quickPanelDrawer || ctx.dom.quickPanel;
+  if (drawer) {
+    drawer.inert = !ctx.state.quickPanelOpen && drawerActive;
   }
 }
 
@@ -1184,6 +1275,14 @@ export function syncViewerControls(ctx) {
     ctx.dom.fontWeightValue.textContent = String(ctx.state.fontWeight);
     updateSliderFill(ctx.dom.fontWeightInput);
   }
+  if (ctx.dom.letterSpacingInput) {
+    const letterSpacing = clampLetterSpacing(ctx.state.letterSpacing);
+    const label = letterSpacing === 1 ? 'Normal' : `${letterSpacing}%`;
+    ctx.dom.letterSpacingInput.value = String(letterSpacing);
+    ctx.dom.letterSpacingInput.setAttribute('aria-valuetext', label);
+    ctx.dom.letterSpacingValue.textContent = label;
+    updateSliderFill(ctx.dom.letterSpacingInput);
+  }
   updateSummaryIntervalControl(ctx);
   updateSummaryMaxWordsControl(ctx);
   updateDisplayMarginGuides(ctx);
@@ -1197,6 +1296,7 @@ export function applyViewerSettings(ctx) {
     FONT_FAMILY_CSS_VALUES[ctx.state.fontFamily] || FONT_FAMILY_CSS_VALUES.system
   );
   document.documentElement.style.setProperty('--font-weight', String(ctx.state.fontWeight));
+  document.documentElement.style.setProperty('--letter-spacing', `${clampLetterSpacing(ctx.state.letterSpacing) / 100}em`);
   updateDisplayMarginGuides(ctx);
 }
 

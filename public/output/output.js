@@ -18,6 +18,7 @@ const ctx = {
     displayMargin: 4.5,
     fontFamily: 'atkinson-hyperlegible-next',
     fontWeight: 600,
+    letterSpacing: 1,
     showDisplayCountdown: true,
     displayMarginGuidesVisible: false
   },

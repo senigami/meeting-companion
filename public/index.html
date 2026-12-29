@@ -274,7 +274,7 @@
             type="button"
             class="iconButton"
             aria-label="Open quick controls"
-            aria-controls="quickPanel"
+            aria-controls="quickPanelDrawer"
             aria-haspopup="dialog"
             aria-expanded="false"
             title="Quick controls"
@@ -346,7 +346,7 @@
           </div>
         </section>
 
-        <div class="drawerContent" id="quickPanel" aria-label="Quick controls">
+        <div class="drawerContent" id="quickPanel">
           <button type="button" id="quickPanelHandle" class="quickPanelHandle" aria-label="Resize quick controls panel" aria-expanded="false">
             <span class="quickPanelHandleGrip" aria-hidden="true"></span>
           </button>
@@ -412,6 +412,7 @@
           </div>
         </div>
       </div>
+      <div id="quickPanelDrawer" class="quickPanelDrawer" role="dialog" aria-modal="true" aria-label="Quick controls" hidden></div>
     </aside>
 
     <section id="manualBar" class="manualBar manualLinePanel" aria-label="Manual line">
@@ -813,6 +814,13 @@
                 <output id="fontWeightValue" for="fontWeight"></output>
               </div>
               <input id="fontWeight" class="sliderInput" type="range" min="300" max="800" step="10" />
+            </div>
+            <div class="range-field" id="letterSpacingField">
+              <div class="range-head">
+                <label for="letterSpacing">Letter spacing</label>
+                <output id="letterSpacingValue" for="letterSpacing"></output>
+              </div>
+              <input id="letterSpacing" class="sliderInput" type="range" min="0" max="15" step="1" />
             </div>
           </div>
         </div>

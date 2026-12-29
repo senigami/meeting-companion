@@ -237,6 +237,17 @@ test('quick controls panel is an iOS-style sheet with a drag handle, not a full-
   assert.doesNotMatch(css, /\.helper-disclosure\b/);
 });
 
+test('#174: drawer aria and container live on #quickPanelDrawer, never on #quickPanel', async () => {
+  const html = await readFile(new URL('../../public/index.html', import.meta.url), 'utf8');
+  const css = await readSplitCss();
+
+  assert.match(html, /id="quickPanelToggle"[\s\S]*?aria-controls="quickPanelDrawer"/);
+  assert.match(html, /<div class="drawerContent" id="quickPanel">/);
+  assert.match(html, /<div id="quickPanelDrawer" class="quickPanelDrawer" role="dialog" aria-modal="true" aria-label="Quick controls" hidden><\/div>/);
+  assert.match(css, /\.quickPanelDrawer\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(css, /@media \(max-width: 900px\)[\s\S]*\.quickPanelDrawer\s*\{\s*display:\s*block;\s*\}/s);
+});
+
 test('range sliders are plain native inputs, not restyled', async () => {
   const css = await readSplitCss();
 

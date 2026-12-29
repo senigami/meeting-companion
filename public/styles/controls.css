@@ -552,6 +552,10 @@ html.is-rail-collapsed .operatorRail.is-paused #pauseAi {
   display: contents;
 }
 
+.quickPanelDrawer {
+  display: none;
+}
+
 .quickControlsSection {
   order: 1;
 }
