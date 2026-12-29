@@ -191,7 +191,8 @@ body.is-results {
   --rp-sep: #d1d1d6;
   --rp-blue: #007aff;
   --rp-red: #d70015;
-  --rp-green: #248a3d;
+  --rp-green: #1c7a34;
+  --rp-fill-blue: #0066d6;
   --rp-green-bg: #e5f6ea;
   background: var(--rp-bg);
   color: var(--rp-text);
@@ -208,6 +209,7 @@ body.is-results {
     --rp-blue: #0a84ff;
     --rp-red: #ff453a;
     --rp-green: #30d158;
+    --rp-fill-blue: #0060df;
     --rp-green-bg: #0f2e18;
   }
 }
@@ -310,7 +312,7 @@ body.is-results textarea::placeholder {
 }
 
 .pacePrimaryBtn {
-  background: var(--rp-blue, #007aff);
+  background: var(--rp-fill-blue, #0066d6);
   color: #ffffff;
   border: 0;
   border-radius: 8px;
@@ -323,7 +325,7 @@ body.is-results textarea::placeholder {
 .paceProfileInUse {
   font-size: 12px;
   font-weight: 600;
-  color: var(--rp-green, #248a3d);
+  color: var(--rp-green, #1c7a34);
   background: var(--rp-green-bg, #e5f6ea);
   border-radius: 999px;
   padding: 2px 8px;
@@ -458,7 +460,12 @@ body.is-results .paceSecondaryButton:hover {
   color: var(--rp-text, #1c1c1e);
 }
 
+/* Fixed in both themes: white on the dark-mode red is under 4.5:1. */
 .paceDialogDanger {
-  background: var(--rp-red, #d70015);
+  background: #d70015;
   color: #ffffff;
+}
+
+.paceSaveStatus:empty {
+  display: none;
 }

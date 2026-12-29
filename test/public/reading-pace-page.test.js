@@ -433,7 +433,7 @@ test('invalid profile name is blocked client-side with a clear message and match
 
     const html = await readFile(new URL('../../public/reading-pace.html', import.meta.url), 'utf8');
     assert.match(html, /id="saveProfileName"[^>]*pattern="\[A-Za-z0-9_-\]/);
-    assert.match(html, /Letters, numbers and dashes/);
+    assert.match(html, /Letters, numbers, dashes and underscores/);
   } finally {
     page.restore();
   }
